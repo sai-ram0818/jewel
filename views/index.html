@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Sign in · Sairam Jewelers</title>
+  <meta name="description" content="Sign in to Sairam Jewelers">
+  <link rel="icon" href="/img/logo.svg" type="image/svg+xml">
+  <script src="/js/theme-init.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/login.css">
+</head>
+<body class="login-page">
+
+  <button class="theme-toggle floating" type="button" data-theme-toggle aria-label="Toggle dark mode">
+    <svg class="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg>
+    <svg class="moon" viewBox="0 0 24 24"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z"/></svg>
+  </button>
+
+  <main class="login-shell">
+    <!-- ============ Brand showcase ============ -->
+    <section class="showcase" aria-hidden="true">
+      <div class="showcase-glow"></div>
+      <div class="sparkles">
+        <i style="--x:12%;--y:18%;--d:0s;--s:1"></i><i style="--x:78%;--y:12%;--d:1.2s;--s:.7"></i>
+        <i style="--x:88%;--y:46%;--d:.6s;--s:1.1"></i><i style="--x:20%;--y:72%;--d:2s;--s:.8"></i>
+        <i style="--x:62%;--y:84%;--d:1.6s;--s:.9"></i><i style="--x:40%;--y:30%;--d:2.6s;--s:.6"></i>
+        <i style="--x:8%;--y:48%;--d:3.1s;--s:.7"></i><i style="--x:70%;--y:64%;--d:.3s;--s:.5"></i>
+        <i style="--x:50%;--y:8%;--d:2.2s;--s:.8"></i><i style="--x:92%;--y:88%;--d:1s;--s:.6"></i>
+      </div>
+
+      <div class="showcase-inner">
+        <div class="gem-wrap">
+          <svg class="gem-art" viewBox="0 0 200 170">
+            <defs>
+              <linearGradient id="gemGold" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#FBEFC4"/><stop offset=".45" stop-color="#E2BC5C"/><stop offset="1" stop-color="#9A6B15"/>
+              </linearGradient>
+              <linearGradient id="gemFill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#F6E2A6" stop-opacity=".18"/><stop offset="1" stop-color="#D4A944" stop-opacity="0"/>
+              </linearGradient>
+            </defs>
+            <path class="gem-fill" d="M50 20H150L190 65L100 160L10 65Z" fill="url(#gemFill)"/>
+            <g fill="none" stroke="url(#gemGold)" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">
+              <path class="draw d1" pathLength="1" d="M50 20H150L190 65L100 160L10 65Z"/>
+              <path class="draw d2" pathLength="1" d="M10 65H190"/>
+              <path class="draw d3" pathLength="1" d="M50 20L70 65L100 20L130 65L150 20"/>
+              <path class="draw d4" pathLength="1" d="M70 65L100 160L130 65"/>
+              <path class="draw d5" pathLength="1" d="M30 42.5L70 65M170 42.5L130 65"/>
+            </g>
+            <g class="glint"><path d="M150 14l2.2 6 6 2.2-6 2.2-2.2 6-2.2-6-6-2.2 6-2.2z" fill="#FFF5D6"/></g>
+          </svg>
+        </div>
+
+        <p class="eyebrow">Est. Since Generations</p>
+        <h1 class="brand-title"><span class="shimmer">Sairam</span> <em>Jewelers</em></h1>
+        <p class="tagline">Crafted in gold. Trusted for generations.</p>
+
+        <ul class="trust">
+          <li><svg viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 4.4 3.4 8.3 8 9 4.6-.7 8-4.6 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg>BIS Hallmarked</li>
+          <li><svg viewBox="0 0 24 24"><path d="M6 3h12l4 6-10 12L2 9z"/><path d="M2 9h20"/></svg>Certified Diamonds</li>
+          <li><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>Lifetime Exchange</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ============ Auth card ============ -->
+    <section class="auth">
+      <div class="auth-card" id="authCard">
+        <header class="auth-head">
+          <img class="auth-logo" src="/img/logo.svg" alt="" width="48" height="48">
+          <div>
+            <h2 id="authTitle">Welcome back</h2>
+            <p id="authSub">Sign in with your mobile number to continue.</p>
+          </div>
+        </header>
+
+        <div class="tabs" role="tablist" aria-label="Sign-in type" data-active="customer">
+          <button class="tab" role="tab" id="tab-customer" aria-controls="panel-customer" aria-selected="true" data-tab="customer" type="button">
+            <svg viewBox="0 0 24 24" id="custTabIcon"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M11 18h2"/></svg>Customer
+          </button>
+          <button class="tab" role="tab" id="tab-admin" aria-controls="panel-admin" aria-selected="false" data-tab="admin" type="button" tabindex="-1">
+            <svg viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 4.4 3.4 8.3 8 9 4.6-.7 8-4.6 8-9V6z"/></svg>Admin
+          </button>
+          <span class="tab-indicator" aria-hidden="true"></span>
+        </div>
+
+        <div class="panels">
+          <!-- Customer: phone + OTP -->
+          <section class="panel active" id="panel-customer" role="tabpanel" aria-labelledby="tab-customer">
+            <div class="steps" data-step="phone">
+
+              <form class="step step-phone" id="phoneForm" novalidate>
+                <label class="label" for="phone" id="idLabel">Mobile number</label>
+                <div class="field" id="phoneField">
+                  <svg class="field-icon" id="idIcon" viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg>
+                  <input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="98765 43210" aria-describedby="phoneHint" maxlength="32">
+                  <svg class="valid-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>
+                </div>
+                <p class="hint" id="phoneHint" aria-live="polite">Type it any way you like: spaces, dashes, +91 or a leading 0.</p>
+
+                <button class="btn btn-primary btn-block" id="sendOtpBtn" type="submit">
+                  <span class="btn-label">Send OTP <svg class="arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+                  <span class="spinner" aria-hidden="true"></span>
+                </button>
+                <p class="fineprint" id="fineprint">We'll text you a 6-digit code. Standard SMS rates may apply.</p>
+              </form>
+
+              <form class="step step-otp" id="otpForm" novalidate>
+                <button type="button" class="back-link" id="changeNumber">
+                  <svg viewBox="0 0 24 24"><path d="M19 12H5M11 18l-6-6 6-6"/></svg>Change number
+                </button>
+                <p class="otp-sub"><span id="otpLead">Enter the 6-digit code sent to</span><br><strong id="otpPhone">-</strong></p>
+                <div class="otp-inputs" id="otpInputs" role="group" aria-label="6-digit verification code">
+                  <input inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-label="Digit 1">
+                  <input inputmode="numeric" maxlength="1" aria-label="Digit 2">
+                  <input inputmode="numeric" maxlength="1" aria-label="Digit 3">
+                  <span class="otp-sep" aria-hidden="true"></span>
+                  <input inputmode="numeric" maxlength="1" aria-label="Digit 4">
+                  <input inputmode="numeric" maxlength="1" aria-label="Digit 5">
+                  <input inputmode="numeric" maxlength="1" aria-label="Digit 6">
+                </div>
+                <p class="error-text" id="otpError" role="alert"></p>
+
+                <button class="btn btn-primary btn-block" id="verifyBtn" type="submit">
+                  <span class="btn-label">Verify &amp; continue <svg class="arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+                  <span class="spinner" aria-hidden="true"></span>
+                </button>
+                <p class="spam-hint" id="spamHint" hidden>Can't find it? Check your Spam or Promotions folder.</p>
+                <p class="resend">Didn't receive it?
+                  <button type="button" id="resendBtn" disabled>Resend in <span id="resendTimer">30</span>s</button>
+                </p>
+              </form>
+            </div>
+          </section>
+
+          <!-- Admin: email + password -->
+          <section class="panel" id="panel-admin" role="tabpanel" aria-labelledby="tab-admin" hidden>
+            <form id="adminForm" novalidate>
+              <div class="restricted">
+                <svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+                <span><strong>Restricted access.</strong> Only the 4 authorised admin accounts can sign in here.</span>
+              </div>
+
+              <label class="label" for="adminEmail">Admin email</label>
+              <div class="field" id="emailField">
+                <svg class="field-icon" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m3.5 6.5 8.5 6 8.5-6"/></svg>
+                <input id="adminEmail" name="email" type="email" autocomplete="username" placeholder="name@sairamjewelers.com" spellcheck="false">
+              </div>
+
+              <label class="label mt" for="adminPassword">Password</label>
+              <div class="field" id="passwordField">
+                <svg class="field-icon" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+                <input id="adminPassword" name="password" type="password" autocomplete="current-password" placeholder="Enter your password">
+                <button class="icon-btn field-end" type="button" id="togglePw" aria-label="Show password" aria-pressed="false">
+                  <svg class="eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+                </button>
+              </div>
+              <p class="caps-hint" id="capsHint" hidden>Caps Lock is on</p>
+              <p class="error-text" id="adminError" role="alert"></p>
+
+              <button class="btn btn-primary btn-block" id="adminBtn" type="submit">
+                <span class="btn-label">Sign in as admin <svg class="arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+                <span class="spinner" aria-hidden="true"></span>
+              </button>
+            </form>
+          </section>
+        </div>
+
+        <!-- Success overlay -->
+        <div class="success" id="success" aria-live="assertive">
+          <svg class="success-mark" viewBox="0 0 52 52"><circle cx="26" cy="26" r="24"/><path d="M15 27l7 7 15-16"/></svg>
+          <h3 id="successTitle">You're in</h3>
+          <p>Opening your dashboard…</p>
+        </div>
+
+        <footer class="auth-foot">
+          <span class="mode" id="modePill"><span class="dot"></span><span id="modeText">Connecting…</span></span>
+          <span>© <span id="year"></span> Sairam Jewelers</span>
+        </footer>
+      </div>
+    </section>
+  </main>
+
+  <div id="recaptcha-container"></div>
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+
+  <script src="/js/phone.js"></script>
+  <script src="/js/email.js"></script>
+  <script src="/js/ui.js"></script>
+  <script type="module" src="/js/login.js"></script>
+</body>
+</html>

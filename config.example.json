@@ -1,0 +1,32 @@
+{
+  "port": 3000,
+  "loginMethod": "email",
+  "otpMode": "auto",
+  "dailyOtpLimit": 10,
+  "dailyEmailLimit": 100,
+  "admins": [
+    { "email": "owner@sairamjewelers.com",    "name": "Store Owner",   "password": "" },
+    { "email": "manager@sairamjewelers.com",  "name": "Store Manager", "password": "" },
+    { "email": "sales@sairamjewelers.com",    "name": "Sales Lead",    "password": "" },
+    { "email": "accounts@sairamjewelers.com", "name": "Accounts",      "password": "" }
+  ],
+  "resend": {
+    "apiKey": "",
+    "from": "Sairam Jewelers <onboarding@resend.dev>"
+  },
+  "defaultCountryCode": "91",
+  "firebase": {
+    "apiKey": "",
+    "authDomain": "",
+    "projectId": "",
+    "appId": "",
+    "messagingSenderId": ""
+  },
+  "goldRates": {
+    "note": "Demo rates per gram (INR). Edit in config.json.",
+    "24K": 12850,
+    "22K": 11780,
+    "18K": 9640,
+    "Silver": 165
+  }
+}

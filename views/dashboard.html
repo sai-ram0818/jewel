@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Dashboard · Sairam Jewelers</title>
+  <link rel="icon" href="/img/logo.svg" type="image/svg+xml">
+  <script src="/js/theme-init.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/dashboard.css">
+</head>
+<body class="dash">
+  <div class="app">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="/dashboard">
+        <img src="/img/logo.svg" alt="" width="40" height="40">
+        <span><strong>Sairam</strong><em>Jewelers</em></span>
+      </a>
+
+      <nav class="nav" aria-label="Main">
+        <p class="nav-label">Menu</p>
+        <a href="#overview" data-view="overview" class="active">
+          <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>Overview
+        </a>
+        <a href="#collection" data-view="collection">
+          <svg viewBox="0 0 24 24"><path d="M6 3h12l4 6-10 12L2 9z"/><path d="M2 9h20M10 3 8 9l4 12 4-12-2-6"/></svg>Collection
+        </a>
+        <a href="#customers" data-view="customers" data-admin hidden>
+          <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg>Customers<span class="nav-count" id="navCustomers"></span>
+        </a>
+        <a href="#activity" data-view="activity" data-admin hidden>
+          <svg viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>Sign-in activity
+        </a>
+      </nav>
+
+      <div class="sidebar-card">
+        <p class="sc-eyebrow">Today's gold · 22K</p>
+        <p class="sc-rate" id="sideRate">-</p>
+        <p class="sc-note">per gram · demo rate</p>
+      </div>
+    </aside>
+    <div class="scrim" id="scrim"></div>
+
+    <div class="main">
+      <header class="topbar">
+        <button class="icon-btn menu-btn" id="menuBtn" type="button" aria-label="Open menu" aria-controls="sidebar" aria-expanded="false">
+          <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+        </button>
+        <div class="topbar-title">
+          <h1 id="pageTitle">Overview</h1>
+          <p id="pageSub"></p>
+        </div>
+        <div class="topbar-actions">
+          <button class="theme-toggle" type="button" data-theme-toggle aria-label="Toggle dark mode">
+            <svg class="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg>
+            <svg class="moon" viewBox="0 0 24 24"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z"/></svg>
+          </button>
+          <div class="user-menu">
+            <button class="user-chip" id="userChip" type="button" aria-haspopup="menu" aria-expanded="false">
+              <span class="avatar" id="avatar">·</span>
+              <span class="user-meta"><strong id="userName">Loading…</strong><small id="userRole"></small></span>
+              <svg class="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <div class="menu" id="userMenu" role="menu" hidden>
+              <div class="menu-head" id="menuHead"></div>
+              <button type="button" role="menuitem" id="logoutBtn">
+                <svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>Sign out
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main class="content" id="content">
+        <!-- Overview -->
+        <section class="view active" data-panel="overview">
+          <div class="hero">
+            <div class="hero-text">
+              <p class="hero-eyebrow" id="heroDate"></p>
+              <h2 id="heroTitle"><span class="sk sk-line" style="width:60%"></span></h2>
+              <p id="heroSub"></p>
+            </div>
+            <svg class="hero-art" viewBox="0 0 200 170" aria-hidden="true">
+              <g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round">
+                <path d="M50 20H150L190 65L100 160L10 65Z"/><path d="M10 65H190"/>
+                <path d="M50 20L70 65L100 20L130 65L150 20"/><path d="M70 65L100 160L130 65"/>
+              </g>
+            </svg>
+          </div>
+
+          <div class="kpis" id="kpis">
+            <div class="kpi sk-card"></div><div class="kpi sk-card"></div><div class="kpi sk-card"></div><div class="kpi sk-card"></div>
+          </div>
+
+          <div class="grid grid-main">
+            <div class="card" id="ratesCard">
+              <div class="card-head"><h3>Gold &amp; silver rates</h3><span class="pill pill-gold">Demo rates</span></div>
+              <div class="rates" id="rates"><div class="sk-card" style="height:120px"></div></div>
+            </div>
+            <div class="card" id="sideCard"><div class="sk-card" style="height:180px"></div></div>
+          </div>
+
+          <div class="card" id="overviewBottom">
+            <div class="sk-card" style="height:220px"></div>
+          </div>
+        </section>
+
+        <!-- Collection -->
+        <section class="view" data-panel="collection">
+          <div class="toolbar">
+            <div class="chips" id="catChips" role="tablist" aria-label="Filter by category"></div>
+          </div>
+          <div class="products" id="products"></div>
+        </section>
+
+        <!-- Customers (admin) -->
+        <section class="view" data-panel="customers">
+          <div class="card">
+            <div class="card-head">
+              <h3>Customers <span class="muted" id="custCount"></span></h3>
+              <div class="search">
+                <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                <input id="custSearch" type="search" placeholder="Search email or phone…" aria-label="Search customers">
+              </div>
+            </div>
+            <div class="table-wrap"><table class="table" id="custTable"></table></div>
+          </div>
+        </section>
+
+        <!-- Activity (admin) -->
+        <section class="view" data-panel="activity">
+          <div class="grid grid-main">
+            <div class="card">
+              <div class="card-head"><h3>Sign-in activity</h3><span class="muted">Last 50 attempts</span></div>
+              <div class="table-wrap"><table class="table" id="activityTable"></table></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><h3>Admin accounts</h3><span class="pill pill-emerald">4 authorised</span></div>
+              <ul class="admin-list" id="adminList"></ul>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+  <script src="/js/ui.js"></script>
+  <script src="/js/dashboard.js"></script>
+</body>
+</html>
