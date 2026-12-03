@@ -306,7 +306,7 @@ function logEvent(req, role, identifier, method, success, detail) {
 /* --------------------------------------------------------------------- app */
 const app = express();
 app.disable('x-powered-by');
-app.set('trust proxy', 'loopback');
+app.set('trust proxy', process.env.NODE_ENV === 'production' ? 1 : 'loopback');
 
 /* ------------------------------------------------------- IGII lab backend */
 /* The certificate system (Postgres / Neon) owns /api/* and the public /cert/*

@@ -1,0 +1,24 @@
+# Render deployment config — https://render.com/docs/infrastructure-as-code
+services:
+  - type: web
+    name: sairam-jewelers
+    runtime: node
+    rootDir: backend
+    buildCommand: npm install
+    startCommand: npm start
+    plan: free
+
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NEONDB_URL
+        sync: false          # paste your Neon URL in the Render dashboard
+      - key: PUBLIC_BASE_URL
+        sync: false          # e.g. https://sairam-jewelers.onrender.com
+      - key: UPLOAD_DIR
+        value: /opt/render/project/src/backend/data/lab-uploads
+
+    disk:
+      name: sairam-data
+      mountPath: /opt/render/project/src/backend/data
+      sizeGB: 1
