@@ -98,6 +98,66 @@ db.exec(`
     stock INTEGER NOT NULL DEFAULT 0,
     tag TEXT
   );
+
+  /* ---- Digital reception ---- */
+  CREATE TABLE IF NOT EXISTS rc_customers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    phone TEXT,
+    email TEXT,
+    address TEXT,
+    notes TEXT,
+    created_at TEXT NOT NULL,
+    created_by_admin_id INTEGER
+  );
+  CREATE INDEX IF NOT EXISTS idx_rc_cust_name ON rc_customers(name);
+  CREATE INDEX IF NOT EXISTS idx_rc_cust_phone ON rc_customers(phone);
+
+  CREATE TABLE IF NOT EXISTS rc_documents (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    doc_no TEXT NOT NULL UNIQUE,
+    doc_type TEXT NOT NULL DEFAULT 'receipt', -- receipt | invoice | estimate | repair | order
+    customer_id INTEGER NOT NULL REFERENCES rc_customers(id),
+    status TEXT NOT NULL DEFAULT 'pending',    -- pending | ready | delivered | archived
+    total_amount INTEGER NOT NULL DEFAULT 0,
+    notes TEXT,
+    delivery_date TEXT,                        -- YYYY-MM-DD, planned delivery/pickup day
+    delivered_at TEXT,
+    delivered_to TEXT,
+    delivered_by_admin_id INTEGER,
+    archived_at TEXT,
+    archived_by_admin_id INTEGER,
+    archive_reason TEXT,
+    created_at TEXT NOT NULL,
+    created_day TEXT NOT NULL,
+    created_by_admin_id INTEGER
+  );
+  CREATE INDEX IF NOT EXISTS idx_rc_doc_status ON rc_documents(status);
+  CREATE INDEX IF NOT EXISTS idx_rc_doc_customer ON rc_documents(customer_id);
+
+  CREATE TABLE IF NOT EXISTS rc_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    document_id INTEGER NOT NULL REFERENCES rc_documents(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    category TEXT,
+    purity TEXT,
+    weight_g REAL NOT NULL DEFAULT 0,
+    qty INTEGER NOT NULL DEFAULT 1,
+    amount INTEGER NOT NULL DEFAULT 0,
+    hallmark_no TEXT,
+    remarks TEXT,
+    position INTEGER NOT NULL DEFAULT 0
+  );
+
+  CREATE TABLE IF NOT EXISTS rc_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    document_id INTEGER NOT NULL REFERENCES rc_documents(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL,                        -- created | updated | status | delivered | archived | restored | note
+    admin_id INTEGER,
+    admin_name TEXT,
+    detail TEXT,
+    created_at TEXT NOT NULL
+  );
 `);
 
 /* Customers can sign in by phone OR email, so both columns are optional but unique. */
@@ -558,6 +618,270 @@ app.get('/api/dashboard', requireAuth, (req, res) => {
     activity: db.prepare('SELECT role, identifier, method, success, detail, created_at FROM login_events ORDER BY id DESC LIMIT 50').all(),
     admins: db.prepare('SELECT email, name, last_login_at FROM admins ORDER BY id').all(),
   });
+});
+
+/* =============================== Reception =============================== */
+function requireAdmin(req, res, next) {
+  const p = getPrincipal(req);
+  if (!p) return res.status(401).json({ error: 'Please sign in to continue.' });
+  if (p.role !== 'admin') return res.status(403).json({ error: 'Reception is available to store admins only.' });
+  req.principal = p;
+  next();
+}
+
+const DOC_NO_START = Number(config.docNoStart || 1000001);
+function nextDocNo() {
+  const row = db.prepare("SELECT doc_no FROM rc_documents WHERE doc_no GLOB '[0-9]*' ORDER BY CAST(doc_no AS INTEGER) DESC LIMIT 1").get();
+  const next = row ? Number(row.doc_no) + 1 : DOC_NO_START;
+  return String(next);
+}
+
+function logEv(docId, admin, kind, detail) {
+  db.prepare('INSERT INTO rc_events (document_id, kind, admin_id, admin_name, detail, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(docId, kind, admin.id, admin.name, detail || null, nowIso());
+}
+
+function docSummary(d) {
+  const items = db.prepare('SELECT id, name, category, purity, weight_g, qty, amount, hallmark_no FROM rc_items WHERE document_id = ? ORDER BY position, id').all(d.id);
+  const cust = db.prepare('SELECT id, name, phone, email FROM rc_customers WHERE id = ?').get(d.customer_id) || {};
+  const pieces = items.reduce((s, i) => s + (i.qty || 1), 0);
+  const weight = items.reduce((s, i) => s + (i.weight_g || 0) * (i.qty || 1), 0);
+  return { ...d, customer: cust, items, pieces, total_weight_g: Math.round(weight * 1000) / 1000 };
+}
+
+/* ---------- list ---------- */
+app.get('/api/reception', requireAdmin, (req, res) => {
+  const scope = String(req.query.scope || 'active'); // active | inactive | all
+  const q = String(req.query.q || '').trim().toLowerCase();
+  const type = String(req.query.type || '');
+
+  let where = '1=1';
+  const args = [];
+  if (scope === 'active') where += " AND d.status != 'archived'";
+  else if (scope === 'inactive') where += " AND d.status = 'archived'";
+  if (type && ['receipt', 'invoice', 'estimate', 'repair', 'order'].includes(type)) { where += ' AND d.doc_type = ?'; args.push(type); }
+  if (q) {
+    where += ' AND (LOWER(d.doc_no) LIKE ? OR LOWER(c.name) LIKE ? OR c.phone LIKE ? OR LOWER(c.email) LIKE ?)';
+    const like = `%${q}%`;
+    args.push(like, like, `%${q.replace(/\D/g, '')}%`, like);
+  }
+
+  const rows = db.prepare(`
+    SELECT d.*, c.name AS customer_name, c.phone AS customer_phone, c.email AS customer_email,
+           (SELECT COALESCE(SUM(qty), 0) FROM rc_items WHERE document_id = d.id) AS item_count,
+           (SELECT COALESCE(SUM(weight_g * qty), 0) FROM rc_items WHERE document_id = d.id) AS total_weight_g
+    FROM rc_documents d JOIN rc_customers c ON c.id = d.customer_id
+    WHERE ${where}
+    ORDER BY d.id DESC LIMIT 400
+  `).all(...args);
+
+  const d = today();
+  const stats = {
+    pending: db.prepare("SELECT COUNT(*) AS c FROM rc_documents WHERE status IN ('pending','ready')").get().c,
+    deliveredToday: db.prepare("SELECT COUNT(*) AS c FROM rc_documents WHERE delivered_at IS NOT NULL AND SUBSTR(delivered_at,1,10) = ?").get(d).c,
+    newToday: db.prepare('SELECT COUNT(*) AS c FROM rc_documents WHERE created_day = ?').get(d).c,
+    archivedCount: db.prepare("SELECT COUNT(*) AS c FROM rc_documents WHERE status = 'archived'").get().c,
+    valueOut: db.prepare("SELECT COALESCE(SUM(total_amount),0) AS v FROM rc_documents WHERE delivered_at IS NOT NULL AND SUBSTR(delivered_at,1,10) = ?").get(d).v,
+    piecesOut: db.prepare(`
+      SELECT COALESCE(SUM(i.qty),0) AS p FROM rc_items i
+      JOIN rc_documents d ON d.id = i.document_id
+      WHERE d.delivered_at IS NOT NULL AND SUBSTR(d.delivered_at,1,10) = ?`).get(d).p,
+  };
+
+  res.json({ documents: rows, stats });
+});
+
+/* ---------- customers ---------- */
+app.get('/api/reception/customers', requireAdmin, (req, res) => {
+  const q = String(req.query.q || '').trim().toLowerCase();
+  let rows;
+  if (q) {
+    const like = `%${q}%`;
+    rows = db.prepare(`SELECT id, name, phone, email FROM rc_customers
+      WHERE LOWER(name) LIKE ? OR phone LIKE ? OR LOWER(email) LIKE ?
+      ORDER BY name LIMIT 20`).all(like, `%${q.replace(/\D/g, '')}%`, like);
+  } else {
+    rows = db.prepare('SELECT id, name, phone, email FROM rc_customers ORDER BY id DESC LIMIT 20').all();
+  }
+  res.json({ customers: rows });
+});
+
+app.post('/api/reception/customers', requireAdmin, (req, res) => {
+  const b = req.body || {};
+  const name = String(b.name || '').trim();
+  if (!name) return res.status(400).json({ error: 'Please enter the customer\'s name.' });
+  let phone = null;
+  if (b.phone && String(b.phone).trim()) {
+    const n = normalizePhone(b.phone, CC);
+    if (!n.ok) return res.status(400).json({ error: n.error });
+    phone = n.e164;
+  }
+  let email = null;
+  if (b.email && String(b.email).trim()) {
+    const n = normalizeEmail(b.email);
+    if (!n.ok) return res.status(400).json({ error: n.error });
+    email = n.email;
+  }
+  const info = db.prepare(`INSERT INTO rc_customers (name, phone, email, address, notes, created_at, created_by_admin_id)
+    VALUES (?, ?, ?, ?, ?, ?, ?)`)
+    .run(name, phone, email, String(b.address || '').trim() || null, String(b.notes || '').trim() || null, nowIso(), req.principal.id);
+  const row = db.prepare('SELECT id, name, phone, email FROM rc_customers WHERE id = ?').get(Number(info.lastInsertRowid));
+  res.json({ customer: row });
+});
+
+/* ---------- create / view / archive / restore ---------- */
+app.post('/api/reception/documents', requireAdmin, (req, res) => {
+  const b = req.body || {};
+  const customerId = Number(b.customer_id);
+  if (!customerId || !db.prepare('SELECT 1 FROM rc_customers WHERE id = ?').get(customerId)) {
+    return res.status(400).json({ error: 'Please pick or create a customer first.' });
+  }
+  const types = ['receipt', 'invoice', 'estimate', 'repair', 'order'];
+  const type = types.includes(b.doc_type) ? b.doc_type : 'receipt';
+  const items = Array.isArray(b.items) ? b.items : [];
+  if (!items.length) return res.status(400).json({ error: 'Add at least one item to the document.' });
+
+  const cleanItems = items.map((it, i) => ({
+    name: String(it.name || '').trim(),
+    category: String(it.category || '').trim() || null,
+    purity: String(it.purity || '').trim() || null,
+    weight_g: Number(it.weight_g) || 0,
+    qty: Math.max(1, Math.round(Number(it.qty) || 1)),
+    amount: Math.max(0, Math.round(Number(it.amount) || 0)),
+    hallmark_no: String(it.hallmark_no || '').trim() || null,
+    remarks: String(it.remarks || '').trim() || null,
+    position: i,
+  })).filter((it) => it.name);
+  if (!cleanItems.length) return res.status(400).json({ error: 'Every item needs a name.' });
+
+  const total = cleanItems.reduce((s, it) => s + it.amount * it.qty, 0);
+  const docNo = nextDocNo();
+  const t = nowIso();
+  const deliveryDate = /^\d{4}-\d{2}-\d{2}$/.test(b.delivery_date || '') ? b.delivery_date : null;
+
+  db.exec('BEGIN');
+  let id;
+  try {
+    const info = db.prepare(`INSERT INTO rc_documents
+      (doc_no, doc_type, customer_id, status, total_amount, notes, delivery_date, created_at, created_day, created_by_admin_id)
+      VALUES (?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?)`)
+      .run(docNo, type, customerId, total, String(b.notes || '').trim() || null, deliveryDate, t, today(), req.principal.id);
+    id = Number(info.lastInsertRowid);
+    const ins = db.prepare(`INSERT INTO rc_items (document_id, name, category, purity, weight_g, qty, amount, hallmark_no, remarks, position)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+    for (const it of cleanItems) ins.run(id, it.name, it.category, it.purity, it.weight_g, it.qty, it.amount, it.hallmark_no, it.remarks, it.position);
+    logEv(id, req.principal, 'created', `${type} with ${cleanItems.length} item${cleanItems.length === 1 ? '' : 's'}`);
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    console.error('Create reception document failed:', err);
+    return res.status(500).json({ error: 'Could not save the document. Please try again.' });
+  }
+  res.json({ document: docSummary(db.prepare('SELECT * FROM rc_documents WHERE id = ?').get(id)) });
+});
+
+/* ---------- edit ---------- */
+app.put('/api/reception/documents/:id', requireAdmin, (req, res) => {
+  const id = Number(req.params.id);
+  const d = db.prepare('SELECT * FROM rc_documents WHERE id = ?').get(id);
+  if (!d) return res.status(404).json({ error: 'Document not found.' });
+  if (d.status === 'archived') return res.status(400).json({ error: 'Restore this document before editing.' });
+  if (d.status === 'delivered') return res.status(400).json({ error: 'A delivered document cannot be edited. Undo delivery first.' });
+
+  const b = req.body || {};
+  const types = ['receipt', 'invoice', 'estimate', 'repair', 'order'];
+  const type = types.includes(b.doc_type) ? b.doc_type : d.doc_type;
+  const items = Array.isArray(b.items) ? b.items : [];
+  const cleanItems = items.map((it, i) => ({
+    name: String(it.name || '').trim(),
+    category: String(it.category || '').trim() || null,
+    purity: String(it.purity || '').trim() || null,
+    weight_g: Number(it.weight_g) || 0,
+    qty: Math.max(1, Math.round(Number(it.qty) || 1)),
+    amount: Math.max(0, Math.round(Number(it.amount) || 0)),
+    hallmark_no: String(it.hallmark_no || '').trim() || null,
+    remarks: String(it.remarks || '').trim() || null,
+    position: i,
+  })).filter((it) => it.name);
+  if (!cleanItems.length) return res.status(400).json({ error: 'Add at least one item with a name.' });
+
+  const total = cleanItems.reduce((s, it) => s + it.amount * it.qty, 0);
+  const deliveryDate = /^\d{4}-\d{2}-\d{2}$/.test(b.delivery_date || '') ? b.delivery_date : (b.delivery_date === null || b.delivery_date === '' ? null : d.delivery_date);
+  const customerId = Number(b.customer_id) || d.customer_id;
+  if (customerId !== d.customer_id && !db.prepare('SELECT 1 FROM rc_customers WHERE id = ?').get(customerId)) {
+    return res.status(400).json({ error: 'Customer not found.' });
+  }
+
+  db.exec('BEGIN');
+  try {
+    db.prepare(`UPDATE rc_documents SET doc_type = ?, customer_id = ?, total_amount = ?, notes = ?, delivery_date = ? WHERE id = ?`)
+      .run(type, customerId, total, String(b.notes || '').trim() || null, deliveryDate, id);
+    db.prepare('DELETE FROM rc_items WHERE document_id = ?').run(id);
+    const ins = db.prepare(`INSERT INTO rc_items (document_id, name, category, purity, weight_g, qty, amount, hallmark_no, remarks, position)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+    for (const it of cleanItems) ins.run(id, it.name, it.category, it.purity, it.weight_g, it.qty, it.amount, it.hallmark_no, it.remarks, it.position);
+    logEv(id, req.principal, 'updated', `Edited: ${cleanItems.length} item${cleanItems.length === 1 ? '' : 's'}, total ${total}`);
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    console.error('Update reception document failed:', err);
+    return res.status(500).json({ error: 'Could not save changes. Please try again.' });
+  }
+  res.json({ document: docSummary(db.prepare('SELECT * FROM rc_documents WHERE id = ?').get(id)) });
+});
+
+app.get('/api/reception/documents/:id', requireAdmin, (req, res) => {
+  const d = db.prepare('SELECT * FROM rc_documents WHERE id = ?').get(Number(req.params.id));
+  if (!d) return res.status(404).json({ error: 'Document not found.' });
+  const events = db.prepare('SELECT kind, admin_name, detail, created_at FROM rc_events WHERE document_id = ? ORDER BY id').all(d.id);
+  res.json({ document: docSummary(d), events });
+});
+
+app.post('/api/reception/documents/:id/status', requireAdmin, (req, res) => {
+  const id = Number(req.params.id);
+  const d = db.prepare('SELECT * FROM rc_documents WHERE id = ?').get(id);
+  if (!d) return res.status(404).json({ error: 'Document not found.' });
+  const to = String((req.body && req.body.status) || '');
+  const allowed = { pending: ['ready'], ready: ['pending', 'delivered'], delivered: ['ready'] };
+  if (d.status === 'archived') return res.status(400).json({ error: 'This document is archived. Restore it first.' });
+  if (!allowed[d.status] || !allowed[d.status].includes(to)) return res.status(400).json({ error: `Cannot move ${d.status} → ${to}.` });
+
+  const t = nowIso();
+  if (to === 'delivered') {
+    const deliveredTo = String((req.body && req.body.delivered_to) || '').trim();
+    if (!deliveredTo) return res.status(400).json({ error: "Enter the name of the person who collected it." });
+    db.prepare("UPDATE rc_documents SET status = 'delivered', delivered_at = ?, delivered_to = ?, delivered_by_admin_id = ? WHERE id = ?")
+      .run(t, deliveredTo, req.principal.id, id);
+    logEv(id, req.principal, 'delivered', `Handed over to ${deliveredTo}`);
+  } else {
+    const clear = to === 'ready' && d.status === 'delivered' ? ", delivered_at = NULL, delivered_to = NULL, delivered_by_admin_id = NULL" : '';
+    db.prepare(`UPDATE rc_documents SET status = ? ${clear} WHERE id = ?`).run(to, id);
+    logEv(id, req.principal, 'status', `${d.status} → ${to}`);
+  }
+  res.json({ document: docSummary(db.prepare('SELECT * FROM rc_documents WHERE id = ?').get(id)) });
+});
+
+app.post('/api/reception/documents/:id/archive', requireAdmin, (req, res) => {
+  const id = Number(req.params.id);
+  const d = db.prepare('SELECT * FROM rc_documents WHERE id = ?').get(id);
+  if (!d) return res.status(404).json({ error: 'Document not found.' });
+  if (d.status === 'archived') return res.status(400).json({ error: 'Already archived.' });
+  const reason = String((req.body && req.body.reason) || '').trim() || 'Archived by admin';
+  db.prepare("UPDATE rc_documents SET status = 'archived', archived_at = ?, archived_by_admin_id = ?, archive_reason = ? WHERE id = ?")
+    .run(nowIso(), req.principal.id, reason, id);
+  logEv(id, req.principal, 'archived', reason);
+  res.json({ ok: true });
+});
+
+app.post('/api/reception/documents/:id/restore', requireAdmin, (req, res) => {
+  const id = Number(req.params.id);
+  const d = db.prepare('SELECT * FROM rc_documents WHERE id = ?').get(id);
+  if (!d) return res.status(404).json({ error: 'Document not found.' });
+  if (d.status !== 'archived') return res.status(400).json({ error: 'Only archived documents can be restored.' });
+  const back = d.delivered_at ? 'delivered' : 'pending';
+  db.prepare("UPDATE rc_documents SET status = ?, archived_at = NULL, archived_by_admin_id = NULL, archive_reason = NULL WHERE id = ?").run(back, id);
+  logEv(id, req.principal, 'restored', `Restored to ${back}`);
+  res.json({ ok: true });
 });
 
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));

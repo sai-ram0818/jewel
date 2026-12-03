@@ -303,6 +303,7 @@
   const TITLES = {
     overview: ['Overview', () => (data && data.me.role === 'admin' ? 'Store performance at a glance' : 'Your Sairam account')],
     collection: ['Collection', () => 'Hallmarked gold & certified diamonds'],
+    reception: ['Reception', () => 'Digital reception book: documents, deliveries & customers'],
     customers: ['Customers', () => 'Everyone who has signed in with OTP'],
     activity: ['Sign-in activity', () => 'Security log of every sign-in attempt'],
   };
@@ -316,6 +317,7 @@
     $('#pageTitle').textContent = TITLES[name][0];
     $('#pageSub').textContent = TITLES[name][1]();
     if (push && location.hash !== '#' + name) history.pushState(null, '', '#' + name);
+    if (name === 'reception' && window.SJReception) window.SJReception.activate();
     closeSidebar();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
