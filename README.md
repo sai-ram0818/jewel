@@ -1,42 +1,71 @@
-# Sairam Jewelers: admin console
+# Sairam Jewelers
 
-Staff-only dashboard for the store. There is **no customer sign-in** — the single way in is
-an admin email and password.
+Full-stack application for the Sairam Jewelers store + certificate lab system.
 
-Node 22.13+ (uses built-in `node:sqlite`) + Express. Database file: `data/sairam.db`.
+## Project structure
 
-```bash
-npm install
-npm start          # or: npm run dev  (auto-restart on changes)
-# open http://localhost:3000
+```
+jewel/
+├── backend/          ← Node.js + Express server + PostgreSQL API
+│   ├── server.js     ← main entry point
+│   ├── src/          ← lab API: routes, services, pdf, auth, db
+│   ├── tests/        ← unit tests (description, IDs) + e2e suite
+│   ├── data/         ← SQLite DB (sairam.db) + file uploads (gitignored)
+│   ├── package.json
+│   ├── .env          ← NEONDB_URL and other secrets (gitignored)
+│   ├── config.json   ← store config: ports, gold rates, admins (gitignored)
+│   └── config.example.json
+│
+├── frontend/         ← Static HTML / CSS / JS (served by the backend)
+│   ├── public/
+│   │   ├── css/      ← base.css, dashboard.css, lab.css, …
+│   │   ├── js/       ← dashboard.js, lab/*, theme-init.js, …
+│   │   └── img/
+│   └── views/
+│       ├── index.html      ← sign-in page
+│       └── dashboard.html  ← main app (store + certificate lab)
+│
+├── .gitignore
+└── README.md
 ```
 
-If the port is busy (`EADDRINUSE`), either stop the old process or start on another port:
-`PORT=3100 npm start`.
+## How to run
 
-## Sign-in
-Only the accounts listed under `admins` in `config.json` can sign in. Set their passwords
-there (8+ characters) before the first start; they are stored in the database as scrypt
-hashes and `config.json` is git-ignored.
+### 1. Install dependencies (once)
+```bash
+cd backend
+npm install
+```
 
-`config.json` is created from `config.example.json` on first start.
+### 2. Set up the database (once)
+```bash
+cd backend
+npm run migrate
+```
 
-## What's in the dashboard
-| View | What it does |
-| --- | --- |
-| Overview | Pending work, value held, delivery progress, gold rates, 7-day document chart, latest documents |
-| Inventory | The hallmarked collection with live prices from `goldRates` |
-| Reception | Digital reception book: receipts, invoices, estimates, repairs and orders, from intake to delivery |
-| Upload photos | Shared photo library; anything here can be attached to a showcase piece |
-| Showcase CMS | Curate the ornaments shown at the counter (publish, feature, retire) |
-| Customers | Every customer the store holds a record for, with document count and lifetime value |
-| Staff activity | Security log of every admin sign-in attempt, plus the authorised account list |
+### 3. Start the server
+```bash
+cd backend
+npm start
+```
+Opens at **http://localhost:3000**
 
-## Gold rates
-Edit `goldRates` in `config.json` (per gram, INR) and restart. Prices in Inventory are
-weight × rate + 14% making charges + stone value.
+### Development mode (auto-restart on changes)
+```bash
+cd backend
+npm run dev
+```
 
-## Migration note (v3)
-Customer login was removed. On first start the server drops the `users` and `otp_requests`
-tables and deletes any non-admin session or login event. Reception customer records
-(`rc_customers`) are store records, not logins, and are untouched.
+## Other commands (run from `backend/`)
+
+| Command | What it does |
+|---|---|
+| `npm run migrate` | Create Neon tables + seed lab, admin, lookups |
+| `npm test` | Unit tests (ID formats, description builder) |
+| `npm run test:e2e` | End-to-end tests (server must be running) |
+| `node src/reset-data.js --yes` | Clear test data, keep users & settings |
+
+## Sign in
+Go to `http://localhost:3000` and log in with your admin email + password (from `backend/config.json`).
+
+The dashboard includes both the **Store** (Reception, Showcase CMS, Inventory…) and the **Certificate Lab** in the sidebar.

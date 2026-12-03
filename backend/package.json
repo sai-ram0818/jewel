@@ -2,7 +2,7 @@
   "name": "sairam-jewelers",
   "version": "1.0.0",
   "private": true,
-  "description": "Sairam Jewelers store pages + the IGII lab certificate backend (Express, PostgreSQL/Neon)",
+  "description": "Sairam Jewelers \u2014 Express + PostgreSQL/Neon backend (store API + certificate lab)",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

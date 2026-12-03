@@ -5,11 +5,12 @@ const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
 const { DatabaseSync } = require('node:sqlite');
-const { normalizePhone } = require('./public/js/phone.js');
-const { normalizeEmail } = require('./public/js/email.js');
+const { normalizePhone } = require('../frontend/public/js/phone.js');
+const { normalizeEmail } = require('../frontend/public/js/email.js');
 
 /* ------------------------------------------------------------------ config */
 const ROOT = __dirname;
+const FRONTEND = path.join(ROOT, '..', 'frontend');
 const CONFIG_PATH = path.join(ROOT, 'config.json');
 if (!fs.existsSync(CONFIG_PATH)) fs.copyFileSync(path.join(ROOT, 'config.example.json'), CONFIG_PATH);
 const config = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8'));
@@ -322,15 +323,15 @@ app.use('/uploads', express.static(path.join(ROOT, 'data', 'uploads'), { maxAge:
 
 app.get('/', (req, res) => {
   if (getPrincipal(req)) return res.redirect('/dashboard');
-  res.sendFile(path.join(ROOT, 'views', 'index.html'));
+  res.sendFile(path.join(FRONTEND, 'views', 'index.html'));
 });
 app.get('/dashboard', (req, res) => {
   if (!getPrincipal(req)) return res.redirect('/');
-  res.sendFile(path.join(ROOT, 'views', 'dashboard.html'));
+  res.sendFile(path.join(FRONTEND, 'views', 'dashboard.html'));
 });
 /* Scripts and stylesheets change often; let the browser revalidate instead of
    serving a stale copy of the dashboard's JS. Images keep a long cache. */
-app.use(express.static(path.join(ROOT, 'public'), {
+app.use(express.static(path.join(FRONTEND, 'public'), {
   index: false,
   setHeaders(res, file) {
     if (/\.(js|css|html)$/.test(file)) res.setHeader('Cache-Control', 'no-cache');

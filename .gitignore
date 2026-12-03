@@ -1,4 +1,13 @@
+# Dependencies (may live at root or inside backend/ after npm install)
 node_modules/
+
+# Runtime data (SQLite DB, file uploads)
 data/
+
+# Secrets & local config
 config.json
 .env
+
+# OS
+.DS_Store
+Thumbs.db
