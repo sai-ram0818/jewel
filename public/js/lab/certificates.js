@@ -39,7 +39,7 @@
       case 'customer': return '<td><a class="row-link" data-link href="/all?customer=' + c.customer.id + '">'
         + esc(c.customer.name) + '</a></td>';
       case 'description': return '<td><div class="desc-cell">' + esc(c.description || '—') + '</div></td>';
-      case 'weight_g': return '<td class="mono">' + (c.weight_g !== null ? esc(String(c.weight_g)) + ' g' : '—') + '</td>';
+      case 'weight_g': return '<td class="mono">' + (c.weight_g !== null ? esc(LAB.num(c.weight_g)) + ' g' : '—') + '</td>';
       case 'report_format': return '<td>' + esc(c.report_format || '—') + '</td>';
       case 'status': return '<td>' + LAB.statusPill(c.status) + '</td>';
       case 'date': return '<td class="mono">' + esc(c.date_display) + '</td>';
@@ -75,7 +75,8 @@
         if (k === 'status' && f.status === 'all') return;
         out[k] = f[k];
       });
-      history.replaceState({}, '', '/all' + LAB.qs(out));
+      /* Keep the filters in the dashboard's hash, so a refresh restores them. */
+      history.replaceState({}, '', location.pathname + '#certs' + LAB.qs(out));
     }
 
     function shell() {
@@ -91,8 +92,8 @@
         + '</div></div>'
 
         + '<div class="filters">'
-        + '<input class="f-input grow" id="fq" placeholder="Search id, customer, phone, description, colour, comments" value="' + esc(f.q) + '">'
-        + '<input class="f-input" id="fnum" placeholder="Numbers e.g. 12,20-30,>5" value="' + esc(f.numbers) + '" style="min-width:200px">'
+        + '<input class="f-input grow" id="fq" aria-label="Search certificates" placeholder="Search id, customer, phone, description, colour, comments" value="' + esc(f.q) + '">'
+        + '<input class="f-input" id="fnum" aria-label="Filter by certificate number" placeholder="Numbers e.g. 12,20-30,>5" value="' + esc(f.numbers) + '" style="min-width:200px">'
         + '<div class="chips" id="statusChips">'
         + ['all', 'finished', 'not_finished'].map(function (s) {
           return '<button class="chip sm" data-status="' + s + '" aria-selected="' + (f.status === s) + '">'
@@ -109,12 +110,12 @@
 
         + '<div class="more-filters" id="moreFilters">'
         + '<label class="f-label" style="width:100%;margin:0">Issued between</label>'
-        + '<input class="f-input" type="date" id="ffrom" value="' + esc(f.issued_from) + '">'
-        + '<input class="f-input" type="date" id="fto" value="' + esc(f.issued_to) + '">'
-        + '<input class="f-input" id="ffmt" placeholder="Report format" value="' + esc(f.report_format) + '">'
-        + '<input class="f-input" id="fcolor" placeholder="Colour" value="' + esc(f.color) + '">'
-        + '<input class="f-input" id="fclarity" placeholder="Clarity" value="' + esc(f.clarity) + '">'
-        + '<input class="f-input" id="fdoc" placeholder="Document number" value="' + esc(f.document_number) + '">'
+        + '<input class="f-input" type="date" id="ffrom" aria-label="Issued from" value="' + esc(f.issued_from) + '">'
+        + '<input class="f-input" type="date" id="fto" aria-label="Issued to" value="' + esc(f.issued_to) + '">'
+        + '<input class="f-input" id="ffmt" aria-label="Report format" placeholder="Report format" value="' + esc(f.report_format) + '">'
+        + '<input class="f-input" id="fcolor" aria-label="Colour" placeholder="Colour" value="' + esc(f.color) + '">'
+        + '<input class="f-input" id="fclarity" aria-label="Clarity" placeholder="Clarity" value="' + esc(f.clarity) + '">'
+        + '<input class="f-input" id="fdoc" aria-label="Document number" placeholder="Document number" value="' + esc(f.document_number) + '">'
         + '<button class="btn-mini" data-clear>Clear filters</button>'
         + '</div>'
 
@@ -235,13 +236,13 @@
       }
 
       var cols = COLUMNS.filter(function (c) { return c.on; });
-      var head = '<th style="width:34px"><input type="checkbox" data-all></th>'
+      var head = '<th style="width:34px"><input type="checkbox" data-all aria-label="Select all rows"></th>'
         + cols.map(function (c) { return '<th>' + esc(c.label) + '</th>'; }).join('')
         + '<th class="actions">Actions</th>';
 
       var body = data.items.map(function (c) {
         return '<tr data-id="' + c.id + '">'
-          + '<td><input type="checkbox" data-pick="' + c.id + '"' + (selected.has(c.id) ? ' checked' : '') + '></td>'
+          + '<td><input type="checkbox" aria-label="Select certificate" data-pick="' + c.id + '"' + (selected.has(c.id) ? ' checked' : '') + '></td>'
           + cols.map(function (col) { return cell(c, col.key); }).join('')
           + '<td class="actions">'
           + (c.status === 'finished'
@@ -306,7 +307,7 @@
       sub: 'Creates a standalone certificate, with no reception document.',
       body: '<div class="form-grid">'
         + '<div class="full"><label class="f-label">Customer</label>'
-        + '<input class="f-input" id="ncCust" placeholder="Search name or phone" autocomplete="off">'
+        + '<input class="f-input" id="ncCust" aria-label="Customer" placeholder="Search name or phone" autocomplete="off">'
         + '<div class="cust-list" id="ncList" hidden></div>'
         + '<p class="f-hint" id="ncPicked">No customer chosen yet.</p></div>'
         + '<div><label class="f-label">Report type</label>'
@@ -382,7 +383,7 @@
       + '<div class="card verify-wrap">'
       + '<div class="card-head"><h3>Verify a certificate</h3></div>'
       + '<form id="vForm" style="display:flex;gap:8px">'
-      + '<input class="f-input" id="vCode" placeholder="80J003262612, IGI2V…ART or FAJQF" autocomplete="off" required>'
+      + '<input class="f-input" id="vCode" aria-label="Certificate code" placeholder="80J003262612, IGI2V…ART or FAJQF" autocomplete="off" required>'
       + '<button class="btn-mini gold" type="submit">Verify</button></form>'
       + '<div class="verify-result" id="vResult"></div>'
       + '</div>';

@@ -295,17 +295,35 @@
     customers: ['Customers', 'Every customer the store has a record for'],
     collection: ['Inventory', 'Hallmarked gold & certified diamonds in stock'],
     activity: ['Staff activity', 'Security log of every admin sign-in attempt'],
+    lab: ['Lab overview', 'Certificates issued, in progress and due'],
+    certs: ['Certificates', 'Every report the lab has issued'],
+    intake: ['Lab intake', 'Documents, receipts and job sheets'],
+    clients: ['Lab clients', 'Everyone who submits goods to the lab'],
+    verify: ['Verify', 'Check a certificate number or long code'],
+    scan: ['Scan', 'Open a certificate from its QR code'],
+    estimator: ['Weight estimator', 'Diamond weight from its measurements'],
+    reports: ['Reports', 'Issued certificates by day, type or staff'],
+    billing: ['Billing', 'Price list and invoices'],
+    administration: ['Administration', 'Users, lab settings, lists and the audit log'],
   };
-  function setView(name, push = true) {
-    if (!TITLES[name]) name = 'overview';
+  const LAB_VIEWS = ['lab', 'certs', 'intake', 'clients', 'verify', 'scan', 'estimator', 'reports', 'billing', 'administration'];
+  function setView(route, push = true) {
+    /* A route is view[/tail][?query] — e.g. certs/finish/326?from=all */
+    const [pathPart, search = ''] = String(route || '').split('?');
+    const [name_, ...rest] = pathPart.split('/');
+    let name = name_;
+    const tail = rest.join('/');
+    if (!TITLES[name]) { name = 'overview'; }
     $$('.nav a').forEach((a) => a.classList.toggle('active', a.dataset.view === name));
     $$('.view').forEach((v) => v.classList.toggle('active', v.dataset.panel === name));
     $('#pageTitle').textContent = TITLES[name][0];
     $('#pageSub').textContent = TITLES[name][1];
-    if (push && location.hash !== '#' + name) history.pushState(null, '', '#' + name);
+    const hash = '#' + name + (tail ? '/' + tail : '') + (search ? '?' + search : '');
+    if (push && location.hash !== hash) history.pushState(null, '', hash);
     if (name === 'reception' && window.SJReception) window.SJReception.activate();
     if (name === 'photos' && window.SJPhotos) window.SJPhotos.activate();
     if (name === 'showcase' && window.SJShowcase) window.SJShowcase.activate();
+    if (LAB_VIEWS.includes(name) && window.LAB) window.LAB.activate(name, tail, search);
     closeSidebar();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
@@ -316,13 +334,27 @@
     setView(a.dataset.view || a.dataset.goto);
   });
   window.addEventListener('popstate', () => setView(location.hash.slice(1) || 'overview', false));
+  window.addEventListener('hashchange', () => setView(location.hash.slice(1) || 'overview', false));
 
   /* -------------------------------------------- sidebar (mobile) */
   const sidebar = $('#sidebar');
   const scrim = $('#scrim');
   function openSidebar() { sidebar.classList.add('open'); scrim.classList.add('show'); $('#menuBtn').setAttribute('aria-expanded', 'true'); }
-  function closeSidebar() { sidebar.classList.remove('open'); scrim.classList.remove('show'); $('#menuBtn').setAttribute('aria-expanded', 'false'); }
-  $('#menuBtn').addEventListener('click', openSidebar);
+  function closeSidebar() { sidebar.classList.remove('open'); scrim.classList.remove('show'); }
+  const app = document.querySelector('.app');
+  const DESKTOP = () => window.matchMedia('(min-width: 981px)').matches;
+
+  function setCollapsed(on) {
+    app.classList.toggle('nav-collapsed', on);
+    $('#menuBtn').setAttribute('aria-expanded', String(!on));
+    try { localStorage.setItem('sj-nav', on ? 'closed' : 'open'); } catch (e) {}
+  }
+  try { if (localStorage.getItem('sj-nav') === 'closed') setCollapsed(true); } catch (e) {}
+
+  $('#menuBtn').addEventListener('click', () => {
+    if (DESKTOP()) { setCollapsed(!app.classList.contains('nav-collapsed')); return; }
+    if (sidebar.classList.contains('open')) closeSidebar(); else openSidebar();
+  });
   scrim.addEventListener('click', closeSidebar);
 
   /* ------------------------------------------------- user menu */

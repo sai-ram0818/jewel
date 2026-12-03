@@ -1,5 +1,5 @@
 'use strict';
-/* The IGII lab certificate backend, as one mountable Express router.
+/* The Sairam Jewelers lab certificate backend, as one mountable Express router.
    server.js mounts it at the site root; every API path lives under /api. */
 
 const express = require('express');
@@ -10,9 +10,14 @@ const { HttpError } = require('./lib/http');
 
 const api = express.Router();
 
-/* Request bodies. Multipart is handled per-route by multer. */
-api.use(express.json({ limit: '2mb' }));
-api.use(express.urlencoded({ extended: false, limit: '2mb' }));
+/* Request bodies, for the lab's own paths only. The older store API below this
+   router raises the limit to 15 MB for its image uploads, so a blanket parser
+   here would reject them. Multipart is handled per-route by multer. */
+const LAB_API = /^\/api\/(auth|me|dashboard|customers|documents|certificates|photos|description|scan|tools|reports|price-list|invoices|admin|public)(?:\/|$)/;
+const labJson = express.json({ limit: '2mb' });
+const labForm = express.urlencoded({ extended: false, limit: '2mb' });
+api.use((req, res, next) => (LAB_API.test(req.path) ? labJson(req, res, next) : next()));
+api.use((req, res, next) => (LAB_API.test(req.path) ? labForm(req, res, next) : next()));
 
 /* Photo files (local disk; signed-URL storage can replace this later). */
 api.use('/lab-uploads', express.static(UPLOAD_DIR, { maxAge: '30d', immutable: true, fallthrough: true }));

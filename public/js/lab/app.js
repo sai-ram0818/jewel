@@ -1,5 +1,6 @@
-/* IGII certificate system — client shell: router, shared helpers, modal, combobox.
-   Page modules register themselves with LAB.page(path, renderFn). */
+/* Certificate lab, mounted inside the Sairam Jewelers dashboard shell.
+   Page modules still register with LAB.page(path, renderFn); the dashboard's
+   hash router decides which one is showing. */
 (function () {
   'use strict';
 
@@ -9,11 +10,23 @@
 
   /* ------------------------------------------------------------- helpers */
   function el(id) { return document.getElementById(id); }
-  function view() { return el('view'); }
+
+  /* Each lab screen owns one <div class="lab-mount"> inside the dashboard. */
+  var current = null;
+  function view() {
+    return document.querySelector('.lab-mount[data-lab="' + (current || 'lab') + '"]');
+  }
 
   function h(html) { var t = document.createElement('template'); t.innerHTML = html.trim(); return t.content; }
 
   function money(n) { return Number(n || 0).toFixed(2); }
+
+  /* Postgres numeric(12,3) comes back as "50.420" - show it as it was typed. */
+  function num(v) {
+    if (v === null || v === undefined || v === '') return '';
+    var s = String(v);
+    return /^-?\d+\.\d+$/.test(s) ? s.replace(/0+$/, '').replace(/\.$/, '') : s;
+  }
 
   function fmtDate(iso) {
     if (!iso) return '—';
@@ -74,10 +87,9 @@
     return '<div class="lab-loading"><span class="spin"></span> ' + esc(label || 'Loading…') + '</div>';
   }
 
-  function setTitle(title, sub) {
-    el('pageTitle').textContent = title;
-    el('pageSub').innerHTML = sub ? esc(sub) : '&nbsp;';
-    document.title = title + ' · IGII';
+  /* The dashboard owns the topbar heading; a screen only names the tab. */
+  function setTitle(title) {
+    document.title = title + ' · Sairam Jewelers';
   }
 
   /* --------------------------------------------------------------- modal */
@@ -158,6 +170,8 @@
     input.addEventListener('blur', function () { setTimeout(function () { pop.hidden = true; }, 120); });
   }
 
+  var ready = null;
+
   /* -------------------------------------------------------------- router */
   function page(pattern, render) { routes.push({ pattern: pattern, render: render }); }
 
@@ -174,116 +188,94 @@
     return null;
   }
 
-  function markNav(path) {
-    document.querySelectorAll('.nav a[data-match]').forEach(function (a) {
-      var p = a.getAttribute('data-match');
-      a.classList.toggle('active', path === p || (p !== '/lab' && path.indexOf(p) === 0));
-    });
-  }
+  /* Dashboard view name <-> lab path. A path with a tail (/finish/326) keeps
+     the tail in the hash: #certs/finish/326. */
+  var VIEW_PATH = {
+    lab: '/lab', certs: '/all', intake: '/receipts', clients: '/dumpusers',
+    verify: '/verify', scan: '/scan', estimator: '/tools', reports: '/reports',
+    billing: '/billing', administration: '/administration'
+  };
+  var PATH_VIEW = {};
+  Object.keys(VIEW_PATH).forEach(function (v) { PATH_VIEW[VIEW_PATH[v]] = v; });
 
-  async function navigate(url, replace) {
+  function hashFor(url) {
     var u = new URL(url, location.origin);
-    if (replace) history.replaceState({}, '', u); else history.pushState({}, '', u);
-    await render();
+    var path = u.pathname.replace(/\/+$/, '') || '/lab';
+    var v = PATH_VIEW[path];
+    if (!v) {                      /* a deep path such as /finish/326 */
+      v = 'certs/' + path.replace(/^\//, '');
+    }
+    return '#' + v + (u.search || '');
   }
 
-  async function render() {
-    var path = location.pathname.replace(/\/+$/, '') || '/lab';
+  /* Called by the dashboard router: name is the view, tail the extra segments. */
+  async function activate(name, tail, search) {
+    var path = tail ? '/' + tail : (VIEW_PATH[name] || '/lab');
+    current = name;
+    var host = view();
+    if (!host) return;
     var found = match(path);
-    markNav(path);
     closeModal();
     if (!found) {
-      view().innerHTML = empty('Page not found', 'That address does not exist in the certificate system.');
-      setTitle('Not found');
+      host.innerHTML = empty('Page not found', 'That screen does not exist in the certificate system.');
       return;
     }
-    view().innerHTML = loading();
+    host.innerHTML = loading();
     try {
-      await found.route.render(view(), found.params, new URLSearchParams(location.search));
+      await ready;                 /* screens read LAB.state.me and .lab */
+      await found.route.render(host, found.params, new URLSearchParams(search || ''));
     } catch (err) {
-      if (err && err.status === 401) { location.href = '/lab/login'; return; }
-      view().innerHTML = empty('Could not load this page', err.message || 'Please try again.');
+      if (err && err.status === 401) { location.href = '/'; return; }
+      host.innerHTML = empty('Could not load this page', err.message || 'Please try again.');
       SJ.toast(err.message || 'Something went wrong.', 'error');
     }
   }
 
-  /* ---------------------------------------------------------------- boot */
-  async function start() {
-    document.addEventListener('click', function (e) {
-      var a = e.target.closest('a[data-link]');
-      if (a && a.getAttribute('href') && !a.target) {
-        e.preventDefault();
-        navigate(a.getAttribute('href'));
-      }
-    });
-    window.addEventListener('popstate', render);
+  /* Lab screens link with <a data-link href="/all?customer=5">. */
+  function navigate(url) {
+    location.hash = hashFor(url);
+  }
 
-    var menuBtn = el('menuBtn');
-    var sidebar = el('sidebar');
-    var scrim = el('scrim');
-    if (menuBtn) {
-      menuBtn.onclick = function () {
-        var open = sidebar.classList.toggle('open');
-        if (scrim) scrim.classList.toggle('show', open);
-        menuBtn.setAttribute('aria-expanded', String(open));
-      };
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest('a[data-link]');
+    if (a && a.getAttribute('href') && !a.target) {
+      e.preventDefault();
+      navigate(a.getAttribute('href'));
     }
-    if (scrim) {
-      scrim.onclick = function () {
-        sidebar.classList.remove('open');
-        scrim.classList.remove('show');
-        menuBtn.setAttribute('aria-expanded', 'false');
-      };
-    }
+  });
 
-    el('logoutBtn').onclick = async function () {
-      try { await SJ.api('/api/auth/logout', {}); } catch (err) { /* sign out locally anyway */ }
-      location.href = '/lab/login';
-    };
-
+  /* --------------------------------------------------------------- state */
+  ready = (async function () {
     try {
       var me = await SJ.api('/api/me');
       state.me = me.user;
       state.lab = me.lab;
-    } catch (err) {
-      location.href = '/lab/login';
-      return;
-    }
-
-    el('brandName').textContent = state.lab.short_name || state.lab.lab_code || 'Lab';
-    el('sideName').textContent = state.me.display_name || state.me.username;
-    el('sideRole').textContent = state.me.role.charAt(0).toUpperCase() + state.me.role.slice(1);
-    el('sideAvatar').textContent = initials(state.me.display_name || state.me.username);
-    if (state.lab.terms_url) el('termsLink').href = state.lab.terms_url; else el('termsLink').hidden = true;
-    if (state.me.role === 'admin') el('navAdmin').hidden = false;
-
-    await render();
-    refreshCounts();
-  }
+      var admin = el('navAdmin');
+      if (admin && state.me.role !== 'admin') admin.hidden = true;
+      refreshCounts();
+    } catch (err) { /* the lab session is separate; screens report their own 401 */ }
+  })();
 
   /* Sidebar badges. Best effort: a failure here must never break a page. */
   async function refreshCounts() {
+    function put(id, v) { var n = el(id); if (n) n.textContent = v || ''; }
     try {
       var d = await SJ.api('/api/dashboard');
-      el('navCerts').textContent = d.certificates_all || '';
-      el('navCustomers').textContent = d.customers || '';
+      put('navCerts', d.certificates_all);
+      put('navClients', d.customers);
     } catch (err) { /* ignore */ }
     try {
       var docs = await SJ.api('/api/documents?status=active&page_size=1');
-      el('navDocs').textContent = docs.total || '';
-    } catch (err) { /* ignore */ }
-    try {
-      var inbox = await SJ.api('/api/photos/inbox');
-      el('navInbox').textContent = inbox.total || '';
+      put('navDocs', docs.total);
     } catch (err) { /* ignore */ }
   }
 
   window.LAB = {
-    start: start, page: page, navigate: navigate, render: render, state: state,
-    esc: esc, h: h, el: el, view: view, qs: qs, money: money,
+    page: page, navigate: navigate, activate: activate, ready: ready, state: state,
+    esc: esc, h: h, el: el, view: view, qs: qs, money: money, num: num,
     fmtDate: fmtDate, fmtDateTime: fmtDateTime, todayIso: todayIso, initials: initials,
     statusPill: statusPill, TYPE_LABEL: TYPE_LABEL, empty: empty, loading: loading,
     setTitle: setTitle, modal: modal, closeModal: closeModal, confirm: confirmModal,
-    combo: combo, refreshCounts: refreshCounts
+    combo: combo, refreshCounts: refreshCounts, VIEW_PATH: VIEW_PATH
   };
 })();

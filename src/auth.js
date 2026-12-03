@@ -57,6 +57,31 @@ async function destroySession(req, res) {
   res.clearCookie(COOKIE, { path: '/' });
 }
 
+/* The store app signs admins in with its own cookie. It hands us a resolver so
+   one sign-in opens both halves: the store dashboard and the lab screens. */
+let storeResolver = null;
+function setStoreResolver(fn) { storeResolver = fn; }
+
+/** The lab user behind a store admin, created on first use. */
+async function labUserForStoreAdmin(admin) {
+  const email = String(admin.email || '').toLowerCase();
+  if (!email) return null;
+  const found = await one(
+    `SELECT id, lab_id, username, display_name, role, is_active
+       FROM users WHERE lower(email) = $1 AND is_active LIMIT 1`, [email],
+  );
+  if (found) return found;
+  const lab = await one('SELECT id FROM labs ORDER BY id LIMIT 1');
+  if (!lab) return null;
+  return one(
+    `INSERT INTO users (lab_id, username, display_name, email, password_hash, role)
+     VALUES ($1,$2,$3,$4,$5,'admin')
+     ON CONFLICT (lab_id, username) DO UPDATE SET email = EXCLUDED.email
+     RETURNING id, lab_id, username, display_name, role, is_active`,
+    [lab.id, email, admin.name || email, email, hashPassword(crypto.randomBytes(24).toString('hex'))],
+  );
+}
+
 /** Attaches req.user / req.lab_id when a valid session cookie is present. Never throws. */
 async function loadPrincipal(req, _res, next) {
   try {
@@ -69,6 +94,13 @@ async function loadPrincipal(req, _res, next) {
         [sha256(token)],
       );
       if (row && row.is_active) { req.user = row; req.lab_id = row.lab_id; }
+    }
+    if (!req.user && storeResolver) {
+      const admin = storeResolver(req);
+      if (admin) {
+        const user = await labUserForStoreAdmin(admin);
+        if (user) { req.user = user; req.lab_id = user.lab_id; }
+      }
     }
   } catch (err) {
     console.error('auth lookup failed:', err.message);
@@ -98,5 +130,5 @@ function audit(req, entity, entityId, action, diff) {
 
 module.exports = {
   COOKIE, hashPassword, verifyPassword, createSession, destroySession,
-  loadPrincipal, requireAuth, requireAdmin, requireRole, audit, parseCookies, sha256,
+  loadPrincipal, setStoreResolver, requireAuth, requireAdmin, requireRole, audit, parseCookies, sha256,
 };

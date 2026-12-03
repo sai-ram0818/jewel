@@ -236,5 +236,56 @@ router.get('/cert/:certNo', rateLimit(), ah(async (req, res) => {
   return res.type('html').send(certificatePage(await publicPayload(c, req)));
 }));
 
+/* A public "is this report genuine?" page, linked from the staff sign-in. */
+router.get('/verify-report', rateLimit(), ah(async (req, res) => {
+  const lab = await defaultLab();
+  res.type('html').send(`<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Verify a certificate · ${esc(lab ? lab.short_name || lab.name : 'Lab')}</title>
+<link rel="stylesheet" href="/css/base.css">
+<link rel="stylesheet" href="/css/lab.css">
+</head>
+<body class="lab-auth">
+<main class="auth-wrap" style="width:min(560px,100%)">
+  <section class="auth-card">
+    <h1>Verify a certificate</h1>
+    <p class="auth-sub">${esc(lab ? lab.name : '')}</p>
+    <form id="f" style="display:flex;gap:8px">
+      <input class="f-input" id="code" placeholder="Report number, long code or 5-letter code" required>
+      <button class="btn-mini gold" type="submit">Check</button>
+    </form>
+    <div id="out" style="margin-top:18px;text-align:left"></div>
+  </section>
+</main>
+<script>
+  document.getElementById('f').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const code = document.getElementById('code').value.trim();
+    const out = document.getElementById('out');
+    out.innerHTML = 'Checking…';
+    const r = await fetch('/api/public/verify?code=' + encodeURIComponent(code));
+    if (!r.ok) {
+      out.innerHTML = '<div class="warn-box" style="background:var(--danger-soft);border-color:var(--danger);color:var(--danger)">'
+        + 'No report matches that code.</div>';
+      return;
+    }
+    const d = await r.json();
+    out.innerHTML = '<div class="warn-box" style="background:var(--success-soft);border-color:var(--success);color:var(--success)">'
+      + 'Genuine report</div>'
+      + '<dl class="notes-list" style="margin-top:12px">'
+      + '<dt>Report no</dt><dd>' + d.cert_no + '</dd>'
+      + '<dt>Description</dt><dd>' + (d.description || '-') + '</dd>'
+      + '<dt>Total est. wt.</dt><dd>' + d.total_est_weight + '</dd>'
+      + '<dt>Issued</dt><dd>' + (d.issued_on || '-') + '</dd></dl>'
+      + '<p style="margin-top:14px"><a class="btn-mini" href="/cert/' + d.cert_no + '">Open the full report</a></p>';
+  });
+</script>
+</body>
+</html>`);
+}));
+
 module.exports = router;
 module.exports.findPublic = findPublic;

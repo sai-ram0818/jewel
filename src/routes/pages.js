@@ -1,39 +1,40 @@
 'use strict';
-/* HTML entry points for the lab app. Every in-app path serves the same shell;
-   the client router in public/js/lab/app.js decides what to render. */
+/* The lab screens live inside the Sairam Jewelers dashboard now. These paths
+   stay valid — old links, bookmarks and printed QR codes — but they redirect
+   into the one app at /dashboard#<view>. */
 
 const express = require('express');
-const path = require('path');
 
 const router = express.Router();
-const VIEWS = path.join(__dirname, '..', '..', 'views');
 
-/* Paths owned by the lab app. /dashboard and / stay with the older store pages. */
-const APP_PATHS = [
-  '/lab',
-  '/all',
-  '/dumpusers',
-  '/receipts',
-  '/verify',
-  '/photos',
-  '/scan',
-  '/tools',
-  '/reports',
-  '/billing',
-  '/account',
-  '/administration',
-  '/finish/:id',
-  '/certificates/:id',
-];
+/* lab path -> dashboard view (public/js/lab/app.js keeps the same map). */
+const VIEW_OF = {
+  '/lab': 'lab',
+  '/all': 'certs',
+  '/receipts': 'intake',
+  '/dumpusers': 'clients',
+  '/verify': 'verify',
+  '/scan': 'scan',
+  '/tools': 'estimator',
+  '/reports': 'reports',
+  '/billing': 'billing',
+  '/administration': 'administration',
+  '/photos': 'photos',
+  '/account': 'overview',
+};
 
-router.get('/lab/login', (req, res) => {
-  if (req.user) return res.redirect('/lab');
-  return res.sendFile(path.join(VIEWS, 'lab-login.html'));
+function target(view, query) {
+  const qs = new URLSearchParams(query || {}).toString();
+  return `/dashboard#${view}${qs ? `?${qs}` : ''}`;
+}
+
+Object.keys(VIEW_OF).forEach((p) => {
+  router.get(p, (req, res) => res.redirect(target(VIEW_OF[p], req.query)));
 });
 
-router.get(APP_PATHS, (req, res) => {
-  if (!req.user) return res.redirect(`/lab/login?next=${encodeURIComponent(req.originalUrl)}`);
-  return res.sendFile(path.join(VIEWS, 'lab.html'));
-});
+/* Deep links keep their tail: /finish/326 -> /dashboard#certs/finish/326 */
+router.get('/finish/:id', (req, res) => res.redirect(target(`certs/finish/${req.params.id}`, req.query)));
+router.get('/certificates/:id', (req, res) => res.redirect(target(`certs/certificates/${req.params.id}`, req.query)));
+router.get('/lab/login', (req, res) => res.redirect('/'));
 
 module.exports = router;

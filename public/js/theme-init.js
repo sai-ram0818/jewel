@@ -2,6 +2,6 @@
 (function () {
   var t = null;
   try { t = localStorage.getItem('sj-theme'); } catch (e) {}
-  if (t !== 'light' && t !== 'dark') t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  if (t !== 'light' && t !== 'dark') t = 'dark';   /* the house style is gold & green on near-black */
   document.documentElement.setAttribute('data-theme', t);
 })();

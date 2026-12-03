@@ -1,4 +1,4 @@
-# IGII lab certificate backend
+# Sairam Jewelers lab certificate backend
 
 Built from `flow.md`. Node + Express + PostgreSQL (Neon), no ORM, no S3 — photos
 live on local disk under `data/lab-uploads/` and are served from `/lab-uploads/...`.
@@ -16,7 +16,7 @@ npm run test:e2e     # replays the acceptance scenarios (§12) against a running
 `.env` needs `NEONDB_URL` (already set). Optional: `PORT`, `PUBLIC_BASE_URL`
 (used in QR codes and WhatsApp links), `UPLOAD_DIR`, `PG_POOL_MAX`.
 
-Seeded admin: **sunny / igii@2026** — change it on first login
+Seeded lab admin: **sunny / igii@2026** — change it on first login
 (`PATCH /api/me`), or set `SEED_ADMIN_USERNAME` / `SEED_ADMIN_PASSWORD` before
 the first migrate.
 
@@ -107,8 +107,35 @@ Public (no auth) `GET /cert/:certNo` · `GET /api/public/certificates/:certNo` �
 Errors are `{error, details?}` with 400 / 401 / 403 / 404 / 409 / 429.
 Every list returns `{items, total, page, page_size}`.
 
-## Still to build
+## Screens
 
-The front-end screens for the lab system (the sidebar app: dashboard, `/all`,
-`/dumpusers`, `/receipts`, the Finish page). The backend is complete and the
-public certificate page is server-rendered in the site's gold-on-cream theme.
+There is **one app**. The lab lives inside the existing Sairam Jewelers
+dashboard (`views/dashboard.html`): the same sidebar, brand, gold-and-emerald
+palette on near-black, and the same hash router. The store sections are
+unchanged; a second nav group, "Certificate lab", holds the new ones.
+
+`public/js/lab/*.js` renders each lab screen into its own
+`<div class="lab-mount">` panel. `app.js` is no longer a shell — it exposes
+`LAB.activate(view, tail, search)`, which `setView()` in `public/js/dashboard.js`
+calls, plus the shared modal, combobox, formatting and `LAB.page()` registry.
+
+| hash | screen |
+|---|---|
+| `#lab` | lab dashboard: counters, 14-day chart, cert-ID boxes, latest 8 |
+| `#certs` | certificates list: chips, number filter, more filters, columns, bulk actions |
+| `#certs/finish/:id` | Finish page: photo tools, fields, comment templates, Description Builder |
+| `#intake` | reception list, New Document modal, View sheet, Close / Reopen, PDFs |
+| `#clients` | lab customers, New Customer modal, edit sheet with membership |
+| `#verify` `#scan` | the Verify tab and the scan box |
+| `#estimator` `#reports` `#billing` | weight estimator, reports + CSV, price list and invoices |
+| `#administration` | users, lab settings, lists, comment templates, audit log |
+
+The old paths (`/lab`, `/all`, `/finish/326`, …) still work: `src/routes/pages.js`
+redirects each one to its hash, so bookmarks and printed QR codes survive.
+
+Sign-in is the store's own (`/`, admin email + password). `setStoreResolver` in
+`src/auth.js` lets the lab API accept that cookie, creating the matching lab
+user on first use, so one sign-in opens both halves.
+
+Public, no sign-in: `/cert/:certNo` (the report page) and `/verify-report`
+(a code box for buyers), both server-rendered.

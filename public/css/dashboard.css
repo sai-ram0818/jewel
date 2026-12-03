@@ -61,7 +61,14 @@
   -webkit-backdrop-filter: saturate(1.4) blur(14px);
   border-bottom: 1px solid var(--border);
 }
-.menu-btn { display: none; }
+.menu-btn { display: grid; }
+
+/* Collapsed sidebar (desktop). The grid column folds away and the panel
+   slides out, so the content gets the full width. */
+.app.nav-collapsed { grid-template-columns: 0 minmax(0, 1fr); }
+.app.nav-collapsed > .sidebar { transform: translateX(-100%); opacity: 0; pointer-events: none; }
+.sidebar { transition: transform .32s var(--ease), opacity .24s var(--ease); }
+.app { transition: grid-template-columns .32s var(--ease); }
 .topbar-title { min-width: 0; }
 .topbar-title h1 { margin: 0; font-family: var(--font-display); font-size: 30px; font-weight: 600; line-height: 1.1; }
 .topbar-title p { margin: 2px 0 0; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

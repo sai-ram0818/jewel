@@ -310,6 +310,8 @@ app.set('trust proxy', 'loopback');
 /* ------------------------------------------------------- IGII lab backend */
 /* The certificate system (Postgres / Neon) owns /api/* and the public /cert/*
    pages. The older Sairam store API below it lives under /api/store/*. */
+/* One sign-in for both halves: the lab API accepts the store admin cookie. */
+require('./src/auth').setStoreResolver((req) => getPrincipal(req));
 app.use(require('./src/app'));
 // Reception, admin flows: tiny JSON. Upload/showcase routes raise the limit themselves.
 app.use('/api/uploads', express.json({ limit: '15mb' }));
@@ -326,7 +328,14 @@ app.get('/dashboard', (req, res) => {
   if (!getPrincipal(req)) return res.redirect('/');
   res.sendFile(path.join(ROOT, 'views', 'dashboard.html'));
 });
-app.use(express.static(path.join(ROOT, 'public'), { index: false }));
+/* Scripts and stylesheets change often; let the browser revalidate instead of
+   serving a stale copy of the dashboard's JS. Images keep a long cache. */
+app.use(express.static(path.join(ROOT, 'public'), {
+  index: false,
+  setHeaders(res, file) {
+    if (/\.(js|css|html)$/.test(file)) res.setHeader('Cache-Control', 'no-cache');
+  },
+}));
 
 app.get('/api/store/config', (req, res) => {
   res.json({ defaultCountryCode: CC, staffOnly: true });

@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="/css/dashboard.css">
   <link rel="stylesheet" href="/css/reception.css">
   <link rel="stylesheet" href="/css/cms.css">
+  <link rel="stylesheet" href="/css/lab.css">
 </head>
 <body class="dash">
   <div class="app">
@@ -45,6 +46,38 @@
         <a href="#activity" data-view="activity">
           <svg viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>Staff activity
         </a>
+
+        <p class="nav-label">Certificate lab</p>
+        <a href="#lab" data-view="lab">
+          <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>Lab overview
+        </a>
+        <a href="#certs" data-view="certs">
+          <svg viewBox="0 0 24 24"><path d="M4 4h16v16H4z"/><path d="M8 9h8M8 13h8M8 17h4"/></svg>Certificates<span class="nav-count" id="navCerts"></span>
+        </a>
+        <a href="#intake" data-view="intake">
+          <svg viewBox="0 0 24 24"><path d="M3 9h18M5 9V7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v2M5 9v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9"/><path d="M9 14h6M9 17h4"/></svg>Lab intake<span class="nav-count" id="navDocs"></span>
+        </a>
+        <a href="#clients" data-view="clients">
+          <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9"/></svg>Lab clients<span class="nav-count" id="navClients"></span>
+        </a>
+        <a href="#verify" data-view="verify">
+          <svg viewBox="0 0 24 24"><path d="M9 12l2 2 4-4"/><path d="M12 3 4 6v6c0 5 3.4 8.4 8 9 4.6-.6 8-4 8-9V6z"/></svg>Verify
+        </a>
+        <a href="#scan" data-view="scan">
+          <svg viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M3 12h18"/></svg>Scan
+        </a>
+        <a href="#estimator" data-view="estimator">
+          <svg viewBox="0 0 24 24"><path d="M6 3h12l4 6-10 12L2 9z"/></svg>Weight estimator
+        </a>
+        <a href="#reports" data-view="reports">
+          <svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m7 14 3-3 3 3 5-6"/></svg>Reports
+        </a>
+        <a href="#billing" data-view="billing">
+          <svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg>Billing
+        </a>
+        <a href="#administration" data-view="administration" id="navAdmin">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>Administration
+        </a>
       </nav>
 
       <div class="sidebar-card">
@@ -54,6 +87,7 @@
       </div>
     </aside>
     <div class="scrim" id="scrim"></div>
+    <div class="modal" id="modal" hidden></div>
 
     <div class="main">
       <header class="topbar">
@@ -285,6 +319,26 @@
             </div>
           </div>
         </section>
+        <!-- Certificate lab: lab -->
+        <section class="view" data-panel="lab"><div class="lab-mount" data-lab="lab"></div></section>
+        <!-- Certificate lab: certs -->
+        <section class="view" data-panel="certs"><div class="lab-mount" data-lab="certs"></div></section>
+        <!-- Certificate lab: intake -->
+        <section class="view" data-panel="intake"><div class="lab-mount" data-lab="intake"></div></section>
+        <!-- Certificate lab: clients -->
+        <section class="view" data-panel="clients"><div class="lab-mount" data-lab="clients"></div></section>
+        <!-- Certificate lab: verify -->
+        <section class="view" data-panel="verify"><div class="lab-mount" data-lab="verify"></div></section>
+        <!-- Certificate lab: scan -->
+        <section class="view" data-panel="scan"><div class="lab-mount" data-lab="scan"></div></section>
+        <!-- Certificate lab: estimator -->
+        <section class="view" data-panel="estimator"><div class="lab-mount" data-lab="estimator"></div></section>
+        <!-- Certificate lab: reports -->
+        <section class="view" data-panel="reports"><div class="lab-mount" data-lab="reports"></div></section>
+        <!-- Certificate lab: billing -->
+        <section class="view" data-panel="billing"><div class="lab-mount" data-lab="billing"></div></section>
+        <!-- Certificate lab: administration -->
+        <section class="view" data-panel="administration"><div class="lab-mount" data-lab="administration"></div></section>
       </main>
     </div>
   </div>
@@ -301,5 +355,13 @@
   <script src="/js/photos.js"></script>
   <script src="/js/showcase.js"></script>
   <script src="/js/dashboard.js"></script>
+  <script src="/js/lab/app.js"></script>
+  <script src="/js/lab/dashboard.js"></script>
+  <script src="/js/lab/certificates.js"></script>
+  <script src="/js/lab/customers.js"></script>
+  <script src="/js/lab/reception.js"></script>
+  <script src="/js/lab/finish.js"></script>
+  <script src="/js/lab/tools.js"></script>
+  <script src="/js/lab/admin.js"></script>
 </body>
 </html>

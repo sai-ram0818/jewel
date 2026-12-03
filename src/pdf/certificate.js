@@ -63,7 +63,7 @@ async function drawCertificate(doc, cert, lab, opts = {}) {
   doc.save().opacity(0.06);
   doc.circle(W / 2, H / 2 + 20, 150).lineWidth(14).strokeColor(T.gold).stroke();
   doc.font(T.serifBold).fontSize(64).fillColor(T.gold)
-    .text(lab.short_name || 'IGII', 0, H / 2 - 10, { width: W, align: 'center' });
+    .text(lab.short_name || 'Sairam Jewelers', 0, H / 2 - 10, { width: W, align: 'center' });
   doc.restore();
 
   /* ---- header ---- */

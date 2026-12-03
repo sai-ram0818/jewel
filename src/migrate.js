@@ -9,8 +9,8 @@ const { hashPassword } = require('./auth');
 const { customerCode } = require('./lib/ids');
 
 const LAB = {
-  name: 'International Gemmexperts Institute India',
-  short_name: 'IGII',
+  name: 'Sairam Jewelers Certification Lab',
+  short_name: 'Sairam Jewelers',
   lab_code: 'IGI2V',
   cert_prefix: '80J',
   plan_name: 'CertFyr Pro',

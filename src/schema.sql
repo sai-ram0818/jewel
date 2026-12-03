@@ -260,3 +260,6 @@ CREATE TABLE IF NOT EXISTS invoices (
 
 /* Columns added after the first release are applied here, idempotently. */
 ALTER TABLE labs ADD COLUMN IF NOT EXISTS gstin text;
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS email text;
+CREATE INDEX IF NOT EXISTS users_email_idx ON users (lower(email));
