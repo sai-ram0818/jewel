@@ -1,4 +1,4 @@
-/* Dashboard: role-aware rendering for admins and customers. */
+/* Admin dashboard. This console has one role: store administrator. */
 (function () {
   'use strict';
   const { api, toast, esc } = window.SJ;
@@ -10,12 +10,11 @@
   const fmtCompactINR = (v) => {
     if (v >= 1e7) return '₹' + (v / 1e7).toFixed(2) + ' Cr';
     if (v >= 1e5) return '₹' + (v / 1e5).toFixed(2) + ' L';
-    return inr.format(v);
+    return inr.format(v || 0);
   };
-  const fmtPhone = (p) => (/^\+91\d{10}$/.test(p) ? `+91 ${p.slice(3, 8)} ${p.slice(8)}` : p);
-  const custLabel = (u) => u.email || fmtPhone(u.phone || '');
-  const custAvatar = (u) => (u.email ? u.email[0].toUpperCase() : String(u.phone || '··').slice(-2));
+  const fmtPhone = (p) => (/^\+91\d{10}$/.test(p) ? `+91 ${p.slice(3, 8)} ${p.slice(8)}` : p || '-');
   const fmtDate = (iso) => (iso ? new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '-');
+  const fmtDay = (d) => (d ? new Date(d + 'T00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : '-');
   const fmtDateTime = (iso) => (iso ? new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '-');
   function ago(iso) {
     if (!iso) return 'never';
@@ -28,16 +27,18 @@
   }
   const hour = new Date().getHours();
   const greet = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+  const initials = (name) => String(name || '?').split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
 
   const ICON = {
     users: '<svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg>',
-    login: '<svg viewBox="0 0 24 24"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/></svg>',
-    sms: '<svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/></svg>',
+    doc: '<svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>',
     gem: '<svg viewBox="0 0 24 24"><path d="M6 3h12l4 6-10 12L2 9z"/><path d="M2 9h20"/></svg>',
     check: '<svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>',
     x: '<svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>',
     shield: '<svg viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 4.4 3.4 8.3 8 9 4.6-.7 8-4.6 8-9V6z"/></svg>',
     clock: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+    photo: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.8"/><path d="m21 15-5-5L5 21"/></svg>',
+    store: '<svg viewBox="0 0 24 24"><path d="M3 9h18l-1.5 10.5a2 2 0 0 1-2 1.5H6.5a2 2 0 0 1-2-1.5z"/><path d="M8 9V6a4 4 0 0 1 8 0v3"/></svg>',
   };
   const ART = {
     Necklaces: { a1: '#1c6b5c', a2: '#0b2620', svg: '<svg viewBox="0 0 100 100"><path d="M18 20c0 30 14 48 32 48s32-18 32-48"/><path d="M26 22c2 24 12 38 24 38s22-14 24-38"/><circle cx="50" cy="74" r="7"/><path d="M50 81v6"/><circle cx="36" cy="58" r="2.5"/><circle cx="64" cy="58" r="2.5"/><circle cx="27" cy="44" r="2.5"/><circle cx="73" cy="44" r="2.5"/></svg>' },
@@ -47,13 +48,12 @@
   };
 
   let data = null;
-  let currentView = 'overview';
   let currentCat = 'All';
 
   /* ------------------------------------------------------- load */
   async function load() {
     try {
-      data = await api('/api/dashboard');
+      data = await api('/api/store/dashboard');
     } catch (err) {
       if (err.status === 401) { window.location.href = '/'; return; }
       toast(err.message, 'error', { title: 'Could not load dashboard' });
@@ -64,48 +64,38 @@
 
   function render() {
     const me = data.me;
-    const isAdmin = me.role === 'admin';
-    document.body.dataset.role = me.role;
+    const s = data.stats;
+    document.body.dataset.role = 'admin';
+    window.SJReceptionMe = me;
 
-    // user chip
-    const display = isAdmin ? me.name : custLabel(me);
-    $('#userName').textContent = display;
-    $('#userRole').textContent = isAdmin ? 'Administrator' : 'Customer';
-    $('#avatar').textContent = isAdmin ? initials(me.name) : custAvatar(me);
-    $('#menuHead').innerHTML = isAdmin
-      ? `<strong>${esc(me.name)}</strong>${esc(me.email)}`
-      : `<strong>${esc(custLabel(me))}</strong>Member since ${esc(fmtDate(me.created_at))}`;
-
-    $$('[data-admin]').forEach((el) => { el.hidden = !isAdmin; });
+    $('#userName').textContent = me.name;
+    $('#userRole').textContent = 'Administrator';
+    $('#avatar').textContent = initials(me.name);
+    $('#menuHead').innerHTML = `<strong>${esc(me.name)}</strong>${esc(me.email)}`;
     $('#sideRate').textContent = inr.format(data.goldRates['22K'] || 0);
 
-    // hero
-    $('#heroDate').textContent = new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-    if (isAdmin) {
-      $('#heroTitle').innerHTML = `${greet}, <em>${esc(me.name.split(' ')[0] === 'Store' ? me.name.split(' ')[1] : me.name.split(' ')[0])}</em>`;
-      $('#heroSub').textContent = `${num.format(data.stats.loginsToday)} sign-in${data.stats.loginsToday === 1 ? '' : 's'} today, ${num.format(data.stats.customers)} customer${data.stats.customers === 1 ? '' : 's'} in total. Here's how the store looks.`;
-    } else {
-      $('#heroTitle').innerHTML = `${greet}, <em>welcome to Sairam</em>`;
-      $('#heroSub').textContent = 'Explore our latest hallmarked collection and today’s gold rates.';
-    }
+    $('#navReception').textContent = s.pending || '';
+    $('#navCustomers').textContent = s.customers || '';
+    $('#navPhotos').textContent = s.photos || '';
+    $('#navShowcase').textContent = s.showcaseLive || '';
 
-    renderKpis(isAdmin);
+    $('#heroDate').textContent = new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    const first = me.name.split(/\s+/)[0] === 'Store' ? me.name.split(/\s+/)[1] : me.name.split(/\s+/)[0];
+    $('#heroTitle').innerHTML = `${greet}, <em>${esc(first)}</em>`;
+    $('#heroSub').textContent = s.pending
+      ? `${num.format(s.pending)} document${s.pending === 1 ? '' : 's'} still with the store${s.overdue ? `, ${num.format(s.overdue)} past the promised date` : ''}. ${num.format(s.docsToday)} opened today.`
+      : `Nothing pending at the counter. ${num.format(s.docsToday)} document${s.docsToday === 1 ? '' : 's'} opened today.`;
+
+    renderKpis();
     renderRates();
-    renderSideCard(isAdmin);
-    renderBottom(isAdmin);
+    renderSideCard();
+    renderBottom();
     renderChips();
     renderProducts();
-    if (isAdmin) {
-      $('#navCustomers').textContent = data.customers.length || '';
-      renderCustomers();
-      renderActivity();
-      renderAdmins();
-    }
+    renderCustomers();
+    renderActivity();
+    renderAdmins();
     setView(location.hash.slice(1) || 'overview', false);
-  }
-
-  function initials(name) {
-    return String(name || '?').split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
   }
 
   /* ------------------------------------------------------- KPIs */
@@ -117,111 +107,91 @@
       <div class="kpi-foot">${foot}</div>
     </div>`;
   }
-  function renderKpis(isAdmin) {
-    const el = $('#kpis');
-    if (isAdmin) {
-      const s = data.stats;
-      const usedPct = s.dailyOtpLimit ? (s.otpUsedToday / s.dailyOtpLimit) * 100 : 0;
-      el.innerHTML = [
-        kpi({ label: 'Customers', value: num.format(s.customers), icon: ICON.users, em: true, foot: `<span class="pill pill-green">+${s.newCustomersToday} today</span>` }),
-        kpi({ label: 'Sign-ins today', value: num.format(s.loginsToday), icon: ICON.login, foot: s.failedToday ? `<span class="pill pill-red">${s.failedToday} failed</span> attempts` : 'No failed attempts' }),
-        data.otpMode === 'resend'
-          ? kpi({ label: 'OTP emails today', value: `${s.otpUsedToday}<small> / ${s.dailyOtpLimit}</small>`, icon: ICON.sms, meter: usedPct, warn: usedPct >= 80, foot: `${Math.max(0, s.dailyOtpLimit - s.otpUsedToday)} emails left today (Resend free tier)` })
-          : data.otpMode === 'firebase'
-          ? kpi({ label: 'Firebase OTPs today', value: `${s.otpUsedToday}<small> / ${s.dailyOtpLimit}</small>`, icon: ICON.sms, meter: usedPct, warn: usedPct >= 80, foot: `${Math.max(0, s.dailyOtpLimit - s.otpUsedToday)} free SMS left today` })
-          : kpi({ label: 'OTP requests today', value: num.format(s.otpRequestsToday), icon: ICON.sms, foot: '<span class="pill pill-gold">Demo mode</span> no SMS used' }),
-        kpi({ label: 'Inventory value', value: fmtCompactINR(s.inventoryValue), icon: ICON.gem, em: true, foot: `${num.format(s.pieces)} pieces across ${data.products.length} designs` }),
-      ].join('');
-    } else {
-      const me = data.me;
-      el.innerHTML = [
-        kpi({ label: 'Your visits', value: num.format(me.login_count), icon: ICON.login, foot: 'Verified sign-ins' }),
-        kpi({ label: 'Member since', value: `<span style="font-size:22px">${esc(fmtDate(me.created_at))}</span>`, icon: ICON.shield, em: true, foot: me.email ? 'Email verified by OTP' : 'Phone verified by OTP' }),
-        kpi({ label: '22K gold today', value: inr.format(data.goldRates['22K']), icon: ICON.gem, foot: 'per gram, demo rate' }),
-        kpi({ label: 'Designs in store', value: num.format(data.products.length), icon: ICON.gem, em: true, foot: 'BIS hallmarked' }),
-      ].join('');
-    }
-    requestAnimationFrame(() => setTimeout(() => $$('.meter > span', el).forEach((s) => { s.style.width = s.dataset.w + '%'; }), 50));
+  function renderKpis() {
+    const s = data.stats;
+    const done = s.docsTotal ? (s.delivered / s.docsTotal) * 100 : 0;
+    $('#kpis').innerHTML = [
+      kpi({
+        label: 'Pending at the counter', value: num.format(s.pending), icon: ICON.clock, em: true,
+        foot: s.overdue ? `<span class="pill pill-red">${num.format(s.overdue)} overdue</span>` : '<span class="pill pill-green">All on schedule</span>',
+      }),
+      kpi({
+        label: 'Value held', value: fmtCompactINR(s.pendingValue), icon: ICON.gem,
+        foot: 'Across every pending document',
+      }),
+      kpi({
+        label: 'Delivered', value: `${num.format(s.delivered)}<small> / ${num.format(s.docsTotal)}</small>`, icon: ICON.check,
+        meter: done, warn: done < 40, foot: `${num.format(s.docsToday)} document${s.docsToday === 1 ? '' : 's'} opened today`,
+      }),
+      kpi({
+        label: 'Customers', value: num.format(s.customers), icon: ICON.users, em: true,
+        foot: s.newCustomersToday ? `<span class="pill pill-green">+${s.newCustomersToday} today</span>` : 'No new customers today',
+      }),
+    ].join('');
+    requestAnimationFrame(() => setTimeout(() => $$('.meter > span').forEach((x) => { x.style.width = x.dataset.w + '%'; }), 50));
   }
 
   /* ------------------------------------------------------ rates */
   function renderRates() {
     const r = data.goldRates;
-    const items = [
-      ['24K', 'Gold 24K', '#E8C46A'], ['22K', 'Gold 22K', '#D4A944'], ['18K', 'Gold 18K', '#B07D1F'], ['Silver', 'Silver', '#A8B0B8'],
-    ].filter(([k]) => r[k] != null);
+    const items = [['24K', 'Gold 24K', '#E8C46A'], ['22K', 'Gold 22K', '#D4A944'], ['18K', 'Gold 18K', '#B07D1F'], ['Silver', 'Silver', '#A8B0B8']]
+      .filter(([k]) => r[k] != null);
     $('#rates').innerHTML = items.map(([k, label, c]) => `
       <div class="rate" style="--c:${c}">
         <div class="rate-k"><i></i>${label}</div>
         <div class="rate-v">${inr.format(r[k])}</div>
         <div class="rate-u">per gram</div>
       </div>`).join('');
-    $('#ratesCard .rates').insertAdjacentHTML('afterend', `<p class="rates-note">${esc(r.note || 'Demo rates.')}</p>`);
+    if (!$('#ratesCard .rates-note')) {
+      $('#ratesCard .rates').insertAdjacentHTML('afterend', `<p class="rates-note">${esc(r.note || 'Demo rates.')}</p>`);
+    }
   }
 
   /* -------------------------------------------- right side card */
-  function renderSideCard(isAdmin) {
-    const el = $('#sideCard');
-    if (isAdmin) {
-      const days = data.stats.last7;
-      const max = Math.max(1, ...days.map((d) => d.logins));
-      const todayKey = days[days.length - 1].day;
-      el.innerHTML = `
-        <div class="card-head"><h3>Sign-ins, last 7 days</h3><span class="muted">${num.format(days.reduce((a, d) => a + d.logins, 0))} total</span></div>
-        <div class="bars">${days.map((d, i) => {
-          const h = d.logins ? Math.max(8, (d.logins / max) * 100) : 4;
-          const label = new Date(d.day + 'T00:00').toLocaleDateString('en-IN', { weekday: 'short' });
-          return `<div class="bar ${d.day === todayKey ? 'today' : ''}" title="${d.logins} sign-ins on ${d.day}">
-            <div class="bar-track"><div class="bar-fill ${d.logins ? '' : 'zero'}" style="height:${h}%;animation-delay:${i * 60}ms">${d.logins ? `<span>${d.logins}</span>` : ''}</div></div>
-            <small>${d.day === todayKey ? 'Today' : label}</small></div>`;
-        }).join('')}</div>`;
-    } else {
-      const me = data.me;
-      el.innerHTML = `
-        <div class="card-head"><h3>Your account</h3><span class="pill pill-green"><span class="dot"></span>Verified</span></div>
-        <div class="acct">
-          <div class="acct-row"><span>${me.email ? 'Email' : 'Mobile'}</span><strong style="word-break:break-all">${esc(custLabel(me))}</strong></div>
-          <div class="acct-row"><span>Member since</span><strong>${esc(fmtDate(me.created_at))}</strong></div>
-          <div class="acct-row"><span>Last sign-in</span><strong>${esc(fmtDateTime(me.last_login_at))}</strong></div>
-          <div class="acct-row"><span>Total visits</span><strong>${num.format(me.login_count)}</strong></div>
-        </div>`;
-    }
+  function renderSideCard() {
+    const days = data.stats.last7;
+    const max = Math.max(1, ...days.map((d) => d.docs));
+    const todayKey = days[days.length - 1].day;
+    $('#sideCard').innerHTML = `
+      <div class="card-head"><h3>Documents, last 7 days</h3><span class="muted">${num.format(days.reduce((a, d) => a + d.docs, 0))} total</span></div>
+      <div class="bars">${days.map((d, i) => {
+        const h = d.docs ? Math.max(8, (d.docs / max) * 100) : 4;
+        const label = new Date(d.day + 'T00:00').toLocaleDateString('en-IN', { weekday: 'short' });
+        return `<div class="bar ${d.day === todayKey ? 'today' : ''}" title="${d.docs} on ${d.day}">
+          <div class="bar-track"><div class="bar-fill ${d.docs ? '' : 'zero'}" style="height:${h}%;animation-delay:${i * 60}ms">${d.docs ? `<span>${d.docs}</span>` : ''}</div></div>
+          <small>${d.day === todayKey ? 'Today' : label}</small></div>`;
+      }).join('')}</div>`;
   }
 
   /* ------------------------------------------- overview bottom */
-  function renderBottom(isAdmin) {
-    const el = $('#overviewBottom');
-    if (isAdmin) {
-      const items = data.activity.slice(0, 6);
-      el.innerHTML = `
-        <div class="card-head"><h3>Recent sign-in activity</h3><button class="link-btn" data-goto="activity">View all &rarr;</button></div>
-        ${items.length ? `<ul class="feed">${items.map(feedItem).join('')}</ul>` : emptyState('No sign-ins yet', 'Activity will show up here as customers and admins sign in.')}`;
-    } else {
-      const featured = data.products.slice(0, 4);
-      el.innerHTML = `
-        <div class="card-head"><h3>Featured for you</h3><button class="link-btn" data-goto="collection">Full collection &rarr;</button></div>
-        <div class="products">${featured.map(productCard).join('')}</div>`;
-    }
+  const DOC_LABEL = { receipt: 'Receipt', invoice: 'Invoice', estimate: 'Estimate', repair: 'Repair', order: 'Order' };
+  function statusPill(d) {
+    if (d.status === 'delivered') return '<span class="pill pill-green"><span class="dot"></span>Delivered</span>';
+    const late = d.delivery_date && d.delivery_date < new Date().toISOString().slice(0, 10);
+    return late ? '<span class="pill pill-red"><span class="dot"></span>Overdue</span>' : '<span class="pill pill-gold"><span class="dot"></span>Pending</span>';
   }
-
-  function describeMethod(m) {
-    return { 'otp-email': 'Email OTP', 'otp-email-demo': 'Email OTP (demo)', 'otp-firebase': 'Phone OTP (Firebase)', 'otp-demo': 'Phone OTP (demo)', otp: 'Phone OTP', password: 'Email & password' }[m] || m;
-  }
-  function feedItem(e) {
-    const who = e.role === 'customer' ? fmtPhone(e.identifier) : e.identifier;
-    return `<li>
-      <span class="ev-icon ${e.success ? '' : 'fail'}">${e.success ? ICON.check : ICON.x}</span>
-      <span class="ev-text"><strong>${esc(who)}</strong> ${e.success ? 'signed in' : 'failed to sign in'}
-        <small>${e.role === 'admin' ? 'Admin' : 'Customer'} · ${esc(describeMethod(e.method))}${e.detail && !e.success ? ' · ' + esc(e.detail) : ''}</small></span>
-      <time datetime="${esc(e.created_at)}" title="${esc(fmtDateTime(e.created_at))}">${ago(e.created_at)}</time>
-    </li>`;
+  function renderBottom() {
+    const docs = data.recentDocs;
+    $('#overviewBottom').innerHTML = `
+      <div class="card-head"><h3>Latest documents</h3><button class="link-btn" data-goto="reception">Open reception &rarr;</button></div>
+      ${docs.length ? `<div class="table-wrap"><table class="table">
+        <thead><tr><th>No.</th><th>Customer</th><th>Type</th><th>Status</th><th>Amount</th><th>Opened</th></tr></thead>
+        <tbody>${docs.map((d) => `<tr>
+          <td class="mono">#${esc(d.doc_no)}</td>
+          <td>${esc(d.customer_name)}<span class="sub">${esc(fmtPhone(d.customer_phone))}</span></td>
+          <td>${esc(DOC_LABEL[d.doc_type] || d.doc_type)}</td>
+          <td>${statusPill(d)}</td>
+          <td class="mono">${inr.format(d.total_amount || 0)}</td>
+          <td>${esc(ago(d.created_at))}<span class="sub">${esc(d.delivery_date ? 'Due ' + fmtDay(d.delivery_date) : 'No date set')}</span></td>
+        </tr>`).join('')}</tbody></table></div>`
+      : emptyState('No documents yet', 'Open the reception desk to take in the first piece.')}`;
   }
 
   function emptyState(title, text) {
-    return `<div class="empty">${ICON.gem.replace('<svg', '<svg')}<strong>${esc(title)}</strong>${esc(text)}</div>`;
+    return `<div class="empty">${ICON.gem}<strong>${esc(title)}</strong>${esc(text)}</div>`;
   }
 
-  /* ------------------------------------------------ collection */
+  /* ------------------------------------------------- inventory */
   function renderChips() {
     const cats = ['All', ...new Set(data.products.map((p) => p.category))];
     $('#catChips').innerHTML = cats.map((c) => `<button class="chip" role="tab" type="button" aria-selected="${c === currentCat}" data-cat="${esc(c)}">${esc(c)}</button>`).join('');
@@ -248,35 +218,51 @@
     const b = e.target.closest('.chip');
     if (!b) return;
     currentCat = b.dataset.cat;
-    $$('.chip').forEach((c) => c.setAttribute('aria-selected', String(c === b)));
+    $$('#catChips .chip').forEach((c) => c.setAttribute('aria-selected', String(c === b)));
     renderProducts();
   });
 
   /* ------------------------------------------------- customers */
   function renderCustomers(filter = '') {
+    const all = data.customers;
     const q = filter.trim().toLowerCase();
     const qDigits = q.replace(/\D/g, '');
-    const list = data.customers.filter((c) => !q
-      || (c.email && c.email.includes(q))
+    const list = all.filter((c) => !q
+      || (c.name && c.name.toLowerCase().includes(q))
+      || (c.email && c.email.toLowerCase().includes(q))
       || (c.phone && qDigits && c.phone.replace(/\D/g, '').includes(qDigits)));
-    $('#custCount').textContent = `· ${data.customers.length}`;
+
+    const withDocs = all.filter((c) => c.doc_count > 0).length;
+    const value = all.reduce((s, c) => s + (c.total_value || 0), 0);
+    $('#cuKpis').innerHTML = [
+      kpi({ label: 'Customers', value: num.format(all.length), icon: ICON.users, em: true, foot: `${num.format(withDocs)} with at least one document` }),
+      kpi({ label: 'Added today', value: num.format(data.stats.newCustomersToday), icon: ICON.store, foot: 'New records created today' }),
+      kpi({ label: 'Lifetime value', value: fmtCompactINR(value), icon: ICON.gem, foot: 'Total of every document raised' }),
+    ].join('');
+
+    $('#custCount').textContent = `· ${all.length}`;
     const t = $('#custTable');
-    if (!data.customers.length) {
-      t.innerHTML = `<tbody><tr><td colspan="5">${emptyState('No customers yet', 'Customers appear here after their first OTP sign-in.')}</td></tr></tbody>`;
+    if (!all.length) {
+      t.innerHTML = `<tbody><tr><td>${emptyState('No customers yet', 'Add one here or from the reception desk.')}</td></tr></tbody>`;
       return;
     }
-    t.innerHTML = `<thead><tr><th>Customer</th><th>Entered as</th><th>Joined</th><th>Last sign-in</th><th>Visits</th></tr></thead>
+    t.innerHTML = `<thead><tr><th>Customer</th><th>Phone</th><th>Email</th><th>Documents</th><th>Value</th><th>Last document</th></tr></thead>
       <tbody>${list.map((c) => `<tr>
-        <td><div class="who"><span class="avatar cust">${esc(custAvatar(c))}</span><span class="mono">${esc(custLabel(c))}<span class="sub">${c.email ? 'Email' : c.via_firebase ? 'Phone · Firebase verified' : 'Phone · demo OTP'}</span></span></div></td>
-        <td><code>${esc(c.raw_input || '-')}</code></td>
-        <td>${esc(fmtDate(c.created_at))}</td>
-        <td>${esc(ago(c.last_login_at))}<span class="sub">${esc(fmtDateTime(c.last_login_at))}</span></td>
-        <td class="mono">${num.format(c.login_count)}</td>
-      </tr>`).join('') || `<tr><td colspan="5" class="empty">No customers match “${esc(filter)}”.</td></tr>`}</tbody>`;
+        <td><div class="who"><span class="avatar cust">${esc(initials(c.name))}</span><span>${esc(c.name)}${c.address ? `<span class="sub">${esc(c.address)}</span>` : ''}</span></div></td>
+        <td class="mono">${esc(fmtPhone(c.phone))}</td>
+        <td>${esc(c.email || '-')}</td>
+        <td class="mono">${num.format(c.doc_count)}</td>
+        <td class="mono">${inr.format(c.total_value || 0)}</td>
+        <td>${esc(c.last_doc_at ? ago(c.last_doc_at) : 'none yet')}<span class="sub">Added ${esc(fmtDate(c.created_at))}</span></td>
+      </tr>`).join('') || `<tr><td colspan="6" class="empty">No customers match “${esc(filter)}”.</td></tr>`}</tbody>`;
   }
   $('#custSearch').addEventListener('input', (e) => renderCustomers(e.target.value));
+  $('#cuNew').addEventListener('click', () => {
+    if (window.SJReception) window.SJReception.newCustomer();
+  });
 
   /* -------------------------------------------------- activity */
+  const METHOD = { password: 'Email & password' };
   function renderActivity() {
     const t = $('#activityTable');
     if (!data.activity.length) {
@@ -286,12 +272,13 @@
     t.innerHTML = `<thead><tr><th>Status</th><th>Who</th><th>Method</th><th>When</th></tr></thead>
       <tbody>${data.activity.map((e) => `<tr>
         <td>${e.success ? '<span class="pill pill-green"><span class="dot"></span>Success</span>' : '<span class="pill pill-red"><span class="dot"></span>Failed</span>'}</td>
-        <td><span class="mono">${esc(e.role === 'customer' ? fmtPhone(e.identifier) : e.identifier)}</span><span class="sub">${e.role === 'admin' ? 'Admin' : 'Customer'}${e.detail ? ' · ' + esc(e.detail) : ''}</span></td>
-        <td>${esc(describeMethod(e.method))}</td>
+        <td><span class="mono">${esc(e.identifier)}</span>${e.detail ? `<span class="sub">${esc(e.detail)}</span>` : ''}</td>
+        <td>${esc(METHOD[e.method] || e.method)}</td>
         <td>${esc(ago(e.created_at))}<span class="sub">${esc(fmtDateTime(e.created_at))}</span></td>
       </tr>`).join('')}</tbody>`;
   }
   function renderAdmins() {
+    $('#adminCount').textContent = `${data.admins.length} authorised`;
     $('#adminList').innerHTML = data.admins.map((a) => `<li>
       <span class="avatar">${esc(initials(a.name))}</span>
       <span class="info"><strong>${esc(a.name)}</strong><small>${esc(a.email)}</small></span>
@@ -301,23 +288,24 @@
 
   /* ---------------------------------------------------- routing */
   const TITLES = {
-    overview: ['Overview', () => (data && data.me.role === 'admin' ? 'Store performance at a glance' : 'Your Sairam account')],
-    collection: ['Collection', () => 'Hallmarked gold & certified diamonds'],
-    reception: ['Reception', () => 'Digital reception book: documents, deliveries & customers'],
-    customers: ['Customers', () => 'Everyone who has signed in with OTP'],
-    activity: ['Sign-in activity', () => 'Security log of every sign-in attempt'],
+    overview: ['Overview', 'How the store looks right now'],
+    reception: ['Reception', 'Digital reception book: documents, deliveries & customers'],
+    photos: ['Upload photos', 'Shared photo library for the store'],
+    showcase: ['Showcase CMS', 'Manage the ornaments shown at the counter'],
+    customers: ['Customers', 'Every customer the store has a record for'],
+    collection: ['Inventory', 'Hallmarked gold & certified diamonds in stock'],
+    activity: ['Staff activity', 'Security log of every admin sign-in attempt'],
   };
   function setView(name, push = true) {
     if (!TITLES[name]) name = 'overview';
-    const link = $(`.nav a[data-view="${name}"]`);
-    if (link && link.hidden) name = 'overview';
-    currentView = name;
     $$('.nav a').forEach((a) => a.classList.toggle('active', a.dataset.view === name));
     $$('.view').forEach((v) => v.classList.toggle('active', v.dataset.panel === name));
     $('#pageTitle').textContent = TITLES[name][0];
-    $('#pageSub').textContent = TITLES[name][1]();
+    $('#pageSub').textContent = TITLES[name][1];
     if (push && location.hash !== '#' + name) history.pushState(null, '', '#' + name);
     if (name === 'reception' && window.SJReception) window.SJReception.activate();
+    if (name === 'photos' && window.SJPhotos) window.SJPhotos.activate();
+    if (name === 'showcase' && window.SJShowcase) window.SJShowcase.activate();
     closeSidebar();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
@@ -353,7 +341,7 @@
     if (e.key === 'Escape') { menu.hidden = true; chip.setAttribute('aria-expanded', 'false'); closeSidebar(); }
   });
   $('#logoutBtn').addEventListener('click', async () => {
-    try { await api('/api/auth/logout', {}); } catch (e) {}
+    try { await api('/api/store/auth/logout', {}); } catch (e) {}
     window.location.href = '/';
   });
 

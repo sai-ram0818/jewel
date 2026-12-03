@@ -20,6 +20,21 @@
   const fmtPhone = (p) => (/^\+91\d{10}$/.test(p) ? `+91 ${p.slice(3, 8)} ${p.slice(8)}` : p || '');
 
   const TYPE_LABEL = { receipt: 'Receipt', invoice: 'Invoice', estimate: 'Estimate', repair: 'Repair job', order: 'Custom order' };
+  const RECEPTION_MODES = [['reception', 'Reception'], ['recheck', 'Recheck'], ['screening', 'Screening']];
+  const ITEM_TYPES = [['jewelry', 'Jewelry'], ['lab_grown', 'Lab-grown Jewelry'], ['natural_diamond', 'Natural Diamond'], ['uncut_diamond', 'Uncut Diamond']];
+  const METALS = ['Gold', 'Yellow Gold', 'White Gold'];
+  const DESCRIPTIONS = [
+    'Ring', 'Nose Pin', 'One Pair of Earrings', 'One Pair of Bangles', 'Two Pairs of Bangles',
+    'Bracelet', 'Pendant', 'Pendant with Chain', 'Necklace', 'Necklace with Pendant',
+    'Mangal Sutra', 'Mangal Sutra with Chain', 'Vardhanam', 'Attachments',
+    'Loose Diamond', 'Natural Rough Diamond',
+  ];
+  let adminsCache = null;
+  async function getAdmins() {
+    if (adminsCache) return adminsCache;
+    try { const r = await api('/api/reception/admins'); adminsCache = r.admins; return r.admins; }
+    catch (e) { return []; }
+  }
 
   const fmtDeliv = (iso) => {
     if (!iso) return null;
@@ -177,8 +192,8 @@
   const card = $('#rcModalCard');
   let onClose = null;
 
-  function openModal(html, { onMount, onCloseFn, wide = false } = {}) {
-    card.className = 'modal-card' + (wide ? ' wide' : '');
+  function openModal(html, { onMount, onCloseFn, wide = false, extraWide = false } = {}) {
+    card.className = 'modal-card' + (wide ? ' wide' : '') + (extraWide ? ' extra-wide' : '');
     card.innerHTML = html;
     modal.hidden = false;
     document.body.style.overflow = 'hidden';
@@ -249,85 +264,102 @@
       try { const r = await api('/api/reception/documents/' + id); existing = r.document; }
       catch (err) { toast(err.message, 'error'); return; }
     }
+    const admins = await getAdmins();
     const items = existing ? existing.items.map((it) => ({
-      name: it.name || '', category: it.category || '', purity: it.purity || '22K',
-      weight_g: it.weight_g || '', qty: it.qty || 1, amount: it.amount || '',
-      hallmark_no: it.hallmark_no || '', remarks: it.remarks || ''
+      name: it.name || '', report: it.report || '', weight_g: it.weight_g || '', ct_weight: it.ct_weight ?? '',
+      qty: it.qty || 1, metal: it.metal || 'Gold', style: it.style || ''
     })) : [newItem()];
     let picked = existing ? existing.customer : null;
     let custTimer = null;
+    let custMode = picked ? 'picked' : 'search'; // 'picked' | 'search' | 'quick'
     const isEdit = mode === 'edit';
 
     openModal(`
       <div class="modal-head">
         <div>
           <h3 id="rcModalTitle">${isEdit ? 'Edit document' : 'New document'}</h3>
-          <p class="sub">${isEdit ? `Editing <strong>${esc(existing.doc_no)}</strong>. Every change is saved to the timeline.` : 'Create a receipt, invoice, estimate, repair or order.'}</p>
+          <p class="sub">${isEdit ? `Editing <strong>${esc(existing.doc_no)}</strong>. Every change is saved to the timeline.` : 'Grading & reception form'}</p>
         </div>
         <button class="modal-close" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
       </div>
       <form class="modal-body" id="newDocForm">
-        <div class="form-grid">
-          <div><label class="f-label" for="dType">Document type</label>
-            <select id="dType" class="f-select">
-              <option value="receipt">Receipt</option>
-              <option value="invoice">Invoice</option>
-              <option value="estimate">Estimate</option>
-              <option value="repair">Repair job</option>
-              <option value="order">Custom order</option>
-            </select>
-          </div>
-          <div><label class="f-label">Document number</label>
-            <div class="f-input" style="display:flex;align-items:center;color:${isEdit ? 'var(--text)' : 'var(--muted)'};font-family:ui-monospace,Consolas,monospace;font-weight:700;background:var(--surface-3)">${isEdit ? esc(existing.doc_no) : 'Auto · next available'}</div>
-          </div>
-          <div class="full">
-            <label class="f-label" for="dCust">Customer *</label>
-            <div class="cust-picker" id="custPicker"></div>
-          </div>
-          <div><label class="f-label" for="dDeliv">Expected delivery date</label>
-            <input id="dDeliv" class="f-input" type="date" value="${esc(existing && existing.delivery_date || '')}">
-            <p class="f-hint">Optional. Shows up on the main list and overdue items are highlighted.</p>
-          </div>
-          <div><label class="f-label">Created on</label><div class="f-input" style="display:flex;align-items:center;color:var(--muted);background:var(--surface-3)">${isEdit ? esc(fmtDateTime(existing.created_at)) : 'Today, ' + new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</div></div>
-          <div class="full">
-            <div class="items-head">
-              <h4>Items</h4>
-              <div>Total: <span class="total" id="dTotal">${inr.format(0)}</span></div>
+        <section class="f-section">
+          <div class="f-section-head"><h4>1. Customer</h4><p>Pick an existing customer, or capture a quick walk-in with name and/or phone.</p></div>
+          <div class="cust-picker" id="custPicker"></div>
+        </section>
+
+        <section class="f-section">
+          <div class="f-section-head"><h4>2. Reception details</h4><p>Who received it, what kind of request this is, and when it is due back.</p></div>
+          <div class="form-grid">
+            <div><label class="f-label" for="dSubmitted">Submitted by</label>
+              <input id="dSubmitted" class="f-input" list="adminsDl" autocomplete="off" value="${esc(existing && existing.submitted_by || (window.SJReceptionMe && window.SJReceptionMe.name) || '')}" placeholder="Contact person at the counter">
+              <datalist id="adminsDl">${admins.map((a) => `<option value="${esc(a.name)}">`).join('')}</datalist>
             </div>
-            <div class="item-cols-label"><span>Name</span><span>Category · Purity</span><span>Weight (g)</span><span>Qty</span><span>Amount (₹)</span><span></span></div>
-            <div id="itemsList"></div>
-            <button type="button" class="add-item" id="addItem"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add another item</button>
+            <div><label class="f-label" for="dMode">Reception type</label>
+              <select id="dMode" class="f-select">
+                ${RECEPTION_MODES.map(([v, l]) => `<option value="${v}" ${(existing && existing.reception_mode) === v ? 'selected' : ''}>${l}</option>`).join('')}
+              </select>
+            </div>
+            <div><label class="f-label" for="dItemType">Item type</label>
+              <select id="dItemType" class="f-select">
+                ${ITEM_TYPES.map(([v, l]) => `<option value="${v}" ${(existing && existing.item_type) === v ? 'selected' : ''}>${l}</option>`).join('')}
+              </select>
+            </div>
+            <div><label class="f-label" for="dDeliv">Expected delivery date</label>
+              <input id="dDeliv" class="f-input" type="date" value="${esc(existing && existing.delivery_date || '')}">
+            </div>
+            <div class="full"><label class="f-label" for="dNotes">Grading request / Comments</label>
+              <textarea id="dNotes" class="f-area" rows="2" placeholder="Prong check, re-polishing, specific grading request, etc.">${esc(existing && existing.notes || '')}</textarea>
+            </div>
+            <input type="hidden" id="dType" value="${esc(existing && existing.doc_type || 'receipt')}">
           </div>
-          <div class="full"><label class="f-label" for="dNotes">Notes (optional)</label><textarea id="dNotes" class="f-area" rows="2" placeholder="Pickup instructions, polishing notes, etc.">${esc(existing && existing.notes || '')}</textarea></div>
-        </div>
+        </section>
+
+        <section class="f-section">
+          <div class="f-section-head" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+            <div><h4>3. Items</h4><p>Each line gets its own serial, report and metal info.</p></div>
+            <div class="f-section-aside" style="font-size:13px;color:var(--muted)">Total weight: <strong id="dTotalWt" style="color:var(--text);font-variant-numeric:tabular-nums">0.000 g</strong></div>
+          </div>
+          <div class="items-wrap">
+            <div class="items-grid-head">
+              <span>#</span><span>Report</span><span>Description</span><span>Weight (g)</span><span>CT wt</span><span>Pieces</span><span>Metal</span><span>Style</span><span></span>
+            </div>
+            <div id="itemsList"></div>
+            <button type="button" class="add-item" id="addItem"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add a line</button>
+          </div>
+        </section>
       </form>
       <div class="modal-foot">
         <button class="btn-mini ghost" data-close type="button">Cancel</button>
         <button class="btn-mini gold" id="dSave" type="button">${isEdit ? 'Save changes' : 'Create document'}</button>
       </div>
-    `, { wide: true, onMount: () => mountNewDoc() });
+    `, { wide: true, extraWide: true, onMount: () => mountNewDoc() });
 
-    function newItem() { return { name: '', category: '', purity: '22K', weight_g: '', qty: 1, amount: '' }; }
+    function newItem() { return { name: '', report: '', weight_g: '', ct_weight: '', qty: 1, metal: 'Gold', style: '' }; }
     function renderItems() {
       $('#itemsList').innerHTML = items.map((it, i) => `
-        <div class="item-row" data-i="${i}">
-          <input class="f-input" data-k="name" placeholder="e.g. Gold chain" value="${esc(it.name)}">
-          <input class="f-input" data-k="category" placeholder="Chain · 22K" value="${esc(it.category + (it.purity ? ' · ' + it.purity : ''))}">
-          <input class="f-input" data-k="weight_g" type="number" min="0" step="0.01" placeholder="0.00" value="${esc(it.weight_g)}">
-          <input class="f-input" data-k="qty" type="number" min="1" step="1" value="${esc(it.qty)}">
-          <input class="f-input" data-k="amount" type="number" min="0" step="1" placeholder="0" value="${esc(it.amount)}">
-          <button type="button" class="del" aria-label="Remove item" ${items.length === 1 ? 'disabled' : ''}><svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6M5 6l1 14a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-14"/></svg></button>
+        <div class="items-grid-row" data-i="${i}">
+          <span class="serial">${i + 1}</span>
+          <input class="f-input" data-k="report" placeholder="e.g. IGI-12345" value="${esc(it.report)}">
+          <select class="f-select" data-k="name">
+            <option value="">Select…</option>
+            ${DESCRIPTIONS.map((d) => `<option value="${esc(d)}" ${it.name === d ? 'selected' : ''}>${esc(d)}</option>`).join('')}
+          </select>
+          <input class="f-input num" data-k="weight_g" type="number" inputmode="decimal" min="0" max="99.999" step="0.001" placeholder="0.000" value="${esc(it.weight_g)}">
+          <input class="f-input num" data-k="ct_weight" type="number" inputmode="decimal" min="0" step="0.001" placeholder="0.000" value="${esc(it.ct_weight)}">
+          <input class="f-input num" data-k="qty" type="number" min="1" step="1" value="${esc(it.qty)}">
+          <select class="f-select" data-k="metal">
+            ${METALS.map((m) => `<option value="${esc(m)}" ${it.metal === m ? 'selected' : ''}>${esc(m)}</option>`).join('')}
+          </select>
+          <input class="f-input" data-k="style" placeholder="e.g. Halo solitaire" value="${esc(it.style)}">
+          <button type="button" class="del" aria-label="Remove line" ${items.length === 1 ? 'disabled' : ''}><svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6M5 6l1 14a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-14"/></svg></button>
         </div>
       `).join('');
-      $$('#itemsList .item-row').forEach((row) => {
+      $$('#itemsList .items-grid-row').forEach((row) => {
         const i = Number(row.dataset.i);
-        $$('.f-input', row).forEach((inp) => inp.addEventListener('input', (e) => {
-          const k = e.target.dataset.k;
-          if (k === 'category') {
-            const parts = e.target.value.split('·').map((s) => s.trim());
-            items[i].category = parts[0] || '';
-            items[i].purity = parts[1] || '';
-          } else items[i][k] = e.target.value;
+        $$('.f-input, .f-select', row).forEach((inp) => inp.addEventListener('input', (e) => {
+          items[i][e.target.dataset.k] = e.target.value;
+          if (e.target.dataset.k === 'weight_g' && Number(e.target.value) > 99.999) e.target.value = '99.999';
           updateTotal();
         }));
         $('.del', row).addEventListener('click', () => {
@@ -336,78 +368,107 @@
       });
     }
     function updateTotal() {
-      const total = items.reduce((s, it) => s + (Number(it.amount) || 0) * (Number(it.qty) || 1), 0);
-      $('#dTotal').textContent = inr.format(total);
+      const w = items.reduce((s, it) => s + (Number(it.weight_g) || 0) * (Number(it.qty) || 1), 0);
+      const totalEl = $('#dTotalWt'); if (totalEl) totalEl.textContent = (Math.round(w * 1000) / 1000).toFixed(3) + ' g';
     }
     function pickCustomer(c) {
       picked = c;
+      custMode = 'picked';
       const pk = document.createElement('div');
       pk.className = 'picked';
-      pk.innerHTML = `<div class="ava" style="width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#5BCBB2,var(--emerald));color:#fff;display:grid;place-items:center;font-weight:700">${esc(initials(c.name))}</div>
-        <div><strong>${esc(c.name)}</strong><small>${esc([fmtPhone(c.phone), c.email].filter(Boolean).join(' · ') || 'No contact')}</small></div>
+      pk.innerHTML = `<div class="ava" style="width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,#5BCBB2,var(--emerald));color:#fff;display:grid;place-items:center;font-weight:700">${esc(initials(c.name))}</div>
+        <div><strong>${esc(c.name)}</strong><small>${esc([fmtPhone(c.phone), c.email].filter(Boolean).join(' · ') || 'No contact on file')}</small></div>
         <button type="button" class="swap">Change</button>`;
-      $('#custPicker').innerHTML = '';
-      $('#custPicker').appendChild(pk);
+      const host = $('#custPicker');
+      host.innerHTML = '';
+      host.appendChild(pk);
       pk.querySelector('.swap').addEventListener('click', () => { picked = null; mountCustPicker(); });
     }
     function mountCustPicker() {
-      $('#custPicker').innerHTML = `<input id="dCust" class="f-input" type="search" autocomplete="off" placeholder="Search by name, phone or email…">
-        <div class="cust-list" id="custList" hidden></div>`;
-      const inp = $('#dCust');
-      inp.addEventListener('input', () => {
-        clearTimeout(custTimer);
-        const q = inp.value.trim();
-        custTimer = setTimeout(() => searchCust(q), 180);
-      });
-      inp.addEventListener('focus', () => searchCust(inp.value.trim()));
-      searchCust('');
+      $('#custPicker').innerHTML = `
+        <div class="cust-switch" role="tablist">
+          <button type="button" class="cs-tab" data-ct="search" aria-selected="${custMode !== 'quick'}">Find existing</button>
+          <button type="button" class="cs-tab" data-ct="quick" aria-selected="${custMode === 'quick'}">Quick entry · walk-in</button>
+        </div>
+        <div class="cust-body" id="custBody"></div>`;
+      $$('.cs-tab').forEach((t) => t.addEventListener('click', () => {
+        custMode = t.dataset.ct;
+        $$('.cs-tab').forEach((x) => x.setAttribute('aria-selected', String(x === t)));
+        mountCustBody();
+      }));
+      if (custMode === 'picked') custMode = 'search';
+      mountCustBody();
+    }
+    function mountCustBody() {
+      const body = $('#custBody');
+      if (custMode === 'quick') {
+        body.innerHTML = `
+          <div class="form-grid">
+            <div><label class="f-label" for="qName">Customer name</label>
+              <input id="qName" class="f-input" placeholder="e.g. Ananya Rao" autocomplete="off"></div>
+            <div><label class="f-label" for="qPhone">Phone</label>
+              <input id="qPhone" class="f-input" type="tel" placeholder="98765 43210" autocomplete="off"></div>
+            <div class="full"><p class="f-hint">Fill in name, phone, or both. If the phone number is already on record, we'll reuse that customer.</p></div>
+          </div>`;
+      } else {
+        body.innerHTML = `
+          <div class="cust-picker">
+            <input id="dCust" class="f-input" type="search" autocomplete="off" placeholder="Search by name, phone or email…">
+            <div class="cust-list" id="custList" hidden></div>
+          </div>`;
+        const inp = $('#dCust');
+        inp.addEventListener('input', () => { clearTimeout(custTimer); custTimer = setTimeout(() => searchCust(inp.value.trim()), 180); });
+        inp.addEventListener('focus', () => searchCust(inp.value.trim()));
+        searchCust('');
+      }
     }
     async function searchCust(q) {
-      const list = $('#custList');
+      const list = $('#custList'); if (!list) return;
       try {
         const r = await api('/api/reception/customers?q=' + encodeURIComponent(q));
         const rows = r.customers.map((c) => `<button type="button" data-id="${c.id}">
           <span class="ava">${esc(initials(c.name))}</span>
           <span><strong>${esc(c.name)}</strong><small>${esc([fmtPhone(c.phone), c.email].filter(Boolean).join(' · ') || 'No contact')}</small></span>
         </button>`).join('');
-        list.innerHTML = (rows || '') + `<button type="button" class="make" id="mkNew">
-          <span class="ava" style="background:var(--gold-soft);color:var(--gold-ink)">+</span>
-          <span><strong>Add new customer${q ? ' "' + esc(q) + '"' : ''}</strong><small>Create a brand-new reception record</small></span>
-        </button>`;
+        list.innerHTML = (rows || '<div class="empty">No matches yet.</div>');
         list.hidden = false;
         $$('#custList button[data-id]').forEach((b) => b.addEventListener('click', () => {
           const c = r.customers.find((x) => x.id === Number(b.dataset.id));
           if (c) pickCustomer(c);
         }));
-        $('#mkNew').addEventListener('click', () => {
-          const prefill = q;
-          closeModal();
-          setTimeout(() => {
-            openNewCustomer((c) => { closeModal(); setTimeout(() => { openNewDoc(); setTimeout(() => pickCustomer(c), 80); }, 80); });
-            setTimeout(() => { if (prefill && /^\S/.test(prefill)) $('#cName').value = prefill; }, 60);
-          }, 50);
-        });
       } catch (err) { list.innerHTML = '<div class="empty">Could not search.</div>'; list.hidden = false; }
     }
 
+    async function resolveQuickCustomer() {
+      const name = ($('#qName') && $('#qName').value || '').trim();
+      const phone = ($('#qPhone') && $('#qPhone').value || '').trim();
+      if (!name && !phone) throw new Error('Enter a customer name or phone number.');
+      const r = await api('/api/reception/customers', { name, phone });
+      return r.customer;
+    }
+
     function mountNewDoc() {
-      if (existing) $('#dType').value = existing.doc_type;
       renderItems();
       updateTotal();
       $('#addItem').addEventListener('click', () => { items.push(newItem()); renderItems(); });
       if (picked) pickCustomer(picked); else mountCustPicker();
       $('#dSave').addEventListener('click', async () => {
-        if (!picked) { toast('Pick or create a customer first.', 'error'); return; }
-        const payload = {
-          doc_type: $('#dType').value,
-          customer_id: picked.id,
-          notes: $('#dNotes').value,
-          delivery_date: $('#dDeliv').value || null,
-          items: items.filter((it) => (it.name || '').trim()),
-        };
-        if (!payload.items.length) { toast('Add at least one item.', 'error'); return; }
         const btn = $('#dSave'); setLoading(btn, true);
         try {
+          let cust = picked;
+          if (!cust && custMode === 'quick') cust = await resolveQuickCustomer();
+          if (!cust) throw new Error('Pick or create a customer first.');
+          const payload = {
+            doc_type: $('#dType').value || 'receipt',
+            customer_id: cust.id,
+            submitted_by: $('#dSubmitted').value,
+            reception_mode: $('#dMode').value,
+            item_type: $('#dItemType').value,
+            notes: $('#dNotes').value,
+            delivery_date: $('#dDeliv').value || null,
+            items: items.filter((it) => (it.name || '').trim()),
+          };
+          if (!payload.items.length) throw new Error('Add at least one item (pick a description).');
           let r;
           if (isEdit) r = await api('/api/reception/documents/' + id, payload, 'PUT');
           else r = await api('/api/reception/documents', payload);
@@ -608,5 +669,6 @@
   /* --------------------------------------------- Dashboard integration */
   window.SJReception = {
     activate() { if (!state.loaded) load(); else load({ silent: true }); },
+    newCustomer() { openNewCustomer(); },
   };
 })();

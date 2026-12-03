@@ -1,4 +1,7 @@
-# Sairam Jewelers: Login + Dashboard
+# Sairam Jewelers: admin console
+
+Staff-only dashboard for the store. There is **no customer sign-in** — the single way in is
+an admin email and password.
 
 Node 22.13+ (uses built-in `node:sqlite`) + Express. Database file: `data/sairam.db`.
 
@@ -8,32 +11,32 @@ npm start          # or: npm run dev  (auto-restart on changes)
 # open http://localhost:3000
 ```
 
+If the port is busy (`EADDRINUSE`), either stop the old process or start on another port:
+`PORT=3100 npm start`.
+
 ## Sign-in
-- **Customer tab**: enter an email address, typed any way (capitals and spaces are fine). With `"loginMethod": "phone"`, enter a mobile number in any format instead (`98765 43210`, `098765-43210`, `+91 98765 43210`, `(987) 654-3210`…). Emails are stored lower-cased and numbers as E.164 (`+919876543210`), along with what the customer typed.
-- **Admin tab**: only the 4 accounts listed under `admins` in `config.json` can sign in. Set their passwords there (8+ characters) before the first start. They are stored in the database as scrypt hashes and are never committed (`config.json` is git-ignored).
+Only the accounts listed under `admins` in `config.json` can sign in. Set their passwords
+there (8+ characters) before the first start; they are stored in the database as scrypt
+hashes and `config.json` is git-ignored.
 
-## First-time setup
-`config.json` is created from `config.example.json` on first start. Fill in the admin passwords and your Resend / Firebase keys, then restart.
+`config.json` is created from `config.example.json` on first start.
 
-## Customer login method
-Set `"loginMethod"` in `config.json`:
-- `"email"` (current): a 6-digit code is emailed through **Resend** (`resend.apiKey`). The free tier allows about 100 emails a day (`dailyEmailLimit`).
-  Until you verify a domain, Resend only delivers to the address your Resend account was created with. To email any customer, verify a domain at resend.com/domains and set `resend.from` (e.g. `Sairam Jewelers <login@yourdomain.com>`).
-- `"phone"`: an SMS code is sent through Firebase (see below).
+## What's in the dashboard
+| View | What it does |
+| --- | --- |
+| Overview | Pending work, value held, delivery progress, gold rates, 7-day document chart, latest documents |
+| Inventory | The hallmarked collection with live prices from `goldRates` |
+| Reception | Digital reception book: receipts, invoices, estimates, repairs and orders, from intake to delivery |
+| Upload photos | Shared photo library; anything here can be attached to a showcase piece |
+| Showcase CMS | Curate the ornaments shown at the counter (publish, feature, retire) |
+| Customers | Every customer the store holds a record for, with document count and lifetime value |
+| Staff activity | Security log of every admin sign-in attempt, plus the authorised account list |
 
-Restart the server after changing `config.json`.
+## Gold rates
+Edit `goldRates` in `config.json` (per gram, INR) and restart. Prices in Inventory are
+weight × rate + 14% making charges + stone value.
 
-## OTP modes (phone)
-`config.json` (created from `config.example.json` on first run):
-
-- **Demo** (no Firebase key): the OTP is shown on screen (with an Autofill button) and printed in the server console. No SMS is sent.
-- **Firebase** (when `firebase.apiKey` is set): real SMS through Firebase Phone Auth. The server checks the Firebase ID token with Google, then creates the session. Requests are capped at `dailyOtpLimit` (10) per day, and the admin dashboard shows how many are left.
-
-Firebase setup:
-1. Firebase console → Project settings → *Your apps* → Web app → copy `apiKey`, `authDomain`, `projectId`, `appId`, `messagingSenderId` into `config.json`.
-2. Authentication → Sign-in method → enable **Phone**.
-3. Authentication → Settings → Authorized domains: `localhost` is included by default. Add your real domain when you deploy.
-4. Optional for demos: Authentication → Sign-in method → Phone → *Phone numbers for testing*. Test numbers work with a fixed code and don't use your daily SMS quota.
-5. Restart the server.
-
-Set `"otpMode": "demo"` to force demo mode even when keys are present.
+## Migration note (v3)
+Customer login was removed. On first start the server drops the `users` and `otp_requests`
+tables and deletes any non-admin session or login event. Reception customer records
+(`rc_customers`) are store records, not logins, and are untouched.
