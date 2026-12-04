@@ -1,71 +1,40 @@
 # Sairam Jewelers
 
-Full-stack application for the Sairam Jewelers store + certificate lab system.
+Store + certificate lab system.
 
-## Project structure
+- `backend/`: a **FastAPI** (Python) API. It uses Neon Postgres for the lab and SQLite at `backend/data/sairam.db` for the store.
+- `frontend/`: a **React** (Vite) app.
 
-```
-jewel/
-├── backend/          ← Node.js + Express server + PostgreSQL API
-│   ├── server.js     ← main entry point
-│   ├── src/          ← lab API: routes, services, pdf, auth, db
-│   ├── tests/        ← unit tests (description, IDs) + e2e suite
-│   ├── data/         ← SQLite DB (sairam.db) + file uploads (gitignored)
-│   ├── package.json
-│   ├── .env          ← NEONDB_URL and other secrets (gitignored)
-│   ├── config.json   ← store config: ports, gold rates, admins (gitignored)
-│   └── config.example.json
-│
-├── frontend/         ← Static HTML / CSS / JS (served by the backend)
-│   ├── public/
-│   │   ├── css/      ← base.css, dashboard.css, lab.css, …
-│   │   ├── js/       ← dashboard.js, lab/*, theme-init.js, …
-│   │   └── img/
-│   └── views/
-│       ├── index.html      ← sign-in page
-│       └── dashboard.html  ← main app (store + certificate lab)
-│
-├── .gitignore
-└── README.md
-```
+## Run locally
 
-## How to run
+Backend (terminal 1):
 
-### 1. Install dependencies (once)
 ```bash
 cd backend
-npm install
+python -m venv .venv                      # once
+.venv\Scripts\activate                    # Windows  (macOS/Linux: source .venv/bin/activate)
+pip install -r requirements.txt           # once
+uvicorn app.main:app --reload             # http://localhost:8000  (API docs: /api/docs)
 ```
 
-### 2. Set up the database (once)
+`backend/.env` needs `NEONDB_URL=...`. `backend/config.json` holds the seed admins and gold rates.
+
+Frontend (terminal 2):
+
 ```bash
-cd backend
-npm run migrate
+cd frontend
+npm install        # once
+npm run dev        # http://localhost:5173
 ```
 
-### 3. Start the server
-```bash
-cd backend
-npm start
-```
-Opens at **http://localhost:3000**
+Vite proxies `/api`, `/uploads` and `/lab-uploads` to `localhost:8000`, so open http://localhost:5173 and sign in.
 
-### Development mode (auto-restart on changes)
-```bash
-cd backend
-npm run dev
-```
+## Deploy
 
-## Other commands (run from `backend/`)
+**Backend on Render.** `render.yaml` describes the service: Python, root `backend`, start command `uvicorn app.main:app --host 0.0.0.0 --port $PORT`, and a persistent disk for `backend/data`. Set these environment variables in the Render dashboard:
 
-| Command | What it does |
-|---|---|
-| `npm run migrate` | Create Neon tables + seed lab, admin, lookups |
-| `npm test` | Unit tests (ID formats, description builder) |
-| `npm run test:e2e` | End-to-end tests (server must be running) |
-| `node src/reset-data.js --yes` | Clear test data, keep users & settings |
+- `NEONDB_URL`
+- `PUBLIC_BASE_URL`: your Vercel URL, used for QR codes and links on certificates.
+- `STORE_CONFIG_JSON`: the contents of `config.json`.
 
-## Sign in
-Go to `http://localhost:3000` and log in with your admin email + password (from `backend/config.json`).
-
-The dashboard includes both the **Store** (Reception, Showcase CMS, Inventory…) and the **Certificate Lab** in the sidebar.
+**Frontend on Vercel.** Import the repo with **Root Directory = `frontend`**. Vercel detects Vite, so the build command is `npm run build` and the output folder is `dist`. Before deploying, replace `YOUR-RENDER-SERVICE` in `frontend/vercel.json` with your Render hostname. Vercel then forwards `/api/*` and the upload paths to Render, so the browser sees a single site and sign-in cookies work.

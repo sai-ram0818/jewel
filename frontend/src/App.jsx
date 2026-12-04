@@ -1,0 +1,83 @@
+import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
+import Login from './pages/Login.jsx';
+import DashboardLayout from './layouts/DashboardLayout.jsx';
+import Overview from './pages/store/Overview.jsx';
+import Inventory from './pages/store/Inventory.jsx';
+import Reception from './pages/store/Reception.jsx';
+import Photos from './pages/store/Photos.jsx';
+import Showcase from './pages/store/Showcase.jsx';
+import Customers from './pages/store/Customers.jsx';
+import Activity from './pages/store/Activity.jsx';
+import LabOverview from './pages/lab/LabOverview.jsx';
+import Certificates from './pages/lab/Certificates.jsx';
+import Finish from './pages/lab/Finish.jsx';
+import Intake from './pages/lab/Intake.jsx';
+import Clients from './pages/lab/Clients.jsx';
+import Verify from './pages/lab/Verify.jsx';
+import Scan from './pages/lab/Scan.jsx';
+import Estimator from './pages/lab/Estimator.jsx';
+import Reports from './pages/lab/Reports.jsx';
+import Billing from './pages/lab/Billing.jsx';
+import Administration from './pages/lab/Administration.jsx';
+import PhotoInbox from './pages/lab/PhotoInbox.jsx';
+import Account from './pages/lab/Account.jsx';
+import CertificatePage from './pages/public/CertificatePage.jsx';
+import VerifyReport from './pages/public/VerifyReport.jsx';
+
+/* Old server paths (bookmarks, printed QR codes) keep working. */
+function Legacy({ to }) {
+  const { search } = useLocation();
+  return <Navigate replace to={to + search} />;
+}
+function LegacyFinish() {
+  const { id } = useParams();
+  const { search } = useLocation();
+  return <Navigate replace to={`/dashboard/certs/finish/${id}${search}`} />;
+}
+
+const LEGACY = {
+  '/lab': 'lab', '/all': 'certs', '/receipts': 'intake', '/dumpusers': 'clients', '/verify': 'verify',
+  '/scan': 'scan', '/tools': 'estimator', '/reports': 'reports', '/billing': 'billing',
+  '/administration': 'administration', '/photos': 'photo-inbox', '/account': 'account',
+};
+
+export default function App() {
+  return (
+    <Routes>
+      <Route path="/" element={<Login />} />
+      <Route path="/cert/:certNo" element={<CertificatePage />} />
+      <Route path="/verify-report" element={<VerifyReport />} />
+      {Object.entries(LEGACY).map(([from, to]) => (
+        <Route key={from} path={from} element={<Legacy to={`/dashboard/${to}`} />} />
+      ))}
+      <Route path="/lab/login" element={<Navigate replace to="/" />} />
+      <Route path="/finish/:id" element={<LegacyFinish />} />
+      <Route path="/certificates/:id" element={<LegacyFinish />} />
+
+      <Route path="/dashboard" element={<DashboardLayout />}>
+        <Route index element={<Overview />} />
+        <Route path="inventory" element={<Inventory />} />
+        <Route path="reception" element={<Reception />} />
+        <Route path="photos" element={<Photos />} />
+        <Route path="showcase" element={<Showcase />} />
+        <Route path="customers" element={<Customers />} />
+        <Route path="activity" element={<Activity />} />
+        <Route path="lab" element={<LabOverview />} />
+        <Route path="certs" element={<Certificates />} />
+        <Route path="certs/finish/:id" element={<Finish />} />
+        <Route path="intake" element={<Intake />} />
+        <Route path="clients" element={<Clients />} />
+        <Route path="verify" element={<Verify />} />
+        <Route path="scan" element={<Scan />} />
+        <Route path="estimator" element={<Estimator />} />
+        <Route path="reports" element={<Reports />} />
+        <Route path="billing" element={<Billing />} />
+        <Route path="administration" element={<Administration />} />
+        <Route path="photo-inbox" element={<PhotoInbox />} />
+        <Route path="account" element={<Account />} />
+        <Route path="*" element={<Navigate replace to="/dashboard" />} />
+      </Route>
+      <Route path="*" element={<Navigate replace to="/" />} />
+    </Routes>
+  );
+}

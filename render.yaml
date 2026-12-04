@@ -1,22 +1,26 @@
-# Render deployment config — https://render.com/docs/infrastructure-as-code
+# Render deployment config - https://render.com/docs/infrastructure-as-code
+# FastAPI backend. The React frontend deploys separately on Vercel (frontend/).
 services:
   - type: web
-    name: sairam-jewelers
-    runtime: node
+    name: sairam-jewelers-api
+    runtime: python
     rootDir: backend
-    buildCommand: npm install
-    startCommand: npm start
-    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    plan: starter            # a persistent disk needs a paid plan
+    healthCheckPath: /health
 
     envVars:
-      - key: NODE_ENV
+      - key: PYTHON_VERSION
+        value: 3.13.1
+      - key: ENV
         value: production
       - key: NEONDB_URL
-        sync: false          # paste your Neon URL in the Render dashboard
+        sync: false          # your Neon connection string
       - key: PUBLIC_BASE_URL
-        sync: false          # e.g. https://sairam-jewelers.onrender.com
-      - key: UPLOAD_DIR
-        value: /opt/render/project/src/backend/data/lab-uploads
+        sync: false          # your Vercel URL, e.g. https://sairam-jewelers.vercel.app
+      - key: STORE_CONFIG_JSON
+        sync: false          # contents of backend/config.json (seed admins, gold rates)
 
     disk:
       name: sairam-data

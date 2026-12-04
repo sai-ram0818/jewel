@@ -1,0 +1,109 @@
+"""Public, unauthenticated endpoints (9): certificate JSON, its PDF and the
+Verify lookup. Only finished, non-deleted certificates are visible, and
+customer phone numbers never appear in a public payload. The HTML pages
+(/cert/:no, /verify-report) are React routes on the frontend now."""
+from __future__ import annotations
+
+from fastapi import APIRouter, Request
+from fastapi.responses import JSONResponse, Response
+
+from .. import db
+from ..config import PUBLIC_BASE_URL
+from ..deps import client_ip, lab_user
+from ..errors import HttpError, not_found
+from ..lib.dates import format_date
+from ..lib.util import s
+from ..pdf.certificate import TITLES, display_weight, render_certificate_pdf
+from ..security import SlidingWindow
+from ..services import photos
+from ..services.labs import default_lab, get_lab
+
+router = APIRouter(prefix="/api/public")
+_limiter = SlidingWindow()
+
+
+def _limit(request: Request, bucket: str, max_hits: int) -> None:
+    if not _limiter.allow(f"{bucket}:{client_ip(request)}", max_hits, 60):
+        raise HttpError(429, "Too many requests. Please slow down.")
+
+
+def find_public(code: str, allow_draft: bool = False) -> dict | None:
+    c = db.one(
+        """SELECT c.*, cu.name AS customer_name
+             FROM certificates c JOIN customers cu ON cu.id = c.customer_id
+            WHERE c.deleted_at IS NULL
+              AND (upper(c.cert_no) = upper(%(c)s) OR upper(c.long_code) = upper(%(c)s) OR upper(c.alpax_code) = upper(%(c)s))
+            LIMIT 1""", {"c": code},
+    )
+    if not c or (c["status"] != "finished" and not allow_draft):
+        return None
+    return c
+
+
+def _photo(c: dict) -> dict | None:
+    return db.one("SELECT * FROM photos WHERE id = %s", [c["primary_photo_id"]]) if c["primary_photo_id"] else None
+
+
+def payload(c: dict, user: dict | None) -> dict:
+    lab = get_lab(c["lab_id"]) or {}
+    photo = _photo(c)
+    out = {
+        "cert_no": c["cert_no"], "long_code": c["long_code"], "report_type": c["report_type"],
+        "report_title": TITLES.get(c["report_type"]) or TITLES["JD"],
+        "description": c["description"], "shape_cut": c["shape_cut"],
+        "total_est_weight": display_weight(c["total_est_weight"]),
+        "color": c["color"], "clarity": c["clarity"], "comments": c["comments"],
+        "issued_on": format_date(c["finished_at"]) if c["finished_at"] else None,
+        "photo_url": photos.public_url(photo["storage_key"]) if photo else None,
+        "pdf_url": f"/api/public/certificates/{c['cert_no']}/pdf",
+        "public_url": f"{PUBLIC_BASE_URL}/cert/{c['cert_no']}",
+        "lab": {k: lab.get(k) for k in ("name", "short_name", "logo_url", "terms_url")},
+        "status": c["status"],
+    }
+    if user and user["lab_id"] == c["lab_id"]:
+        out.update({"id": c["id"], "can_edit": True, "can_delete": user["role"] == "admin",
+                    "customer": {"id": c["customer_id"], "name": c["customer_name"]}})
+    return out
+
+
+@router.get("/lab")
+def public_lab():
+    """Name and logo for public pages (verify, not-found)."""
+    lab = default_lab() or {}
+    return {k: lab.get(k) for k in ("name", "short_name", "logo_url", "terms_url")}
+
+
+@router.get("/certificates/{cert_no}")
+def public_certificate(cert_no: str, request: Request):
+    _limit(request, "cert", 120)
+    user = lab_user(request)
+    c = find_public(s(cert_no), allow_draft=request.query_params.get("preview") == "1" and bool(user))
+    if not c:
+        raise not_found("Certificate not found")
+    return payload(c, user)
+
+
+@router.get("/certificates/{cert_no}/pdf")
+def public_pdf(cert_no: str, request: Request):
+    _limit(request, "pdf", 60)
+    user = lab_user(request)
+    c = find_public(s(cert_no), allow_draft=bool(user))
+    if not c:
+        raise not_found("Certificate not found")
+    data = render_certificate_pdf(c, get_lab(c["lab_id"]), _photo(c), f"{PUBLIC_BASE_URL}/cert/{c['cert_no']}",
+                                  request.query_params.get("print") == "1" and bool(user))
+    disp = "attachment" if request.query_params.get("download") == "1" else "inline"
+    return Response(data, media_type="application/pdf", headers={
+        "Content-Disposition": f'{disp}; filename="{c["cert_no"]}.pdf"', "Cache-Control": "public, max-age=120"})
+
+
+@router.get("/verify")
+def verify(request: Request):
+    _limit(request, "verify", 60)
+    code = s(request.query_params.get("code"))
+    if not code:
+        raise not_found("Enter a certificate code")
+    c = find_public(code)
+    if not c:
+        return JSONResponse({"error": "not found", "found": False}, status_code=404)
+    return {"found": True, **payload(c, lab_user(request))}

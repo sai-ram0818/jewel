@@ -1,0 +1,320 @@
+/* Certificates list (filters in the URL), columns, bulk actions, + New certificate. */
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { api, apiBlob, qs } from '../../lib/api.js';
+import { initials, num, TYPE_LABEL } from '../../lib/format.js';
+import { ModalFrame, useModal } from '../../components/Modal.jsx';
+import { useToast } from '../../components/Toasts.jsx';
+import { Empty, Loading, Pager, StatusPill } from '../../components/Common.jsx';
+import { useDash, useLab } from '../../layouts/DashboardLayout.jsx';
+
+const TYPES = ['GS', 'LD', 'JD', 'RD'];
+const COLUMNS = [
+  { key: 'serial_no', label: 'No.', on: true },
+  { key: 'cert_no', label: 'Certificate', on: true, always: true },
+  { key: 'alpax_code', label: 'Alpax code', on: false },
+  { key: 'customer', label: 'Customer', on: true },
+  { key: 'description', label: 'Description', on: true },
+  { key: 'weight_g', label: 'Weight', on: true },
+  { key: 'report_format', label: 'Format', on: true },
+  { key: 'status', label: 'Status', on: true },
+  { key: 'date', label: 'Date', on: true },
+];
+const TEXT_KEYS = ['q', 'numbers', 'customer', 'issued_from', 'issued_to', 'report_format', 'color', 'clarity', 'document_number'];
+const MORE = [['issued_from', 'Issued from', 'date'], ['issued_to', 'Issued to', 'date'], ['report_format', 'Report format'], ['color', 'Colour'], ['clarity', 'Clarity'], ['document_number', 'Document number']];
+
+function loadCols() {
+  const map = Object.fromEntries(COLUMNS.map((c) => [c.key, c.on]));
+  try {
+    const raw = JSON.parse(localStorage.getItem('igii-cols') || 'null');
+    if (raw) COLUMNS.forEach((c) => { if (raw[c.key] !== undefined) map[c.key] = !!raw[c.key] || !!c.always; });
+  } catch (e) { /* defaults */ }
+  return map;
+}
+
+function filtersFrom(sp) {
+  const f = { status: sp.get('status') || 'all', type: (sp.get('type') || '').split(',').filter(Boolean), page: Number(sp.get('page') || 1) };
+  TEXT_KEYS.forEach((k) => { f[k] = sp.get(k) || ''; });
+  return f;
+}
+
+function cell(c, key) {
+  switch (key) {
+    case 'serial_no': return <td className="mono">{c.serial_no}</td>;
+    case 'cert_no': return <td><Link className="row-link" to={'/dashboard/certs/finish/' + c.id}><span className="mono-code">{c.cert_no}</span><span className="long-code">{c.long_code}</span></Link></td>;
+    case 'alpax_code': return <td className="mono">{c.alpax_code}</td>;
+    case 'customer': return <td><Link className="row-link" to={'/dashboard/certs?customer=' + c.customer.id}>{c.customer.name}</Link></td>;
+    case 'description': return <td><div className="desc-cell">{c.description || '—'}</div></td>;
+    case 'weight_g': return <td className="mono">{c.weight_g !== null && c.weight_g !== undefined ? num(c.weight_g) + ' g' : '—'}</td>;
+    case 'report_format': return <td>{c.report_format || '—'}</td>;
+    case 'status': return <td><StatusPill status={c.status} /></td>;
+    case 'date': return <td className="mono">{c.date_display}</td>;
+    default: return <td />;
+  }
+}
+
+export function CertTabs({ active }) {
+  const nav = useNavigate();
+  return (
+    <div className="tabs">
+      <button aria-selected={String(active === 'all')} onClick={() => nav('/dashboard/certs')}>All certificates</button>
+      <button aria-selected={String(active === 'verify')} onClick={() => nav('/dashboard/verify')}>Verify</button>
+    </div>
+  );
+}
+
+function NewCertificate({ close }) {
+  const toast = useToast();
+  const nav = useNavigate();
+  const { refreshLabCounts } = useDash();
+  const [q, setQ] = useState('');
+  const [hits, setHits] = useState(null);
+  const [picked, setPicked] = useState(null);
+  const [type, setType] = useState('JD');
+  const [weight, setWeight] = useState('');
+  const [desc, setDesc] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!q.trim() || (picked && q === picked.name)) { setHits(null); return undefined; }
+    const t = setTimeout(async () => {
+      try { setHits((await api('/api/customers/lookup?q=' + encodeURIComponent(q.trim()))).items); } catch (e) { setHits([]); }
+    }, 220);
+    return () => clearTimeout(t);
+  }, [q, picked]);
+
+  async function save() {
+    if (!picked) return;
+    setBusy(true);
+    try {
+      const res = await api('/api/certificates', { customer_id: picked.id, report_type: type, weight_g: weight, description: desc });
+      close();
+      toast(`Certificate ${res.cert_no} created.`, 'success');
+      refreshLabCounts();
+      nav('/dashboard/certs/finish/' + res.id);
+    } catch (err) { setBusy(false); toast(err.message, 'error'); }
+  }
+
+  return (
+    <ModalFrame title="New certificate" sub="Creates a standalone certificate, with no reception document." onClose={close}
+      foot={<><button className="btn-mini" onClick={close}>Cancel</button>
+        <button className="btn-mini gold" disabled={!picked || busy} onClick={save}>Create certificate</button></>}>
+      <div className="form-grid">
+        <div className="full"><label className="f-label">Customer</label>
+          <input className="f-input" aria-label="Customer" placeholder="Search name or phone" autoComplete="off" autoFocus value={q} onChange={(e) => setQ(e.target.value)} />
+          {hits && (
+            <div className="cust-list">
+              {hits.length ? hits.map((c) => (
+                <button type="button" key={c.id} onClick={() => { setPicked(c); setQ(c.name); setHits(null); }}>
+                  <span className="ava">{initials(c.name)}</span><span><strong>{c.name}</strong><small>{c.phone}</small></span>
+                </button>
+              )) : <div className="empty">No customer found. Add one from Customers first.</div>}
+            </div>
+          )}
+          <p className="f-hint">{picked ? 'Chosen: ' + picked.name : 'No customer chosen yet.'}</p>
+        </div>
+        <div><label className="f-label">Report type</label>
+          <select className="f-select" value={type} onChange={(e) => setType(e.target.value)}>
+            <option value="JD">Jewellery (JD)</option><option value="GS">Gemstone (GS)</option>
+            <option value="LD">Loose Diamond (LD)</option><option value="RD">Rudraksh (RD)</option>
+          </select></div>
+        <div><label className="f-label">Weight (g)</label><input className="f-input" inputMode="decimal" value={weight} onChange={(e) => setWeight(e.target.value)} /></div>
+        <div className="full"><label className="f-label">Item description</label>
+          <input className="f-input" placeholder="e.g. Necklace" value={desc} onChange={(e) => setDesc(e.target.value)} /></div>
+      </div>
+    </ModalFrame>
+  );
+}
+
+function ColumnsModal({ cols, setCols, close }) {
+  function toggle(key, on) {
+    const next = { ...cols, [key]: on };
+    setCols(next);
+    try { localStorage.setItem('igii-cols', JSON.stringify(next)); } catch (e) { /* ignore */ }
+  }
+  return (
+    <ModalFrame title="Columns" onClose={close} foot={<button className="btn-mini gold" onClick={close}>Done</button>}>
+      <div style={{ display: 'grid', gap: 10 }}>
+        {COLUMNS.map((c) => (
+          <label key={c.key} style={{ display: 'flex', gap: 10, alignItems: 'center', fontSize: 14 }}>
+            <ColCheck c={c} cols={cols} toggle={toggle} />{c.label}
+          </label>
+        ))}
+      </div>
+    </ModalFrame>
+  );
+}
+function ColCheck({ c, cols, toggle }) {
+  const [on, setOn] = useState(!!cols[c.key]);
+  return <input type="checkbox" checked={on} disabled={c.always} onChange={(e) => { setOn(e.target.checked); toggle(c.key, e.target.checked); }} />;
+}
+
+export default function Certificates() {
+  const [sp, setSp] = useSearchParams();
+  const f = filtersFrom(sp);
+  const modal = useModal();
+  const toast = useToast();
+  const { me } = useLab();
+  const { refreshLabCounts } = useDash();
+  const [draft, setDraft] = useState({ q: f.q, numbers: f.numbers, issued_from: f.issued_from, issued_to: f.issued_to, report_format: f.report_format, color: f.color, clarity: f.clarity, document_number: f.document_number });
+  const [more, setMore] = useState(!!(f.issued_from || f.issued_to || f.report_format || f.color || f.clarity || f.document_number));
+  const [cols, setCols] = useState(loadCols);
+  const [data, setData] = useState(null);
+  const [error, setError] = useState(null);
+  const [selected, setSelected] = useState(() => new Set());
+  const colsRef = useRef(cols);
+  colsRef.current = cols;
+
+  const update = useCallback((patch, keepPage) => {
+    setSp((prev) => {
+      const cur = filtersFrom(prev);
+      const next = { ...cur, ...patch };
+      if (!keepPage) next.page = 1;
+      const out = {};
+      Object.keys(next).forEach((k) => {
+        if (k === 'page' && next.page === 1) return;
+        if (k === 'status' && next.status === 'all') return;
+        out[k] = next[k];
+      });
+      return new URLSearchParams(qs(out).slice(1));
+    }, { replace: true });
+  }, [setSp]);
+
+  // Debounce text filters into the URL.
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const changed = Object.keys(draft).some((k) => draft[k] !== f[k]);
+      if (changed) update(draft);
+    }, 280);
+    return () => clearTimeout(t);
+  }, [draft]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const key = sp.toString();
+  const load = useCallback(async () => {
+    const cur = filtersFrom(new URLSearchParams(key));
+    try {
+      const { page, ...rest } = cur;
+      delete rest.new;
+      setData(await api('/api/certificates' + qs({ ...rest, page, page_size: 50 })));
+      setError(null);
+    } catch (err) { setError(err); setData(null); }
+  }, [key]);
+  useEffect(() => { load(); }, [load]);
+
+  useEffect(() => {
+    if (sp.get('new') === '1') {
+      modal.open(({ close }) => <NewCertificate close={close} />);
+      setSp((prev) => { const n = new URLSearchParams(prev); n.delete('new'); return n; }, { replace: true });
+    }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const openNew = () => modal.open(({ close }) => <NewCertificate close={close} />);
+  const openCols = () => modal.open(({ close }) => <ColumnsModal cols={colsRef.current} setCols={setCols} close={close} />);
+
+  function clearAll() {
+    setDraft({ q: '', numbers: '', issued_from: '', issued_to: '', report_format: '', color: '', clarity: '', document_number: '' });
+    setSp(new URLSearchParams(), { replace: true });
+  }
+
+  async function bulk(action) {
+    const ids = [...selected];
+    if (action === 'delete') {
+      if (!(await modal.confirm('Delete certificates?', `${ids.length} certificate(s) will be removed from lists and public pages.`, 'Delete', true))) return;
+      try {
+        await api('/api/certificates/bulk', { ids, action });
+        toast(`Deleted ${ids.length} certificate(s).`, 'success');
+        setSelected(new Set());
+        load(); refreshLabCounts();
+      } catch (err) { toast(err.message, 'error'); }
+      return;
+    }
+    try {
+      const blob = await apiBlob('/api/certificates/bulk', { ids, action });
+      window.open(URL.createObjectURL(blob), '_blank');
+    } catch (err) { toast('Could not build the PDF.', 'error'); }
+  }
+
+  const visible = COLUMNS.filter((c) => cols[c.key]);
+  const pages = data ? Math.max(1, Math.ceil(data.total / data.page_size)) : 1;
+  const allOn = data && data.items.length && data.items.every((c) => selected.has(c.id));
+  const pick = (id, on) => setSelected((s) => { const n = new Set(s); if (on) n.add(id); else n.delete(id); return n; });
+
+  return (
+    <>
+      <CertTabs active="all" />
+      <div className="page-head"><h2>Certificates</h2><span className="count">{data ? data.total + ' found' : error ? '' : '…'}</span>
+        <span className="spacer" />
+        <div className="page-actions">
+          <button className="btn-mini" onClick={openCols}>Columns</button>
+          <button className="btn-mini" onClick={() => setMore((m) => !m)}>More filters</button>
+          <button className="btn-mini gold" onClick={openNew}>+ New certificate</button>
+        </div>
+      </div>
+      <div className="filters">
+        <input className="f-input grow" aria-label="Search certificates" placeholder="Search id, customer, phone, description, colour, comments"
+          value={draft.q} onChange={(e) => setDraft({ ...draft, q: e.target.value })} />
+        <input className="f-input" aria-label="Filter by certificate number" placeholder="Numbers e.g. 12,20-30,>5" style={{ minWidth: 200 }}
+          value={draft.numbers} onChange={(e) => setDraft({ ...draft, numbers: e.target.value })} />
+        <div className="chips">
+          {['all', 'finished', 'not_finished'].map((s) => (
+            <button key={s} className="chip sm" aria-selected={String(f.status === s)} onClick={() => update({ status: s })}>
+              {s === 'all' ? 'All' : s === 'finished' ? 'Finished' : 'Not finished'}</button>
+          ))}
+        </div>
+        <div className="chips">
+          {TYPES.map((t) => {
+            const on = f.type.includes(t);
+            return <button key={t} className="chip sm" aria-selected={String(on)}
+              onClick={() => update({ type: on ? f.type.filter((x) => x !== t) : [...f.type, t] })}>{TYPE_LABEL[t]}</button>;
+          })}
+        </div>
+      </div>
+      <div className={`more-filters${more ? ' open' : ''}`}>
+        <label className="f-label" style={{ width: '100%', margin: 0 }}>Issued between</label>
+        {MORE.map(([k, label, type]) => (
+          <input key={k} className="f-input" type={type || 'text'} aria-label={label} placeholder={label}
+            value={draft[k]} onChange={(e) => setDraft({ ...draft, [k]: e.target.value })} />
+        ))}
+        <button className="btn-mini" onClick={clearAll}>Clear filters</button>
+      </div>
+      {selected.size > 0 && (
+        <div className="bulk-bar">{selected.size} selected<span className="spacer" />
+          <button className="btn-mini" onClick={() => bulk('print')}>Print</button>
+          <button className="btn-mini" onClick={() => bulk('download_zip')}>Download PDF</button>
+          {me.role === 'admin' && <button className="btn-mini danger" onClick={() => bulk('delete')}>Delete</button>}
+        </div>
+      )}
+      <div className="card" style={{ paddingTop: 14 }}>
+        {error ? <Empty title="Could not load certificates" note={error.message} />
+          : !data ? <Loading />
+          : !data.items.length ? <Empty title="No certificates match" note="Try clearing a filter or searching for something else." />
+          : (
+            <>
+              <div className="table-scroll"><table className="table">
+                <thead><tr>
+                  <th style={{ width: 34 }}><input type="checkbox" aria-label="Select all rows" checked={!!allOn}
+                    onChange={(e) => setSelected((s) => { const n = new Set(s); data.items.forEach((c) => (e.target.checked ? n.add(c.id) : n.delete(c.id))); return n; })} /></th>
+                  {visible.map((c) => <th key={c.key}>{c.label}</th>)}
+                  <th className="actions">Actions</th>
+                </tr></thead>
+                <tbody>{data.items.map((c) => (
+                  <tr key={c.id}>
+                    <td><input type="checkbox" aria-label="Select certificate" checked={selected.has(c.id)} onChange={(e) => pick(c.id, e.target.checked)} /></td>
+                    {visible.map((col) => <FragmentCell key={col.key}>{cell(c, col.key)}</FragmentCell>)}
+                    <td className="actions">
+                      {c.status === 'finished' && <><a className="linkish" href={'/cert/' + encodeURIComponent(c.cert_no)} target="_blank" rel="noopener noreferrer">View</a> · </>}
+                      <Link className="linkish" to={'/dashboard/certs/finish/' + c.id}>Edit</Link>
+                    </td>
+                  </tr>
+                ))}</tbody>
+              </table></div>
+              <Pager page={data.page} pages={pages} label={`Page ${data.page} of ${pages} · ${data.total} certificates`}
+                onPage={(p) => { update({ page: p }, true); window.scrollTo(0, 0); }} />
+            </>
+          )}
+      </div>
+    </>
+  );
+}
+
+function FragmentCell({ children }) { return children; }

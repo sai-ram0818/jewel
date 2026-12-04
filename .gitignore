@@ -11,3 +11,11 @@ config.json
 # OS
 .DS_Store
 Thumbs.db
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Frontend build
+frontend/dist/

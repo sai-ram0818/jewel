@@ -1,0 +1,270 @@
+/* Finish certificate page with the Description Builder and photo tools. */
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { api, apiForm, apiUrl } from '../../lib/api.js';
+import { num } from '../../lib/format.js';
+import Combo from '../../components/Combo.jsx';
+import { ModalFrame, useModal } from '../../components/Modal.jsx';
+import { useToast } from '../../components/Toasts.jsx';
+import { Empty, Loading, StatusPill } from '../../components/Common.jsx';
+import { useDash, useLab } from '../../layouts/DashboardLayout.jsx';
+
+const STONES = ['Natural Diamonds', 'Lab Grown Diamonds', 'Moissanite', 'Cubic Zirconia'];
+const POLISH = ['', 'Partly Rhodium Plated', 'Rhodium Plated'];
+const METALS = ['Yellow Gold', 'White Gold', 'Rose Gold', 'Gold', 'Platinum', 'Silver', 'Two Tone Gold'];
+
+function Opts({ values }) {
+  return values.map((v) => <option key={v} value={v}>{v === '' ? '— none —' : v}</option>);
+}
+
+function InboxPicker({ certId, close, onPicked }) {
+  const toast = useToast();
+  const [items, setItems] = useState(null);
+  useEffect(() => { api('/api/photos/inbox').then((r) => setItems(r.items), () => setItems([])); }, []);
+  async function pick(p) {
+    try {
+      const out = await api(`/api/certificates/${certId}/photo/from-inbox`, { photo_id: p.id });
+      close(); onPicked(out.photo); toast('Photo saved.', 'success');
+    } catch (e) { toast(e.message, 'error'); }
+  }
+  return (
+    <ModalFrame title="Photos in the inbox" onClose={close}>
+      {!items ? <Loading /> : !items.length ? <Empty title="The inbox is empty" note="Upload photos from the sidebar first." /> : (
+        <div className="inbox-grid">{items.map((p) => (
+          <button className="inbox-item" type="button" key={p.id} onClick={() => pick(p)}>
+            <img src={apiUrl(p.thumb || p.url)} alt="" /><span className="cap">{p.original_name || '#' + p.id}</span>
+          </button>
+        ))}</div>
+      )}
+    </ModalFrame>
+  );
+}
+
+function CropModal({ photo, close, onDone }) {
+  const toast = useToast();
+  const [v, setV] = useState({ x: 0, y: 0, w: photo.width || '', h: photo.height || '', rotate: 0 });
+  const [busy, setBusy] = useState(false);
+  const f = (k) => (e) => setV({ ...v, [k]: e.target.value });
+  async function go() {
+    setBusy(true);
+    try {
+      const out = await api(`/api/photos/${photo.id}/crop`, { x: Number(v.x) || 0, y: Number(v.y) || 0, w: Number(v.w) || 0, h: Number(v.h) || 0, rotate: Number(v.rotate) || 0 });
+      close(); onDone(out.photo); toast('Photo updated.', 'success');
+    } catch (e) { setBusy(false); toast(e.message, 'error'); }
+  }
+  return (
+    <ModalFrame title="Crop / rotate" onClose={close}
+      foot={<><button className="btn-mini" onClick={close}>Cancel</button><button className="btn-mini gold" disabled={busy} onClick={go}>Apply</button></>}>
+      <p className="f-hint" style={{ marginTop: 0 }}>Values are in pixels of the stored image ({photo.width || '?'} × {photo.height || '?'}). Leave the box empty to rotate only.</p>
+      <div className="form-grid">
+        <div><label className="f-label">Left (x)</label><input className="f-input" value={v.x} onChange={f('x')} /></div>
+        <div><label className="f-label">Top (y)</label><input className="f-input" value={v.y} onChange={f('y')} /></div>
+        <div><label className="f-label">Width</label><input className="f-input" value={v.w} onChange={f('w')} /></div>
+        <div><label className="f-label">Height</label><input className="f-input" value={v.h} onChange={f('h')} /></div>
+        <div><label className="f-label">Rotate</label>
+          <select className="f-select" value={v.rotate} onChange={f('rotate')}>
+            <option value="0">None</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option>
+          </select></div>
+      </div>
+    </ModalFrame>
+  );
+}
+
+function FinishForm({ data }) {
+  const toast = useToast();
+  const modal = useModal();
+  const nav = useNavigate();
+  const { me } = useLab();
+  const { refreshLabCounts } = useDash();
+  const c = data.certificate;
+  const notes = data.receipt_notes || {};
+  const sug = data.suggestions || {};
+  const b0 = data.builder_state || {};
+  const [photo, setPhotoState] = useState(data.photo);
+  const [photoV, setPhotoV] = useState(0);
+  const [uploading, setUploading] = useState(false);
+  const [f, setF] = useState({
+    description: c.description || '', shape_cut: c.shape_cut || '', total_est_weight: c.total_est_weight || '',
+    color: c.color || '', clarity: c.clarity || '', comments: c.comments || '', report_format: c.report_format || 'CC',
+  });
+  const [b, setB] = useState({
+    metal: b0.metal || '', item: b0.item || '', polish: b0.polish || '', weight_g: num(b0.weight_g), pcs: b0.pcs != null ? String(b0.pcs) : '',
+    stone: b0.stone || '', gem_count: b0.gem_count != null ? String(b0.gem_count) : '', colored_count: b0.colored_count != null ? String(b0.colored_count) : '', ct_wt: num(b0.ct_wt),
+  });
+  const [busy, setBusy] = useState('');
+  const [warnings, setWarnings] = useState(null);
+  const [result, setResult] = useState(null);
+  const fileRef = useRef(null);
+  const setPhoto = (p) => { setPhotoState(p); setPhotoV(Date.now()); };
+  const sf = (k) => (v) => setF((s) => ({ ...s, [k]: v }));
+  const inF = (k) => (e) => sf(k)(e.target.value);
+  const inB = (k) => (e) => setB((s) => ({ ...s, [k]: e.target.value }));
+  const fields = () => ({ ...f, builder_state: b });
+
+  const noteRows = [['Report type', notes.report_type], ['Report number', notes.report_number], ['Report serial', notes.report_serial], ['Pcs', notes.pcs],
+    ['Ct wt', notes.ctwt], ['Metal', notes.metal], ['Weight', notes.weight], ['Description', notes.description], ['Style', notes.style]]
+    .filter((r) => r[1] !== undefined && r[1] !== null && r[1] !== '');
+
+  function useTemplate(text) {
+    const style = (notes.style || '').trim();
+    sf('comments')(style && /Style #$/.test(text) ? text + ' ' + style : text);
+  }
+
+  async function wand() {
+    setBusy('wand');
+    try {
+      const out = await api('/api/description/build', { certificate_id: c.id, inputs: b, current: { shape_cut: f.shape_cut, comments: f.comments, total_est_weight: f.total_est_weight } });
+      setF((s) => ({ ...s, description: out.description, shape_cut: out.shape_cut || s.shape_cut, total_est_weight: out.total_est_weight || s.total_est_weight, comments: out.comments }));
+      toast('Description built.', 'success');
+    } catch (e) { toast(e.message, 'error'); }
+    setBusy('');
+  }
+  async function draft() {
+    setBusy('draft');
+    try { await api('/api/certificates/' + c.id, fields(), 'PATCH'); toast('Draft saved.', 'success'); } catch (e) { toast(e.message, 'error'); }
+    setBusy('');
+  }
+  async function finish(force) {
+    setBusy('finish');
+    try {
+      const res = await api(`/api/certificates/${c.id}/finish`, force ? { ...fields(), force: true } : fields());
+      if (res.needs_confirmation) { setWarnings(res.warnings); }
+      else { setWarnings(null); setResult(res); refreshLabCounts(); }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch (e) { toast(e.message, 'error'); }
+    setBusy('');
+  }
+  async function whatsapp() {
+    try { const r = await api(`/api/certificates/${c.id}/share/whatsapp`, {}); window.open(r.url, '_blank'); } catch (e) { toast(e.message, 'error'); }
+  }
+  async function remove() {
+    if (!(await modal.confirm('Delete certificate?', `${c.cert_no} will disappear from lists and its public page.`, 'Delete', true))) return;
+    try { await api('/api/certificates/' + c.id, null, 'DELETE'); toast('Certificate deleted.', 'success'); refreshLabCounts(); nav('/dashboard/certs'); } catch (e) { toast(e.message, 'error'); }
+  }
+  async function upload(file) {
+    const form = new FormData();
+    form.append('photo', file);
+    setUploading(true);
+    try { const out = await apiForm(`/api/certificates/${c.id}/photo`, form); setPhoto(out.photo); toast('Photo saved.', 'success'); } catch (e) { toast(e.message, 'error'); }
+    setUploading(false);
+  }
+  async function enhance() {
+    setBusy('enhance');
+    try { const out = await api(`/api/photos/${photo.id}/enhance`, { whiten: true }); setPhoto(out.photo); toast('Photo enhanced.', 'success'); } catch (e) { toast(e.message, 'error'); }
+    setBusy('');
+  }
+
+  const certHref = '/cert/' + encodeURIComponent(c.cert_no);
+  return (
+    <>
+      <div className="finish-head">
+        <div><h2>{data.heading || 'Finish'}</h2>
+          <p className="codes"><b>{c.cert_no}</b> {c.long_code} · <a href={certHref} target="_blank" rel="noopener noreferrer">view</a> · {c.customer.name}</p></div>
+        <span style={{ flex: 1 }} />
+        <div className="page-actions"><StatusPill status={c.status} /><Link className="btn-mini" to="/dashboard/certs">Back to list</Link></div>
+      </div>
+
+      {warnings && (
+        <div className="warn-box">Some fields are empty:<ul>{warnings.map((w) => <li key={w}>{w}</li>)}</ul>
+          <div style={{ marginTop: 10, display: 'flex', gap: 8 }}>
+            <button className="btn-mini" onClick={() => setWarnings(null)}>Go back and fill them</button>
+            <button className="btn-mini gold" disabled={busy === 'finish'} onClick={() => finish(true)}>Finish anyway</button>
+          </div>
+        </div>
+      )}
+      {result && (
+        <div className="finish-result">
+          <h3>Certificate Finished!</h3>
+          <p className="short">Short code: {result.serial_no} · {result.cert_no}</p>
+          <div className="acts">
+            <a className="btn-mini gold" href={'/cert/' + encodeURIComponent(result.cert_no)} target="_blank" rel="noopener noreferrer">View certificate</a>
+            <a className="btn-mini" href={apiUrl(result.pdf_url) + '?download=1'} target="_blank" rel="noopener noreferrer">Download PDF</a>
+            <a className="btn-mini" href={apiUrl(`/api/certificates/${c.id}/pdf?print=1`)} target="_blank" rel="noopener noreferrer">Print</a>
+            <button className="btn-mini" onClick={whatsapp}>Send on WhatsApp</button>
+            <button className="btn-mini" onClick={() => nav('/dashboard/certs?new=1')}>New certificate</button>
+            <button className="btn-mini" onClick={() => setResult(null)}>Edit again</button>
+          </div>
+        </div>
+      )}
+
+      <div className="finish-grid">
+        <div>
+          <div className="card">
+            <div className="photo-box">
+              {uploading ? <span className="ph"><span className="spin" /></span>
+                : photo ? <img src={apiUrl(photo.url) + (photoV ? '?v=' + photoV : '')} alt="" /> : <span className="ph">Image missing</span>}
+            </div>
+            <div className="photo-actions">
+              <button className="btn-mini" onClick={() => fileRef.current.click()}>Replace image</button>
+              <button className="btn-mini" onClick={() => modal.open(({ close }) => <InboxPicker certId={c.id} close={close} onPicked={(p) => { setPhoto(p); refreshLabCounts(); }} />, { size: 'wide' })}>From inbox</button>
+              <button className="btn-mini" disabled={!photo} onClick={() => modal.open(({ close }) => <CropModal photo={photo} close={close} onDone={setPhoto} />)}>Crop / rotate</button>
+              <button className="btn-mini" disabled={!photo || busy === 'enhance'} onClick={enhance}>Enhance</button>
+            </div>
+            <input type="file" ref={fileRef} accept="image/*" hidden onChange={(e) => { if (e.target.files[0]) upload(e.target.files[0]); e.target.value = ''; }} />
+          </div>
+          <div className="card" style={{ marginTop: 16 }}>
+            <div className="card-head"><h3>Notes from Receipt</h3></div>
+            {noteRows.length
+              ? <dl className="notes-list">{noteRows.map((r) => <FragmentPair key={r[0]} k={r[0]} v={String(r[1])} />)}</dl>
+              : <p className="f-hint" style={{ margin: 0 }}>Created without a reception document.</p>}
+          </div>
+        </div>
+
+        <div>
+          <div className="card">
+            <div className="card-head"><h3>Certificate</h3><span className="pill pill-gold">Short code {c.serial_no}</span></div>
+            <label className="f-label">Description</label>
+            <textarea className="f-area" rows="3" value={f.description} onChange={inF('description')} />
+            <div className="form-grid" style={{ marginTop: 14 }}>
+              <div><label className="f-label">Shape / Cut</label><Combo values={sug.shape_cut || []} value={f.shape_cut} onChange={sf('shape_cut')} /></div>
+              <div><label className="f-label">Total estimated weight</label><input className="f-input" placeholder="e.g. 5.7" value={f.total_est_weight} onChange={inF('total_est_weight')} /></div>
+              <div><label className="f-label">Colour</label><Combo values={sug.color || []} value={f.color} onChange={sf('color')} /></div>
+              <div><label className="f-label">Clarity</label><Combo values={sug.clarity || []} value={f.clarity} onChange={sf('clarity')} /></div>
+              <div className="full"><label className="f-label">Comments</label>
+                <textarea className="f-area" rows="2" value={f.comments} onChange={inF('comments')} />
+                <p className="f-hint">Click one to fill the comments</p>
+                <div className="tmpl-list">{(data.comment_templates || []).map((t) => (
+                  <button type="button" key={t.id || t.text} onClick={() => useTemplate(t.text)}>{t.text}</button>
+                ))}</div>
+              </div>
+              <div><label className="f-label">Report format</label><Combo values={sug.report_format || ['CC', 'A4']} value={f.report_format} onChange={sf('report_format')} /></div>
+            </div>
+            <div style={{ display: 'flex', gap: 8, marginTop: 18, flexWrap: 'wrap' }}>
+              <button className="btn-mini" disabled={busy === 'draft'} onClick={draft}>Save draft</button>
+              <span style={{ flex: 1 }} />
+              {me.role === 'admin' && <button className="btn-mini danger" onClick={remove}>Delete</button>}
+              <button className="btn-mini gold" disabled={busy === 'finish'} onClick={() => finish(false)}>Finish certificate</button>
+            </div>
+          </div>
+
+          <div className="card builder"><div className="card-head"><h3>Description builder</h3></div>
+            <div className="builder-grid">
+              <div><label className="f-label">Metal</label><select className="f-select" value={b.metal} onChange={inB('metal')}><Opts values={['', ...METALS]} /></select></div>
+              <div><label className="f-label">Item</label><Combo values={sug.item_description || []} value={b.item} onChange={(v) => setB((s) => ({ ...s, item: v }))} /></div>
+              <div><label className="f-label">Polish (if)</label><select className="f-select" value={b.polish} onChange={inB('polish')}><Opts values={POLISH} /></select></div>
+              <div><label className="f-label">Gross weight (g)</label><input className="f-input" inputMode="decimal" value={b.weight_g} onChange={inB('weight_g')} /></div>
+              <div><label className="f-label">Stone pieces count</label><input className="f-input" inputMode="numeric" value={b.pcs} onChange={inB('pcs')} /></div>
+              <div><label className="f-label">Stone *</label><select className="f-select" value={b.stone} onChange={inB('stone')}><Opts values={['', ...STONES]} /></select></div>
+              <div><label className="f-label">Gemstones count</label><input className="f-input" inputMode="numeric" value={b.gem_count} onChange={inB('gem_count')} /></div>
+              <div><label className="f-label">Coloured stones count</label><input className="f-input" inputMode="numeric" value={b.colored_count} onChange={inB('colored_count')} /></div>
+              <div><label className="f-label">Carat weight</label><input className="f-input" inputMode="decimal" value={b.ct_wt} onChange={inB('ct_wt')} /></div>
+            </div>
+            <button className="btn-mini wand" style={{ marginTop: 14 }} disabled={busy === 'wand'} onClick={wand}>✦ Magic wand</button>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}
+
+function FragmentPair({ k, v }) { return <><dt>{k}</dt><dd>{v}</dd></>; }
+
+export default function Finish() {
+  const { id } = useParams();
+  const [data, setData] = useState(null);
+  const [error, setError] = useState(null);
+  useEffect(() => { setData(null); setError(null); api(`/api/certificates/${id}/edit`).then(setData, setError); }, [id]);
+  if (error) return <Empty title="Could not open this certificate" note={error.message}><Link className="btn-mini" to="/dashboard/certs">Back to list</Link></Empty>;
+  if (!data) return <Loading />;
+  return <FinishForm key={id} data={data} />;
+}
