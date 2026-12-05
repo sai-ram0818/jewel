@@ -64,7 +64,11 @@ export default function DashboardLayout() {
 
   /* 401 anywhere in the dashboard -> sign-in page. */
   useEffect(() => {
-    setUnauthorizedHandler(() => navigate('/', { replace: true }));
+    setUnauthorizedHandler(() => navigate('/', {
+      replace: true,
+      // read live, not the closed-over `location`, in case the user moved since this effect ran
+      state: { from: window.location.pathname + window.location.search },
+    }));
     return () => setUnauthorizedHandler(null);
   }, [navigate]);
 

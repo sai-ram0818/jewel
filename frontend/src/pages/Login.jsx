@@ -1,6 +1,6 @@
 /* Staff sign-in: email code (any staff account) or password (trusted accounts only). No customer login. */
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../lib/api.js';
 import Icon from '../components/Icon.jsx';
 import ThemeToggle from '../components/ThemeToggle.jsx';
@@ -19,6 +19,10 @@ function useShake() {
 
 export default function Login() {
   const navigate = useNavigate();
+  const location = useLocation();
+  /* Where to land after signing in: the page the user was on before being bounced
+     here (set by DashboardLayout's 401 handler), else wherever the server says, else Overview. */
+  const dest = (r) => (location.state && location.state.from) || (r && r.redirect) || '/dashboard';
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPw, setShowPw] = useState(false);
@@ -51,7 +55,7 @@ export default function Login() {
     document.title = 'Staff sign-in · Sairam Jewelers';
     /* already signed in -> straight to the dashboard */
     let alive = true;
-    api('/api/store/me').then(() => { if (alive) navigate('/dashboard', { replace: true }); }).catch(() => {});
+    api('/api/store/me').then(() => { if (alive) navigate(dest(), { replace: true }); }).catch(() => {});
     return () => { alive = false; document.body.className = ''; };
   }, [navigate]);
 
@@ -70,7 +74,7 @@ export default function Login() {
 
   function finish(r) {
     setSuccess(true);
-    setTimeout(() => navigate((r && r.redirect) || '/dashboard', { replace: true }), 900);
+    setTimeout(() => navigate(dest(r), { replace: true }), 900);
   }
 
   async function requestCode(e) {
