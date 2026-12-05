@@ -13,7 +13,7 @@ export function apiUrl(path) {
 let onUnauthorized = null;
 export function setUnauthorizedHandler(fn) { onUnauthorized = fn; }
 
-export async function api(url, body, method) {
+export async function api(url, body, method, opts) {
   const res = await fetch(apiUrl(url), {
     method: method || (body ? 'POST' : 'GET'),
     headers: body ? { 'Content-Type': 'application/json' } : {},
@@ -26,7 +26,10 @@ export async function api(url, body, method) {
     const err = new Error(data.error || 'Something went wrong. Please try again.');
     err.status = res.status;
     err.data = data;
-    if (res.status === 401 && onUnauthorized) onUnauthorized(err);
+    // A 401 here doesn't always mean "you're signed out": calls marked silent401 (the lab-side
+    // bridge, which depends on a separate DB and can hiccup on its own) handle their own failure
+    // and must not trigger a site-wide logout just because that one lookup failed.
+    if (res.status === 401 && onUnauthorized && !(opts && opts.silent401)) onUnauthorized(err);
     throw err;
   }
   return data;

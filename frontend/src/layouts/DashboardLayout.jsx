@@ -94,11 +94,11 @@ export default function DashboardLayout() {
 
   const refreshLabCounts = useCallback(async () => {
     try {
-      const d = await api('/api/dashboard');
+      const d = await api('/api/dashboard', undefined, undefined, { silent401: true });
       setCounts((c) => ({ ...c, certs: d.certificates_all, clients: d.customers }));
     } catch (e) { /* best effort */ }
     try {
-      const docs = await api('/api/documents?status=active&page_size=1');
+      const docs = await api('/api/documents?status=active&page_size=1', undefined, undefined, { silent401: true });
       setCounts((c) => ({ ...c, docs: docs.total }));
     } catch (e) { /* best effort */ }
   }, []);
@@ -107,7 +107,10 @@ export default function DashboardLayout() {
     reloadStore();
     (async () => {
       try {
-        const me = await api('/api/me');
+        // silent401: this bridges to a separate lab/Postgres session and can fail on its own
+        // (e.g. a cold Neon connection right after a refresh) without the store session being invalid.
+        // A real "you're signed out" 401 still comes from reloadStore()'s /api/store/dashboard call above.
+        const me = await api('/api/me', undefined, undefined, { silent401: true });
         setLab({ loading: false, me: me.user, lab: me.lab, error: null, setMe: (u) => setLab((l) => ({ ...l, me: { ...l.me, ...u } })) });
         refreshLabCounts();
       } catch (err) {

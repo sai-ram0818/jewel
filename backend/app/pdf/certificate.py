@@ -8,7 +8,7 @@ import re
 from reportlab.pdfgen.canvas import Canvas
 
 from . import theme as T
-from .canvas import Page
+from .canvas import Page, _c
 from ..lib.dates import format_date
 from ..services.photos import read_photo
 
@@ -21,6 +21,86 @@ TITLES = {
     "LD": "DIAMOND REPORT",
     "RD": "RUDRAKSH REPORT",
 }
+
+
+# The exact gem silhouette used in the web app's logo (public/img/logo.svg) and on the
+# sign-in page, redrawn as vector paths so the certificate carries the same mark without
+# fetching or rasterising an external file.
+_GEM_OUTLINE = [(21, 18), (43, 18), (52, 28), (32, 50), (12, 28)]
+_GEM_FACETS = [
+    [(12, 28), (52, 28)],
+    [(21, 18), (26, 28), (32, 18), (38, 28), (43, 18)],
+    [(26, 28), (32, 50), (38, 28)],
+]
+_GEM_W, _GEM_H = 40.0, 32.0  # bounding box of the coordinates above
+_GEM_CX, _GEM_CY = 32.0, 34.0
+
+
+def draw_gem(p: Page, cx: float, cy: float, size: float, color: str, line_width: float = 1.3) -> None:
+    """The brand's diamond mark, outline only, centred at (cx, cy) in page (top-left) space."""
+    s = size / _GEM_W
+    c = p.c
+
+    def pt(xy):
+        x, y = xy
+        return cx + (x - _GEM_CX) * s, p.yy(cy + (y - _GEM_CY) * s)
+
+    c.saveState()
+    c.setStrokeColor(_c(color))
+    c.setLineWidth(line_width)
+    c.setLineJoin(1)
+    c.setLineCap(1)
+    outline = c.beginPath()
+    pts = [pt(v) for v in _GEM_OUTLINE]
+    outline.moveTo(*pts[0])
+    for x, y in pts[1:]:
+        outline.lineTo(x, y)
+    outline.close()
+    c.drawPath(outline, stroke=1, fill=0)
+    for seg in _GEM_FACETS:
+        sp = [pt(v) for v in seg]
+        fp = c.beginPath()
+        fp.moveTo(*sp[0])
+        for x, y in sp[1:]:
+            fp.lineTo(x, y)
+        c.drawPath(fp, stroke=1, fill=0)
+    c.restoreState()
+
+
+def draw_seal(p: Page, cx: float, cy: float, r: float, name: str) -> None:
+    """A certifying-stamp seal: two concentric rings and the gem mark, always drawn at a size
+    that keeps them legible. The ring caption is cut, not shrunk, when the seal itself is too
+    small for it — a shrunk caption's box narrows faster than its (fixed) font, which used to
+    wrap "SAIRAM JEWELERS" onto several lines that then overlapped "CERTIFIED GRADING" below it."""
+    c = p.c
+    c.saveState()
+    c.setStrokeAlpha(0.5)
+    c.setFillAlpha(0.5)
+    p.circle(cx, cy, r, stroke=T.gold, width=1.1)
+    p.circle(cx, cy, r - 7, stroke=T.gold, width=0.6)
+    if r >= 42:  # only this big is there room for the gem AND a two-line caption without crowding
+        draw_gem(p, cx, cy - r * 0.18, r * 0.62, T.gold, line_width=1.1)
+        label = (name or "SAIRAM JEWELERS").upper()
+        box_w = (r - 16) * 2
+        p.text(label, cx - box_w / 2, cy + r * 0.38, box_w, font=T.sansBold, size=6.6,
+               color=T.goldInk, align="center", char_space=1.4, leading=8)
+        p.text("CERTIFIED GRADING", cx - box_w / 2, cy + r * 0.38 + 9, box_w, font=T.sans, size=5.6,
+               color=T.goldInk, align="center", char_space=1.1, leading=7)
+    else:  # too small for text to stay on one line each - keep just the rings and gem, centred
+        draw_gem(p, cx, cy, r * 0.62, T.gold, line_width=1.0)
+    c.restoreState()
+
+
+def draw_corner_gems(p: Page, x: float, y: float, w: float, h: float, inset: float = 14) -> None:
+    """A tiny diamond mark tucked inside each corner of a frame, the way engraved
+    certificates mark their border — a light finishing touch, not a focal point."""
+    c = p.c
+    c.saveState()
+    c.setStrokeAlpha(0.55)
+    for cx, cy in ((x + inset, y + inset), (x + w - inset, y + inset),
+                   (x + inset, y + h - inset), (x + w - inset, y + h - inset)):
+        draw_gem(p, cx, cy, 13, T.gold, line_width=0.9)
+    c.restoreState()
 
 
 def display_weight(v) -> str:
@@ -66,31 +146,32 @@ def draw_certificate(c: Canvas, cert: dict, lab: dict, photo: dict | None = None
     W, H = CARD_W, CARD_H
     p = Page(c, W, H)
 
-    # ---- background + frame
+    # ---- background + engraved-looking triple frame, with a diamond tucked in each corner
     p.rect(0, 0, W, H, fill=T.bg)
-    p.rect(16, 16, W - 32, H - 32, stroke=T.gold, line_width=2)
-    p.rect(24, 24, W - 48, H - 48, stroke=T.borderStrong, line_width=0.6)
+    p.rect(14, 14, W - 28, H - 28, stroke=T.gold, line_width=1.6)
+    p.rect(19, 19, W - 38, H - 38, stroke=T.gold, line_width=0.5)
+    p.rect(26, 26, W - 52, H - 52, stroke=T.borderStrong, line_width=0.6)
+    draw_corner_gems(p, 26, 26, W - 52, H - 52)
 
-    # ---- faint seal watermark
-    c.saveState()
-    c.setStrokeAlpha(0.06)
-    c.setFillAlpha(0.06)
-    p.circle(W / 2, H / 2 + 20, 150, stroke=T.gold, width=14)
-    p.text(lab.get("short_name") or "Sairam Jewelers", 0, H / 2 - 10, W, font=T.serifBold, size=64,
-           color=T.gold, align="center")
-    c.restoreState()
-
-    # ---- header
-    y = 44.0
-    y = p.text(str(lab.get("name") or "").upper(), 48, y, W - 96, font=T.serifBold, size=21,
-               align="center", char_space=1.2) + 2
+    # ---- header: a small crest above the lab name, a two-tone rule below it
+    name = str(lab.get("name") or "Sairam Jewelers")
+    y = 32.0
+    draw_gem(p, W / 2, y + 15, 26, T.gold, line_width=1.4)
+    y += 38
+    y = p.text(name.upper(), 48, y, W - 96, font=T.serifBold, size=21, align="center", char_space=1.2) + 2
     if lab.get("address"):
         y = p.text(lab["address"], 48, y, W - 96, font=T.sans, size=8, color=T.muted, align="center")
     y += 8
     p.line(60, y, W - 60, y, color=T.gold, width=1)
-    y += 12
-    y = p.text(TITLES.get(cert.get("report_type"), TITLES["JD"]), 48, y, W - 96, font=T.serifBold, size=15,
-               color=T.emerald, align="center", char_space=2) + 14
+    p.line(60, y + 3, W - 60, y + 3, color=T.emerald, width=0.6)
+    y += 15
+
+    # ---- title, on a soft ribbon rather than bare text
+    band_h = 26
+    p.rect(W / 2 - 150, y - 5, 300, band_h, fill=T.goldSoft)
+    p.text(TITLES.get(cert.get("report_type"), TITLES["JD"]), 48, y + 1, W - 96, font=T.serifBold, size=15,
+           color=T.emerald, align="center", char_space=2)
+    y += band_h + 10
 
     # ---- E-COPY mark
     if not print_mode:
@@ -125,6 +206,28 @@ def draw_certificate(c: Canvas, cert: dict, lab: dict, photo: dict | None = None
         ry = max(end, ry + 16) + 7
         p.line(left_x, ry - 5, left_x + left_w, ry - 5, color=T.border, width=0.5)
 
+    # ---- seal + signature, in whatever room is left between the rows and the footer.
+    # Sized from that actual gap (not a fixed guess) so a long Description/Comments that
+    # pushes `ry` down can never make this collide with the text above it.
+    foot_y = H - 74
+    gap_h = foot_y - ry
+    if gap_h >= 40:
+        # No lower floor here: draw_seal itself degrades to rings + gem only, no caption,
+        # once `r` gets too small for two lines of caption text to stay on one line each.
+        seal_r = min(54, gap_h / 2 - 6)
+        seal_cx, seal_cy = left_x + seal_r + 10, ry + gap_h / 2
+        draw_seal(p, seal_cx, seal_cy, seal_r, lab.get("short_name") or lab.get("name"))
+
+        sig_x0 = seal_cx + seal_r + 34
+        sig_w = max(0, left_x + left_w - sig_x0)
+        if sig_w > 90:
+            sig_line_y = min(ry + gap_h - 20, foot_y - 20)
+            p.text((lab.get("short_name") or lab.get("name") or "Sairam Jewelers"), sig_x0, sig_line_y - 20,
+                   sig_w, font=T.serifItalic, size=13, color=T.text, align="center")
+            p.line(sig_x0 + 10, sig_line_y, sig_x0 + sig_w - 10, sig_line_y, color=T.borderStrong, width=0.6)
+            p.text("AUTHORISED SIGNATORY", sig_x0, sig_line_y + 5, sig_w, font=T.sansBold, size=7,
+                   color=T.muted, align="center", char_space=1)
+
     # ---- photo
     photo_top, photo_h = y, 215
     p.rect(photo_x, photo_top, photo_w, photo_h, fill=T.surface, stroke=T.borderStrong, line_width=0.8)
@@ -145,11 +248,10 @@ def draw_certificate(c: Canvas, cert: dict, lab: dict, photo: dict | None = None
            font=T.sans, size=7, color=T.faint)
 
     # ---- footer
-    foot_y = H - 74
     p.line(56, foot_y, W - 56, foot_y, color=T.border, width=0.5)
-    name = lab.get("short_name") or lab.get("name") or ""
+    lab_short = lab.get("short_name") or lab.get("name") or ""
     terms = f" found at {lab['terms_url']}" if lab.get("terms_url") else ""
-    p.text(f"Important notice: This report is subject to {name}'s Terms and Conditions{terms}. "
+    p.text(f"Important notice: This report is subject to {lab_short}'s Terms and Conditions{terms}. "
            "This report is not a valuation or an appraisal and the lab accepts no liability beyond those Terms.",
            56, foot_y + 8, W - 112, font=T.serifItalic, size=7.5, color=T.muted)
     issued = f"  ·  Issued {format_date(cert['finished_at'])}" if cert.get("finished_at") else ""
