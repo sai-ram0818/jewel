@@ -23,6 +23,7 @@ import PhotoInbox from './pages/lab/PhotoInbox.jsx';
 import Account from './pages/lab/Account.jsx';
 import CertificatePage from './pages/public/CertificatePage.jsx';
 import VerifyReport from './pages/public/VerifyReport.jsx';
+import ReportCard from './components/ReportCard.jsx';
 
 /* Old server paths (bookmarks, printed QR codes) keep working. */
 function Legacy({ to }) {
@@ -47,6 +48,7 @@ export default function App() {
       <Route path="/" element={<Login />} />
       <Route path="/cert/:certNo" element={<CertificatePage />} />
       <Route path="/verify-report" element={<VerifyReport />} />
+      <Route path="/sample-card" element={<div className="rc-page"><ReportCard /></div>} />
       {Object.entries(LEGACY).map(([from, to]) => (
         <Route key={from} path={from} element={<Legacy to={`/dashboard/${to}`} />} />
       ))}

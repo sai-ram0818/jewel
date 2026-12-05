@@ -1,0 +1,49 @@
+/* Wallet card: 85.6 x 54 mm, scaled up for screen. 1 unit (--u) = card width / 100. */
+.rc-card {
+  --u: 7px;
+  --lbl: calc(var(--u) * 19);
+  position: relative;
+  width: calc(var(--u) * 100);
+  aspect-ratio: 85.6 / 54;
+  box-sizing: border-box;
+  padding: calc(var(--u) * 3.2) calc(var(--u) * 3.6) 0;
+  background: linear-gradient(160deg, #ffffff 0%, #f2f5f7 55%, #e6ecef 100%);
+  border-radius: calc(var(--u) * 2.4);
+  box-shadow: 0 1px 2px rgba(0,0,0,.08), 0 10px 30px rgba(0,0,0,.12);
+  color: #2e3236;
+  font-family: 'Century Gothic', 'Futura', 'Avenir Next', 'Montserrat', system-ui, sans-serif;
+  font-size: calc(var(--u) * 2.35);
+  line-height: 1.18;
+  overflow: hidden;
+}
+@media print { .rc-card { --u: 0.856mm; box-shadow: none; } }
+
+/* Header: logo · 3-line name · QR ......... JEWELRY REPORT */
+.rc-head { display: flex; align-items: center; gap: calc(var(--u) * 1.6); margin-bottom: calc(var(--u) * 1.6); }
+.rc-logo { width: calc(var(--u) * 13); height: calc(var(--u) * 13); border-radius: 50%; object-fit: contain; }
+.rc-brand { display: flex; flex-direction: column; font-weight: 700; font-size: calc(var(--u) * 2.5); line-height: 1.05; color: #1f2327; }
+.rc-qr { width: calc(var(--u) * 8.5); height: calc(var(--u) * 8.5); image-rendering: pixelated; }
+.rc-type { margin-left: auto; align-self: flex-start; margin-top: calc(var(--u) * 1); font-size: calc(var(--u) * 2.2); }
+
+.rc-lbl { display: inline-block; width: var(--lbl); }
+.rc-row { margin-bottom: calc(var(--u) * .5); }
+.rc-row b, .rc-specs .b { font-weight: 700; }
+
+/* Wrapped lines return to the left edge, like the original. */
+.rc-flow { margin: 0; }
+
+.rc-mid { display: flex; justify-content: space-between; align-items: flex-end; margin: calc(var(--u) * .4) 0 calc(var(--u) * 1); }
+.rc-specs { display: grid; grid-template-columns: var(--lbl) auto; row-gap: calc(var(--u) * .9); margin: 0; }
+.rc-specs dt, .rc-specs dd { margin: 0; }
+.rc-photo {
+  width: calc(var(--u) * 18); height: calc(var(--u) * 17); object-fit: cover;
+  background: #0d1b2a;
+}
+
+.rc-foot { position: absolute; left: calc(var(--u) * 3.6); right: calc(var(--u) * 3.6); bottom: calc(var(--u) * 2.2);
+  display: flex; justify-content: space-between; align-items: flex-end; gap: calc(var(--u) * 2);
+  font-size: calc(var(--u) * .95); line-height: 1.35; color: #3a3d40; }
+.rc-foot p { margin: 0; }
+.rc-foot span { white-space: nowrap; }
+
+.rc-page { min-height: 100vh; display: grid; place-items: center; background: #d9dde0; padding: 40px; }
