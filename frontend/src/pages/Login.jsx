@@ -197,11 +197,6 @@ export default function Login() {
             <p className="eyebrow">Est. Since Generations</p>
             <h1 className="brand-title"><span className="shimmer">Sairam</span> <em>Jewelers</em></h1>
             <p className="tagline">Crafted in gold. Trusted for generations.</p>
-            <ul className="trust">
-              <li><Icon name="shield" />BIS Hallmarked</li>
-              <li><Icon name="gem" />Certified Diamonds</li>
-              <li><Icon name="refresh" />Lifetime Exchange</li>
-            </ul>
           </div>
         </section>
 

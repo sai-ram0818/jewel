@@ -9,7 +9,7 @@ from ..config import DEFAULT_CC, DOC_NO_START
 from ..deps import body, require_store_admin
 from ..errors import HttpError, bad_request, not_found
 from ..lib.util import normalize_email, normalize_phone, num_or_null
-from ..store_db import now_iso, store, today
+from ..store_db import at_date, now_iso, store, today
 
 router = APIRouter(prefix="/api/reception")
 
@@ -193,6 +193,7 @@ def create_document(b: dict = Depends(body), admin: dict = Depends(require_store
     mode = b.get("reception_mode") if b.get("reception_mode") in RECEPTION_MODES else "reception"
     item_type = b.get("item_type") if b.get("item_type") in ITEM_TYPES else "jewelry"
     submitted_by = str(b.get("submitted_by") or "").strip() or admin["name"]
+    created_at, created_day = at_date(b.get("doc_date"))
 
     try:
         with store.transaction():
@@ -200,7 +201,7 @@ def create_document(b: dict = Depends(body), admin: dict = Depends(require_store
                 (doc_no, doc_type, customer_id, status, total_amount, notes, delivery_date, submitted_by, reception_mode, item_type, created_at, created_day, created_by_admin_id)
                 VALUES (?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 next_doc_no(), doc_type, customer_id, total, _txt(b.get("notes")), delivery, submitted_by, mode, item_type,
-                now_iso(), today(), admin["id"])
+                created_at, created_day, admin["id"])
             doc_id = cur.lastrowid
             _insert_items(doc_id, clean)
             log_ev(doc_id, admin, "created", f"{mode}/{item_type} with {len(clean)} item{_plural(len(clean))}")
@@ -240,12 +241,15 @@ def update_document(doc_id: int, b: dict = Depends(body), admin: dict = Depends(
     customer_id = int(num_or_null(b.get("customer_id")) or 0) or d["customer_id"]
     if customer_id != d["customer_id"] and not store.get("SELECT 1 AS x FROM rc_customers WHERE id = ?", customer_id):
         raise bad_request("Customer not found.")
+    doc_date = b.get("doc_date")
+    created_at, created_day = at_date(doc_date) if doc_date else (d["created_at"], d["created_day"])
 
     try:
         with store.transaction():
             store.run("""UPDATE rc_documents SET doc_type = ?, customer_id = ?, total_amount = ?, notes = ?, delivery_date = ?,
-                           submitted_by = ?, reception_mode = ?, item_type = ? WHERE id = ?""",
-                      doc_type, customer_id, total, _txt(b.get("notes")), delivery, submitted_by, mode, item_type, doc_id)
+                           submitted_by = ?, reception_mode = ?, item_type = ?, created_at = ?, created_day = ? WHERE id = ?""",
+                      doc_type, customer_id, total, _txt(b.get("notes")), delivery, submitted_by, mode, item_type,
+                      created_at, created_day, doc_id)
             store.run("DELETE FROM rc_items WHERE document_id = ?", doc_id)
             _insert_items(doc_id, clean)
             log_ev(doc_id, admin, "updated", f"Edited: {len(clean)} item{_plural(len(clean))}")

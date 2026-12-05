@@ -12,6 +12,14 @@ import { RcKpi, useNewStoreCustomer } from './shared.jsx';
 const TYPE_LABEL = { receipt: 'Receipt', invoice: 'Invoice', estimate: 'Estimate', repair: 'Repair job', order: 'Custom order' };
 const RECEPTION_MODES = [['reception', 'Reception'], ['recheck', 'Recheck'], ['screening', 'Screening']];
 const ITEM_TYPES = [['jewelry', 'Jewelry'], ['lab_grown', 'Lab-grown Jewelry'], ['natural_diamond', 'Natural Diamond'], ['uncut_diamond', 'Uncut Diamond']];
+const REPORT_TYPES = [
+  ['JD', 'JD — Jewellery (Diamond)'],
+  ['LG', 'LG — Lab-Grown Diamond (Jewellery)'],
+  ['LD', 'LD — Loose Diamond'],
+  ['LL', 'LL — Loose Lab-Grown Diamond'],
+  ['UD', 'UD — Uncut Diamond'],
+  ['GS', 'GS — Gemstone'],
+];
 const METALS = ['Gold', 'Yellow Gold', 'White Gold'];
 const DESCRIPTIONS = [
   'Ring', 'Nose Pin', 'One Pair of Earrings', 'One Pair of Bangles', 'Two Pairs of Bangles',
@@ -154,11 +162,13 @@ function DocForm({ existing, admins, me, close, onSaved }) {
   const [picked, setPicked] = useState(existing ? existing.customer : null);
   const [mode, setMode] = useState('search');
   const [quick, setQuick] = useState({ name: '', phone: '' });
+  const todayStr = () => new Date().toISOString().slice(0, 10);
   const [f, setF] = useState({
     submitted_by: (existing && existing.submitted_by) || (me && me.name) || '',
     reception_mode: (existing && existing.reception_mode) || 'reception',
     item_type: (existing && existing.item_type) || 'jewelry',
     delivery_date: (existing && existing.delivery_date) || '',
+    doc_date: (existing && existing.created_at) ? existing.created_at.slice(0, 10) : todayStr(),
     notes: (existing && existing.notes) || '',
     doc_type: (existing && existing.doc_type) || 'receipt',
   });
@@ -189,6 +199,7 @@ function DocForm({ existing, admins, me, close, onSaved }) {
         doc_type: f.doc_type || 'receipt',
         customer_id: cust.id,
         delivery_date: f.delivery_date || null,
+        doc_date: f.doc_date || null,
         items: items.filter((it) => (it.name || '').trim()),
       };
       if (!payload.items.length) throw new Error('Add at least one item (pick a description).');
@@ -229,6 +240,9 @@ function DocForm({ existing, admins, me, close, onSaved }) {
             <select id="dItemType" className="f-select" value={f.item_type} onChange={set('item_type')}>
               {ITEM_TYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </select></div>
+          <div><label className="f-label" htmlFor="dDocDate">Document date</label>
+            <input id="dDocDate" className="f-input" type="date" value={f.doc_date} onChange={set('doc_date')} />
+            <p className="f-hint">Defaults to today. Change it only to backdate this document.</p></div>
           <div><label className="f-label" htmlFor="dDeliv">Expected delivery date</label>
             <input id="dDeliv" className="f-input" type="date" value={f.delivery_date} onChange={set('delivery_date')} /></div>
           <div className="full"><label className="f-label" htmlFor="dNotes">Grading request / Comments</label>
@@ -249,7 +263,11 @@ function DocForm({ existing, admins, me, close, onSaved }) {
             {items.map((it, i) => (
               <div className="items-grid-row" key={i}>
                 <span className="serial">{i + 1}</span>
-                <input className="f-input" placeholder="e.g. IGI-12345" value={it.report} onChange={(e) => setItem(i, 'report', e.target.value)} />
+                <select className="f-select" value={it.report} onChange={(e) => setItem(i, 'report', e.target.value)}>
+                  <option value="">Select…</option>
+                  {REPORT_TYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                  {it.report && !REPORT_TYPES.some(([v]) => v === it.report) && <option value={it.report}>{it.report}</option>}
+                </select>
                 <select className="f-select" value={it.name} onChange={(e) => setItem(i, 'name', e.target.value)}>
                   <option value="">Select…</option>
                   {DESCRIPTIONS.map((d) => <option key={d} value={d}>{d}</option>)}

@@ -5,6 +5,7 @@ One shared connection guarded by a re-entrant lock: SQLite serialises writes
 anyway, and request volume here is a single shop counter."""
 from __future__ import annotations
 
+import re
 import sqlite3
 import threading
 from contextlib import contextmanager
@@ -190,6 +191,21 @@ def now_iso() -> str:
 def today() -> str:
     """The server's local calendar day, YYYY-MM-DD (as the Node app did)."""
     return datetime.now().strftime("%Y-%m-%d")
+
+
+def at_date(day: str | None) -> tuple[str, str]:
+    """(created_at, created_day) for a document: `day` (YYYY-MM-DD) keeps today's
+    time-of-day but moves the date, so backdated documents still sort sensibly.
+    Falls back to right now when `day` is missing or malformed."""
+    if isinstance(day, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", day):
+        now = datetime.now(timezone.utc)
+        try:
+            y, m, d = (int(x) for x in day.split("-"))
+            stamped = now.replace(year=y, month=m, day=d)
+        except ValueError:
+            return now_iso(), today()
+        return stamped.isoformat(timespec="milliseconds").replace("+00:00", "Z"), day
+    return now_iso(), today()
 
 
 class StoreDB:
