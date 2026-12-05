@@ -40,6 +40,9 @@
   background: #0d1b2a;
 }
 
+.rc-igi { margin: calc(var(--u) * 1) 0 0; font-size: calc(var(--u) * 1.6); color: #555; }
+.rc-igi a { color: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
+
 .rc-foot { position: absolute; left: calc(var(--u) * 3.6); right: calc(var(--u) * 3.6); bottom: calc(var(--u) * 2.2);
   display: flex; justify-content: space-between; align-items: flex-end; gap: calc(var(--u) * 2);
   font-size: calc(var(--u) * .95); line-height: 1.35; color: #3a3d40; }

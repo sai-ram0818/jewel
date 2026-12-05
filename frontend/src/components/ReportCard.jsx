@@ -13,6 +13,7 @@ const SAMPLE = {
   comments: 'Grading & Identification as mounting permits. Description and Weights purported by the client. Report number engraved. Style # 6',
   image: 'https://images.unsplash.com/photo-1630019852942-f89202989a59?w=400&q=80',
   code: 'SJ-01-2026-001',
+  igiReportNo: '71J7317426', // only set for pieces IGI actually graded; leave empty otherwise
 };
 
 // Dependency-free QR for the sample. Swap for the `qrcode` npm package in production.
@@ -51,6 +52,15 @@ export default function ReportCard({ data = SAMPLE, logo = '/img/logo.svg', bran
       </div>
 
       <div className="rc-comments"><Flow label="Comments">{d.comments}</Flow></div>
+
+      {d.igiReportNo && (
+        <p className="rc-igi">
+          IGI Certified &middot; Report No.{' '}
+          <a href={`https://www.igi.org/verify-your-report/?r=${encodeURIComponent(d.igiReportNo)}`} target="_blank" rel="noreferrer">
+            {d.igiReportNo}
+          </a>{' '}&middot; verify at igi.org
+        </p>
+      )}
 
       <footer className="rc-foot">
         <p>Important notice: This report is subject to Sairam Jewelers' Terms and Conditions, which can be found at {window.location.host}/terms.<br />
