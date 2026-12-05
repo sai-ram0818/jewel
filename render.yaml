@@ -19,6 +19,10 @@ services:
         sync: false          # your Neon connection string
       - key: PUBLIC_BASE_URL
         sync: false          # your Vercel URL, e.g. https://sairam-jewelers.vercel.app
+      - key: RESEND_API_KEY
+        sync: false          # from resend.com -> API Keys (sends sign-in codes)
+      - key: RESEND_FROM
+        sync: false          # e.g. Sairam Jewelers <login@yourdomain.com> (domain verified in Resend)
       - key: STORE_CONFIG_JSON
         sync: false          # contents of backend/config.json (seed admins, gold rates)
 

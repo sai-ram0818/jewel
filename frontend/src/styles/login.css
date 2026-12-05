@@ -280,3 +280,37 @@
   .otp-sep { width: 6px; }
   .auth-head h2 { font-size: 28px; }
 }
+
+/* OTP verify animation: spin while checking, green tick on success, red cross + shake on failure */
+.otp-status { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 34px; margin-top: 14px; font-size: 14px; font-weight: 600; }
+.otp-wrap.is-checking .otp-status { color: var(--gold-ink); }
+.otp-wrap.is-ok .otp-status { color: var(--success); }
+.otp-wrap.is-bad .otp-status { color: var(--danger); }
+.otp-ring { width: 24px; height: 24px; border-radius: 50%; border: 3px solid var(--gold-soft); border-top-color: var(--gold); animation: otpSpin .8s linear infinite; }
+@keyframes otpSpin { to { transform: rotate(360deg); } }
+
+.otp-wrap.is-checking .otp-inputs input { border-color: var(--gold); animation: otpPulse 1s var(--ease) infinite; }
+.otp-wrap.is-checking .otp-inputs input:nth-child(2) { animation-delay: .1s; }
+.otp-wrap.is-checking .otp-inputs input:nth-child(3) { animation-delay: .2s; }
+.otp-wrap.is-checking .otp-inputs input:nth-child(4) { animation-delay: .3s; }
+.otp-wrap.is-checking .otp-inputs input:nth-child(5) { animation-delay: .4s; }
+.otp-wrap.is-checking .otp-inputs input:nth-child(6) { animation-delay: .5s; }
+@keyframes otpPulse { 50% { transform: translateY(-4px); box-shadow: 0 6px 14px -6px rgba(176, 125, 31, .6); } }
+
+.otp-wrap.is-ok .otp-inputs input { animation: otpFlip .5s var(--ease) both; }
+.otp-wrap.is-ok .otp-inputs input:nth-child(2) { animation-delay: .06s; }
+.otp-wrap.is-ok .otp-inputs input:nth-child(3) { animation-delay: .12s; }
+.otp-wrap.is-ok .otp-inputs input:nth-child(4) { animation-delay: .18s; }
+.otp-wrap.is-ok .otp-inputs input:nth-child(5) { animation-delay: .24s; }
+.otp-wrap.is-ok .otp-inputs input:nth-child(6) { animation-delay: .30s; }
+@keyframes otpFlip { 0% { transform: rotateX(0); } 50% { transform: rotateX(90deg); } 100% { transform: rotateX(0); } }
+.otp-wrap.is-bad .otp-inputs { animation: shake .45s var(--ease); }
+
+.otp-tick, .otp-cross { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+.otp-tick circle, .otp-cross circle { stroke-width: 2.5; stroke-dasharray: 151; stroke-dashoffset: 151; animation: otpDraw .5s var(--ease) forwards; }
+.otp-tick path, .otp-cross path { stroke-dasharray: 48; stroke-dashoffset: 48; animation: otpDraw .35s .35s var(--ease) forwards; }
+@keyframes otpDraw { to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .otp-ring, .otp-wrap .otp-inputs, .otp-wrap .otp-inputs input { animation: none !important; } }
+
+.tabs .tab { width: 100%; min-width: 0; }
+.back-link svg { transform: rotate(90deg); }

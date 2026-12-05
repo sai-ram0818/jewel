@@ -1,6 +1,8 @@
 """Store sign-in and the store dashboard (/api/store/*)."""
 from __future__ import annotations
 
+import secrets
+import time
 from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Depends, Request, Response
@@ -8,7 +10,8 @@ from fastapi import APIRouter, Depends, Request, Response
 from ..config import DEFAULT_CC, GOLD_RATES
 from ..deps import body, client_ip, create_store_session, destroy_store_session, require_store_admin
 from ..errors import HttpError, bad_request
-from ..security import DUMMY_STORE_HASH, SlidingWindow, verify_store_password
+from ..security import DUMMY_STORE_HASH, SlidingWindow, sha256, verify_store_password
+from ..services.mailer import MailError, send_login_code
 from ..store_db import now_iso, store, today
 
 router = APIRouter(prefix="/api/store")
@@ -20,10 +23,10 @@ def product_price(p: dict) -> int:
     return round(p["weight_g"] * rate * 1.14 + p["stone_value"])  # 14% making charges
 
 
-def log_event(request: Request, identifier: str, success: bool, detail: str | None = None) -> None:
+def log_event(request: Request, identifier: str, success: bool, detail: str | None = None, method: str = "password") -> None:
     store.run(
         "INSERT INTO login_events (role, identifier, method, success, detail, ip, day, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-        "admin", identifier, "password", 1 if success else 0, detail, client_ip(request), today(), now_iso(),
+        "admin", identifier, method, 1 if success else 0, detail, client_ip(request), today(), now_iso(),
     )
 
 
@@ -42,16 +45,91 @@ def admin_login(request: Request, response: Response, b: dict = Depends(body)):
         raise bad_request("Enter your admin email and password.")
 
     admin = store.get("SELECT * FROM admins WHERE email = ?", email)
-    if admin:
+    if admin and admin["password_hash"]:
         ok = verify_store_password(password, admin["password_hash"])
     else:
         verify_store_password(password, DUMMY_STORE_HASH)  # same timing whether or not the account exists
         ok = False
     if not ok:
-        log_event(request, email, False, "wrong password" if admin else "not an admin")
+        detail = "not an admin" if not admin else ("password sign-in not enabled" if not admin["password_hash"] else "wrong password")
+        log_event(request, email, False, detail)
         raise HttpError(401, "Invalid credentials. Only authorised admin accounts can sign in here.")
     store.run("UPDATE admins SET last_login_at = ? WHERE id = ?", now_iso(), admin["id"])
     log_event(request, email, True)
+    create_store_session(response, admin["id"])
+    return {"ok": True, "redirect": "/dashboard"}
+
+
+# ----------------------------------------------------------- email codes (OTP)
+OTP_MINUTES = 10
+OTP_MAX_ATTEMPTS = 5
+OTP_RESEND_SECONDS = 30
+
+
+@router.post("/auth/otp/request")
+def otp_request(request: Request, b: dict = Depends(body)):
+    email = str(b.get("email") or "").strip().lower()
+    if not email or "@" not in email:
+        raise bad_request("Enter your admin email.")
+    if not _limiter.allow("otp-req:" + client_ip(request), 5, 15 * 60) or not _limiter.allow("otp-req:" + email, 5, 60 * 60):
+        raise HttpError(429, "Too many code requests. Please wait a few minutes.")
+    reply = {"ok": True, "resendIn": OTP_RESEND_SECONDS,
+             "message": "If this email belongs to a staff account, a 6-digit code is on its way."}
+
+    admin = store.get("SELECT id, email, name FROM admins WHERE email = ?", email)
+    if not admin:
+        log_event(request, email, False, "code requested: not an admin", "otp")
+        return reply  # same answer, so the form can't be used to find accounts
+    now_ms = int(time.time() * 1000)
+    prev = store.get("SELECT sent_ms FROM login_codes WHERE email = ?", email)
+    if prev and now_ms - prev["sent_ms"] < OTP_RESEND_SECONDS * 1000:
+        return reply
+
+    code = f"{secrets.randbelow(1_000_000):06d}"
+    try:
+        send_login_code(email, admin["name"], code, OTP_MINUTES)
+    except MailError as err:
+        print("login code email failed:", err)
+        log_event(request, email, False, "code email failed", "otp")
+        raise HttpError(502, "We couldn't send the code right now. Please try again shortly.")
+    store.run(
+        "INSERT INTO login_codes (email, code_hash, expires_ms, attempts, sent_ms) VALUES (?, ?, ?, 0, ?) "
+        "ON CONFLICT(email) DO UPDATE SET code_hash = excluded.code_hash, expires_ms = excluded.expires_ms, "
+        "attempts = 0, sent_ms = excluded.sent_ms",
+        email, sha256(email + ":" + code), now_ms + OTP_MINUTES * 60_000, now_ms,
+    )
+    return reply
+
+
+@router.post("/auth/otp/verify")
+def otp_verify(request: Request, response: Response, b: dict = Depends(body)):
+    if not _limiter.allow("otp-ver:" + client_ip(request), 10, 5 * 60):
+        raise HttpError(429, "Too many attempts. Please wait 5 minutes.")
+    email = str(b.get("email") or "").strip().lower()
+    code = "".join(ch for ch in str(b.get("code") or "") if ch.isdigit())
+    if not email or len(code) != 6:
+        raise bad_request("Enter the 6-digit code from your email.")
+
+    row = store.get("SELECT * FROM login_codes WHERE email = ?", email)
+    now_ms = int(time.time() * 1000)
+    if not row or row["expires_ms"] < now_ms or row["attempts"] >= OTP_MAX_ATTEMPTS:
+        if row:
+            store.run("DELETE FROM login_codes WHERE email = ?", email)
+        log_event(request, email, False, "code expired or missing", "otp")
+        raise HttpError(401, "This code has expired. Request a new one.")
+    if not secrets.compare_digest(row["code_hash"], sha256(email + ":" + code)):
+        store.run("UPDATE login_codes SET attempts = attempts + 1 WHERE email = ?", email)
+        left = OTP_MAX_ATTEMPTS - row["attempts"] - 1
+        log_event(request, email, False, "wrong code", "otp")
+        raise HttpError(401, f"Incorrect code. {left} attempt{'' if left == 1 else 's'} left." if left > 0
+                        else "Too many wrong codes. Request a new one.")
+
+    store.run("DELETE FROM login_codes WHERE email = ?", email)
+    admin = store.get("SELECT id FROM admins WHERE email = ?", email)
+    if not admin:  # account removed after the code was sent
+        raise HttpError(401, "This account no longer has access.")
+    store.run("UPDATE admins SET last_login_at = ? WHERE id = ?", now_iso(), admin["id"])
+    log_event(request, email, True, None, "otp")
     create_store_session(response, admin["id"])
     return {"ok": True, "redirect": "/dashboard"}
 

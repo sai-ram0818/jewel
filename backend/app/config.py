@@ -53,15 +53,21 @@ def _seed_admins() -> list[dict]:
     for a in CONFIG.get("admins") or []:
         if not isinstance(a, dict) or not a.get("email"):
             continue
-        if not a.get("password") or len(str(a["password"])) < 8:
-            print(f"  ! Skipping admin {a['email']}: set a password (8+ chars) in config.json")
-            continue
+        pw = str(a.get("password") or "")
+        if pw and len(pw) < 8:
+            print(f"  ! Admin {a['email']}: password under 8 chars ignored; this account signs in with email codes only")
+            pw = ""
         out.append({
             "email": str(a["email"]).strip().lower(),
             "name": a.get("name") or a["email"],
-            "password": str(a["password"]),
+            "password": pw,  # empty = email-code (OTP) sign-in only
         })
     return out
 
 
 SEED_ADMINS = _seed_admins()
+
+# Email codes (OTP) are sent with Resend. RESEND_FROM must be on a domain verified in Resend;
+# the default sandbox sender only delivers to the Resend account owner's own address.
+RESEND_API_KEY = os.getenv("RESEND_API_KEY", "").strip()
+RESEND_FROM = os.getenv("RESEND_FROM", "Sairam Jewelers <onboarding@resend.dev>").strip()

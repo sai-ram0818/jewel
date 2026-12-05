@@ -24,6 +24,13 @@ SCHEMA = """
     created_at TEXT NOT NULL,
     last_login_at TEXT
   );
+  CREATE TABLE IF NOT EXISTS login_codes (
+    email TEXT PRIMARY KEY,
+    code_hash TEXT NOT NULL,
+    expires_ms INTEGER NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    sent_ms INTEGER NOT NULL
+  );
   CREATE TABLE IF NOT EXISTS sessions (
     token_hash TEXT PRIMARY KEY,
     role TEXT NOT NULL CHECK (role IN ('admin','customer')),
@@ -247,10 +254,14 @@ def _init(db: StoreDB) -> None:
     db.run("DELETE FROM login_events WHERE role <> 'admin'")
 
     # Seed admins (only missing ones, so edited passwords survive restarts).
+    # An admin with no password in config.json is email-code only: clear any stored hash.
     for a in SEED_ADMINS:
+        pw_hash = hash_store_password(a["password"]) if a["password"] else ""
         if not db.get("SELECT 1 AS x FROM admins WHERE email = ?", a["email"]):
             db.run("INSERT INTO admins (email, name, password_hash, created_at) VALUES (?, ?, ?, ?)",
-                   a["email"], a["name"], hash_store_password(a["password"]), now_iso())
+                   a["email"], a["name"], pw_hash, now_iso())
+        elif not a["password"]:
+            db.run("UPDATE admins SET password_hash = '' WHERE email = ?", a["email"])
 
     if db.count("SELECT COUNT(*) AS c FROM products") == 0:
         for p in DEMO_PRODUCTS:
