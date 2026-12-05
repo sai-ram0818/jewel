@@ -1,9 +1,8 @@
 {
-  "$comment": "Replace YOUR-RENDER-SERVICE with your Render backend's hostname. Proxying keeps the session cookie first-party.",
   "rewrites": [
-    { "source": "/api/:path*", "destination": "https://YOUR-RENDER-SERVICE.onrender.com/api/:path*" },
-    { "source": "/lab-uploads/:path*", "destination": "https://YOUR-RENDER-SERVICE.onrender.com/lab-uploads/:path*" },
-    { "source": "/uploads/:path*", "destination": "https://YOUR-RENDER-SERVICE.onrender.com/uploads/:path*" },
+    { "source": "/api/:path*", "destination": "https://jewel-1-z6ij.onrender.com/api/:path*" },
+    { "source": "/lab-uploads/:path*", "destination": "https://jewel-1-z6ij.onrender.com/lab-uploads/:path*" },
+    { "source": "/uploads/:path*", "destination": "https://jewel-1-z6ij.onrender.com/uploads/:path*" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }
