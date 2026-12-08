@@ -147,11 +147,11 @@
 .cs-tab:hover { color: var(--text); }
 .cs-tab[aria-selected="true"] { background: var(--surface); color: var(--gold-ink); box-shadow: var(--shadow-sm); }
 
-/* Items grid (new 9-col layout) */
+/* Items grid (10 columns: ... Style, Certificate, remove) */
 .items-wrap { }
 .items-grid-head, .items-grid-row {
   display: grid;
-  grid-template-columns: 36px 1.1fr 1.5fr 95px 85px 70px 1.1fr 1.2fr 36px;
+  grid-template-columns: 36px 1.1fr 1.5fr 95px 85px 70px 1.1fr 1.2fr 104px 36px;
   gap: 8px; align-items: center;
 }
 .items-grid-head { padding: 0 4px 6px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
@@ -162,12 +162,15 @@
 .items-grid-row .del { width: 36px; height: 36px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface-2); display: grid; place-items: center; color: var(--muted); cursor: pointer; }
 .items-grid-row .del:hover:not(:disabled) { background: var(--danger-soft); color: var(--danger); border-color: var(--danger); }
 .items-grid-row .del:disabled { opacity: .35; cursor: not-allowed; }
+.items-grid-row .cert { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.items-grid-row .cert a { color: var(--gold-ink); text-decoration: underline; text-underline-offset: 3px; }
+.items-grid-row .cert .none { color: var(--faint); font-weight: 500; }
 .items-grid-row .del svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
 /* Narrow screens: keep the labelled columns, scroll sideways instead of wrapping. */
 @media (max-width: 1100px) {
   .items-wrap { overflow-x: auto; padding-bottom: 4px; }
-  .items-grid-head, .items-grid-row { min-width: 880px; }
+  .items-grid-head, .items-grid-row { min-width: 990px; }
   .add-item { position: sticky; left: 0; }
 }
 @keyframes modalBg { from { opacity: 0; } }

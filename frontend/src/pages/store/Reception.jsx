@@ -1,5 +1,6 @@
 /* Store reception: list, create customer, create/edit document, detail, archive/restore, print. */
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { api } from '../../lib/api.js';
 import { fmtDateTimeLong, fmtPhone, inr, initials, numFmt } from '../../lib/format.js';
 import Icon from '../../components/Icon.jsx';
@@ -175,6 +176,7 @@ function DocForm({ existing, admins, me, close, onSaved }) {
   const [items, setItems] = useState(existing ? existing.items.map((it) => ({
     name: it.name || '', report: it.report || '', weight_g: it.weight_g || '', ct_weight: it.ct_weight ?? '',
     qty: it.qty || 1, metal: it.metal || 'Gold', style: it.style || '',
+    cert_id: it.cert_id || null, cert_no: it.cert_no || null,
   })) : [newItem()]);
   const [loading, setLoading] = useState(false);
 
@@ -257,7 +259,7 @@ function DocForm({ existing, admins, me, close, onSaved }) {
         </div>
         <div className="items-wrap">
           <div className="items-grid-head">
-            <span>#</span><span>Report</span><span>Description</span><span>Weight (g)</span><span>CT wt</span><span>Pieces</span><span>Metal</span><span>Style</span><span />
+            <span>#</span><span>Report</span><span>Description</span><span>Weight (g)</span><span>CT wt</span><span>Pieces</span><span>Metal</span><span>Style</span><span>Certificate</span><span />
           </div>
           <div>
             {items.map((it, i) => (
@@ -281,6 +283,11 @@ function DocForm({ existing, admins, me, close, onSaved }) {
                   {it.metal && !METALS.includes(it.metal) && <option value={it.metal}>{it.metal}</option>}
                 </select>
                 <input className="f-input" placeholder="e.g. Halo solitaire" value={it.style} onChange={(e) => setItem(i, 'style', e.target.value)} />
+                <span className="cert">
+                  {it.cert_no
+                    ? <Link to={'/dashboard/certs/finish/' + it.cert_id} onClick={close} title="Open this certificate">{it.cert_no}</Link>
+                    : <span className="none" title="The certificate number is created when the document is saved">On save</span>}
+                </span>
                 <button type="button" className="del" aria-label="Remove line" disabled={items.length === 1}
                   onClick={() => items.length > 1 && setItems(items.filter((_, j) => j !== i))}><Icon name="trash" /></button>
               </div>

@@ -9,6 +9,7 @@ from ..config import DEFAULT_CC, DOC_NO_START
 from ..deps import body, require_store_admin
 from ..errors import HttpError, bad_request, not_found
 from ..lib.util import normalize_email, normalize_phone, num_or_null
+from ..services.reception_certs import certificate_info, ensure_item_certificates, retire_unlinked
 from ..store_db import at_date, now_iso, store, today
 
 router = APIRouter(prefix="/api/reception")
@@ -32,7 +33,11 @@ def log_ev(doc_id: int, admin: dict, kind: str, detail: str | None = None) -> No
 
 
 def doc_summary(d: dict) -> dict:
-    items = store.all(f"SELECT id, {ITEM_COLS} FROM rc_items WHERE document_id = ? ORDER BY position, id", d["id"])
+    items = store.all(f"SELECT id, {ITEM_COLS}, cert_id FROM rc_items WHERE document_id = ? ORDER BY position, id", d["id"])
+    certs = certificate_info([i["cert_id"] for i in items])
+    for i in items:
+        c = certs.get(i["cert_id"])
+        i["cert_no"], i["cert_status"] = (c["cert_no"], c["status"]) if c else (None, None)
     cust = store.get("SELECT id, name, phone, email FROM rc_customers WHERE id = ?", d["customer_id"]) or {}
     pieces = sum(i["qty"] or 1 for i in items)
     weight = sum((i["weight_g"] or 0) * (i["qty"] or 1) for i in items)
@@ -62,15 +67,25 @@ def clean_item(it: dict, i: int) -> dict:
         "hallmark_no": _txt(it.get("hallmark_no")),
         "remarks": _txt(it.get("remarks")),
         "position": i,
+        "cert_id": int(num_or_null(it.get("cert_id")) or 0) or None,
     }
+
+
+def _link_certificates(doc_id: int) -> None:
+    """Give every item its certificate. A failure here never loses the saved document:
+    the missing certificates are created the next time the document is opened."""
+    try:
+        ensure_item_certificates(doc_id)
+    except Exception as err:  # noqa: BLE001
+        print("Linking reception certificates failed:", err)
 
 
 def _insert_items(doc_id: int, items: list[dict]) -> None:
     for it in items:
         store.run(
-            f"INSERT INTO rc_items (document_id, {ITEM_COLS}, position) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            f"INSERT INTO rc_items (document_id, {ITEM_COLS}, position, cert_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             doc_id, it["name"], it["category"], it["purity"], it["weight_g"], it["ct_weight"], it["qty"], it["amount"],
-            it["hallmark_no"], it["report"], it["metal"], it["style"], it["remarks"], it["position"],
+            it["hallmark_no"], it["report"], it["metal"], it["style"], it["remarks"], it["position"], it.get("cert_id"),
         )
 
 
@@ -190,6 +205,8 @@ def create_document(b: dict = Depends(body), admin: dict = Depends(require_store
     clean = [it for it in (clean_item(x if isinstance(x, dict) else {}, i) for i, x in enumerate(items)) if it["name"]]
     if not clean:
         raise bad_request("Add at least one item with a description.")
+    for it in clean:
+        it["cert_id"] = None
 
     total = sum(it["amount"] * it["qty"] for it in clean)
     dd = b.get("delivery_date") or ""
@@ -213,6 +230,7 @@ def create_document(b: dict = Depends(body), admin: dict = Depends(require_store
     except Exception as err:  # noqa: BLE001
         print("Create reception document failed:", err)
         raise HttpError(500, "Could not save the document. Please try again.") from err
+    _link_certificates(doc_id)
     return {"document": doc_summary(_load(doc_id))}
 
 
@@ -229,6 +247,13 @@ def update_document(doc_id: int, b: dict = Depends(body), admin: dict = Depends(
     clean = [it for it in (clean_item(x if isinstance(x, dict) else {}, i) for i, x in enumerate(items)) if it["name"]]
     if not clean:
         raise bad_request("Add at least one item with a description.")
+    owned = {r["cert_id"] for r in store.all("SELECT cert_id FROM rc_items WHERE document_id = ? AND cert_id IS NOT NULL", doc_id)}
+    kept: set[int] = set()
+    for it in clean:
+        if it["cert_id"] not in owned or it["cert_id"] in kept:
+            it["cert_id"] = None
+        else:
+            kept.add(it["cert_id"])
 
     total = sum(it["amount"] * it["qty"] for it in clean)
     dd = b.get("delivery_date")
@@ -259,12 +284,16 @@ def update_document(doc_id: int, b: dict = Depends(body), admin: dict = Depends(
     except Exception as err:  # noqa: BLE001
         print("Update reception document failed:", err)
         raise HttpError(500, "Could not save changes. Please try again.") from err
+    retire_unlinked(owned - kept)
+    _link_certificates(doc_id)
     return {"document": doc_summary(_load(doc_id))}
 
 
 @router.get("/documents/{doc_id}")
 def get_document(doc_id: int, admin: dict = Depends(require_store_admin)):
     d = _load(doc_id)
+    if d["status"] != "archived":
+        _link_certificates(d["id"])  # documents saved before certificates were linked get theirs now
     events = store.all("SELECT kind, admin_name, detail, created_at FROM rc_events WHERE document_id = ? ORDER BY id", d["id"])
     return {"document": doc_summary(d), "events": events}
 

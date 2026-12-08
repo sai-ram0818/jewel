@@ -1,11 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { api, setUnauthorizedHandler } from '../lib/api.js';
-import { inr, initials } from '../lib/format.js';
+import { initials } from '../lib/format.js';
 import Icon from '../components/Icon.jsx';
 import ThemeToggle from '../components/ThemeToggle.jsx';
 import { useToast } from '../components/Toasts.jsx';
 import { Empty, Loading } from '../components/Common.jsx';
+import { ModalProvider } from '../components/Modal.jsx';
 
 const DashCtx = createContext(null);
 export const useDash = () => useContext(DashCtx);
@@ -203,6 +204,8 @@ export default function DashboardLayout() {
 
   return (
     <DashCtx.Provider value={ctx}>
+      {/* Dashboard modals render inside this provider, so they can read useDash()/useLab(). */}
+      <ModalProvider>
       <div className={`app${collapsed ? ' nav-collapsed' : ''}`}>
         <aside className={`sidebar${sideOpen ? ' open' : ''}`} id="sidebar">
           <Link className="brand" to="/dashboard">
@@ -219,11 +222,6 @@ export default function DashboardLayout() {
               </div>
             ))}
           </nav>
-          <div className="sidebar-card">
-            <p className="sc-eyebrow">Today&apos;s gold · 22K</p>
-            <p className="sc-rate">{store ? inr.format(store.goldRates['22K'] || 0) : '-'}</p>
-            <p className="sc-note">per gram · demo rate</p>
-          </div>
         </aside>
         <div className={`scrim${sideOpen ? ' show' : ''}`} onClick={() => setSideOpen(false)} />
 
@@ -269,6 +267,7 @@ export default function DashboardLayout() {
           </main>
         </div>
       </div>
+      </ModalProvider>
     </DashCtx.Provider>
   );
 }
