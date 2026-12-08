@@ -2,7 +2,7 @@
 
 Store + certificate lab system.
 
-- `backend/`: a **FastAPI** (Python) API. It uses Neon Postgres for the lab and SQLite at `backend/data/sairam.db` for the store.
+- `backend/`: a **FastAPI** (Python) API. All data (lab, store, and uploaded photos) lives in Neon Postgres; nothing is stored on the server's disk. To bring over data from the old SQLite file, run `python -m scripts.import_sqlite_to_neon` from `backend/` (dry run first, then `--apply`).
 - `frontend/`: a **React** (Vite) app.
 
 ## Run locally
@@ -31,7 +31,7 @@ Vite proxies `/api`, `/uploads` and `/lab-uploads` to `localhost:8000`, so open 
 
 ## Deploy
 
-**Backend on Render.** `render.yaml` describes the service: Python, root `backend`, start command `uvicorn app.main:app --host 0.0.0.0 --port $PORT`, and a persistent disk for `backend/data`. Set these environment variables in the Render dashboard:
+**Backend on Render.** `render.yaml` describes the service: Python, root `backend`, start command `uvicorn app.main:app --host 0.0.0.0 --port $PORT`. No disk is needed: everything is in Neon. Set these environment variables in the Render dashboard:
 
 - `NEONDB_URL`
 - `PUBLIC_BASE_URL`: your Vercel URL, used for QR codes and links on certificates.

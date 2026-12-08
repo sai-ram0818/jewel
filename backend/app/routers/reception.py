@@ -20,7 +20,9 @@ ITEM_COLS = "name, category, purity, weight_g, ct_weight, qty, amount, hallmark_
 
 
 def next_doc_no() -> str:
-    row = store.get("SELECT doc_no FROM rc_documents WHERE doc_no GLOB '[0-9]*' ORDER BY CAST(doc_no AS INTEGER) DESC LIMIT 1")
+    # Called inside a transaction: the advisory lock serialises numbering until it commits.
+    store.run("SELECT pg_advisory_xact_lock(7001)")
+    row = store.get("SELECT doc_no FROM rc_documents WHERE doc_no ~ '^[0-9]+$' ORDER BY CAST(doc_no AS BIGINT) DESC LIMIT 1")
     return str(int(row["doc_no"]) + 1 if row else DOC_NO_START)
 
 
@@ -112,16 +114,18 @@ def list_documents(request: Request, admin: dict = Depends(require_store_admin))
          WHERE {where} ORDER BY d.id DESC LIMIT 400""", *args)
 
     d = today()
-    stats = {
-        "pending": store.count("SELECT COUNT(*) AS c FROM rc_documents WHERE status IN ('pending','ready')"),
-        "deliveredToday": store.count("SELECT COUNT(*) AS c FROM rc_documents WHERE delivered_at IS NOT NULL AND SUBSTR(delivered_at,1,10) = ?", d),
-        "newToday": store.count("SELECT COUNT(*) AS c FROM rc_documents WHERE created_day = ?", d),
-        "archivedCount": store.count("SELECT COUNT(*) AS c FROM rc_documents WHERE status = 'archived'"),
-        "valueOut": store.count("SELECT COALESCE(SUM(total_amount),0) AS v FROM rc_documents WHERE delivered_at IS NOT NULL AND SUBSTR(delivered_at,1,10) = ?", d),
-        "piecesOut": store.count("""SELECT COALESCE(SUM(i.qty),0) AS p FROM rc_items i
-              JOIN rc_documents d ON d.id = i.document_id
-             WHERE d.delivered_at IS NOT NULL AND SUBSTR(d.delivered_at,1,10) = ?""", d),
-    }
+    # One round trip for all the counters (Neon is a network hop away).
+    stats = store.get("""
+        SELECT
+          (SELECT COUNT(*) FROM rc_documents WHERE status IN ('pending','ready')) AS "pending",
+          (SELECT COUNT(*) FROM rc_documents WHERE delivered_at IS NOT NULL AND SUBSTR(delivered_at,1,10) = ?) AS "deliveredToday",
+          (SELECT COUNT(*) FROM rc_documents WHERE created_day = ?) AS "newToday",
+          (SELECT COUNT(*) FROM rc_documents WHERE status = 'archived') AS "archivedCount",
+          (SELECT COALESCE(SUM(total_amount),0) FROM rc_documents
+            WHERE delivered_at IS NOT NULL AND SUBSTR(delivered_at,1,10) = ?) AS "valueOut",
+          (SELECT COALESCE(SUM(i.qty),0) FROM rc_items i JOIN rc_documents x ON x.id = i.document_id
+            WHERE x.delivered_at IS NOT NULL AND SUBSTR(x.delivered_at,1,10) = ?) AS "piecesOut"
+        """, d, d, d, d)
     return {"documents": rows, "stats": stats}
 
 
@@ -162,10 +166,10 @@ def create_customer(b: dict = Depends(body), admin: dict = Depends(require_store
         existing = store.get("SELECT id, name, phone, email FROM rc_customers WHERE phone = ?", phone)
         if existing:
             return {"customer": existing, "reused": True}
-    cur = store.run("""INSERT INTO rc_customers (name, phone, email, address, notes, created_at, created_by_admin_id)
+    new_id = store.insert("""INSERT INTO rc_customers (name, phone, email, address, notes, created_at, created_by_admin_id)
                        VALUES (?, ?, ?, ?, ?, ?, ?)""",
                     name, phone, email, _txt(b.get("address")), _txt(b.get("notes")), now_iso(), admin["id"])
-    return {"customer": store.get("SELECT id, name, phone, email FROM rc_customers WHERE id = ?", cur.lastrowid)}
+    return {"customer": store.get("SELECT id, name, phone, email FROM rc_customers WHERE id = ?", new_id)}
 
 
 @router.get("/admins")
@@ -197,12 +201,11 @@ def create_document(b: dict = Depends(body), admin: dict = Depends(require_store
 
     try:
         with store.transaction():
-            cur = store.run("""INSERT INTO rc_documents
+            doc_id = store.insert("""INSERT INTO rc_documents
                 (doc_no, doc_type, customer_id, status, total_amount, notes, delivery_date, submitted_by, reception_mode, item_type, created_at, created_day, created_by_admin_id)
                 VALUES (?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 next_doc_no(), doc_type, customer_id, total, _txt(b.get("notes")), delivery, submitted_by, mode, item_type,
                 created_at, created_day, admin["id"])
-            doc_id = cur.lastrowid
             _insert_items(doc_id, clean)
             log_ev(doc_id, admin, "created", f"{mode}/{item_type} with {len(clean)} item{_plural(len(clean))}")
     except HttpError:

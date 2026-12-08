@@ -149,32 +149,37 @@ def me(admin: dict = Depends(require_store_admin)):
 def dashboard(admin: dict = Depends(require_store_admin)):
     d = today()
     products = [{**p, "price": product_price(p)} for p in store.all("SELECT * FROM products ORDER BY id")]
-    c = store.count
+    days = [(datetime.now() - timedelta(days=i)).strftime("%Y-%m-%d") for i in range(6, -1, -1)]
+    per_day = {r["day"]: r["n"] for r in store.all(
+        """SELECT created_day AS day, COUNT(*) AS n FROM rc_documents
+            WHERE archived_at IS NULL AND created_day >= ? GROUP BY created_day""", days[0])}
+    last7 = [{"day": k, "docs": per_day.get(k, 0)} for k in days]
 
-    last7 = []
-    for i in range(6, -1, -1):
-        key = (datetime.now() - timedelta(days=i)).strftime("%Y-%m-%d")
-        last7.append({"day": key, "docs": c("SELECT COUNT(*) AS c FROM rc_documents WHERE archived_at IS NULL AND created_day = ?", key)})
+    # One round trip for all the counters (Neon is a network hop away).
+    stats = store.get("""
+        SELECT
+          (SELECT COUNT(*) FROM rc_documents WHERE archived_at IS NULL) AS "docsTotal",
+          (SELECT COUNT(*) FROM rc_documents WHERE archived_at IS NULL AND created_day = ?) AS "docsToday",
+          (SELECT COUNT(*) FROM rc_documents WHERE archived_at IS NULL AND status = 'pending') AS "pending",
+          (SELECT COUNT(*) FROM rc_documents WHERE archived_at IS NULL AND status = 'delivered') AS "delivered",
+          (SELECT COUNT(*) FROM rc_documents WHERE archived_at IS NULL AND status = 'pending'
+              AND delivery_date IS NOT NULL AND delivery_date < ?) AS "overdue",
+          (SELECT COALESCE(SUM(total_amount),0) FROM rc_documents WHERE archived_at IS NULL AND status = 'pending') AS "pendingValue",
+          (SELECT COUNT(*) FROM rc_customers) AS "customers",
+          (SELECT COUNT(*) FROM rc_customers WHERE substr(created_at,1,10) = ?) AS "newCustomersToday",
+          (SELECT COUNT(*) FROM showcase WHERE status = 'active') AS "showcaseLive",
+          (SELECT COUNT(*) FROM showcase) AS "showcaseTotal",
+          (SELECT COUNT(*) FROM uploads) AS "photos",
+          (SELECT COUNT(*) FROM login_events WHERE day = ? AND success = 1) AS "loginsToday",
+          (SELECT COUNT(*) FROM login_events WHERE day = ? AND success = 0) AS "failedToday"
+        """, d, d, d, d, d)
 
     return {
         "me": admin,
         "goldRates": GOLD_RATES,
         "products": products,
         "stats": {
-            "docsTotal": c("SELECT COUNT(*) AS c FROM rc_documents WHERE archived_at IS NULL"),
-            "docsToday": c("SELECT COUNT(*) AS c FROM rc_documents WHERE archived_at IS NULL AND created_day = ?", d),
-            "pending": c("SELECT COUNT(*) AS c FROM rc_documents WHERE archived_at IS NULL AND status = 'pending'"),
-            "delivered": c("SELECT COUNT(*) AS c FROM rc_documents WHERE archived_at IS NULL AND status = 'delivered'"),
-            "overdue": c("""SELECT COUNT(*) AS c FROM rc_documents WHERE archived_at IS NULL AND status = 'pending'
-                            AND delivery_date IS NOT NULL AND delivery_date < ?""", d),
-            "pendingValue": c("SELECT COALESCE(SUM(total_amount),0) AS c FROM rc_documents WHERE archived_at IS NULL AND status = 'pending'"),
-            "customers": c("SELECT COUNT(*) AS c FROM rc_customers"),
-            "newCustomersToday": c("SELECT COUNT(*) AS c FROM rc_customers WHERE substr(created_at,1,10) = ?", d),
-            "showcaseLive": c("SELECT COUNT(*) AS c FROM showcase WHERE status = 'active'"),
-            "showcaseTotal": c("SELECT COUNT(*) AS c FROM showcase"),
-            "photos": c("SELECT COUNT(*) AS c FROM uploads"),
-            "loginsToday": c("SELECT COUNT(*) AS c FROM login_events WHERE day = ? AND success = 1", d),
-            "failedToday": c("SELECT COUNT(*) AS c FROM login_events WHERE day = ? AND success = 0", d),
+            **stats,
             "inventoryValue": sum(p["price"] * p["stock"] for p in products),
             "pieces": sum(p["stock"] for p in products),
             "last7": last7,

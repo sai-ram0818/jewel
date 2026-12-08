@@ -7,7 +7,7 @@ services:
     rootDir: backend
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
-    plan: starter            # a persistent disk needs a paid plan
+    plan: starter            # all data lives in Neon, so no disk is needed (free plan also works, but sleeps when idle)
     healthCheckPath: /health
 
     envVars:
@@ -25,8 +25,3 @@ services:
         sync: false          # e.g. Sairam Jewelers <login@yourdomain.com> (domain verified in Resend)
       - key: STORE_CONFIG_JSON
         sync: false          # contents of backend/config.json (seed admins, gold rates)
-
-    disk:
-      name: sairam-data
-      mountPath: /opt/render/project/src/backend/data
-      sizeGB: 1

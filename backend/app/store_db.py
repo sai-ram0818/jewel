@@ -1,24 +1,31 @@
-"""The Sairam store's SQLite database (admins, sessions, reception, uploads,
-showcase). Same file and schema the Node app used, so existing data carries over.
+"""The Sairam store's tables (admins, sessions, reception, uploads, showcase), kept
+in the same Neon Postgres database as the certificate lab.
 
-One shared connection guarded by a re-entrant lock: SQLite serialises writes
-anyway, and request volume here is a single shop counter."""
+Routers keep the small SQLite-style API they were written against: `?`
+placeholders and positional arguments (store.get(sql, a, b)). Statements run on
+the shared psycopg pool in autocommit mode; inside `store.transaction()` every
+call on the same thread uses one connection and one transaction.
+
+Timestamps stay as ISO-8601 TEXT (created_at, created_day, ...) so the API keeps
+returning exactly what the frontend already expects."""
 from __future__ import annotations
 
 import re
-import sqlite3
 import threading
 from contextlib import contextmanager
 from datetime import datetime, timezone
+from decimal import Decimal
 from typing import Any, Iterator
 
-from .config import SEED_ADMINS, SQLITE_PATH
+from psycopg.rows import dict_row
+
+from . import db
+from .config import SEED_ADMINS
 from .security import hash_store_password
 
 SCHEMA = """
-  PRAGMA foreign_keys = ON;
   CREATE TABLE IF NOT EXISTS admins (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    id SERIAL PRIMARY KEY,
     email TEXT NOT NULL UNIQUE,
     name TEXT NOT NULL,
     password_hash TEXT NOT NULL,
@@ -28,19 +35,19 @@ SCHEMA = """
   CREATE TABLE IF NOT EXISTS login_codes (
     email TEXT PRIMARY KEY,
     code_hash TEXT NOT NULL,
-    expires_ms INTEGER NOT NULL,
+    expires_ms BIGINT NOT NULL,
     attempts INTEGER NOT NULL DEFAULT 0,
-    sent_ms INTEGER NOT NULL
+    sent_ms BIGINT NOT NULL
   );
-  CREATE TABLE IF NOT EXISTS sessions (
+  CREATE TABLE IF NOT EXISTS store_sessions (
     token_hash TEXT PRIMARY KEY,
     role TEXT NOT NULL CHECK (role IN ('admin','customer')),
     subject_id INTEGER NOT NULL,
     created_at TEXT NOT NULL,
-    expires_ms INTEGER NOT NULL
+    expires_ms BIGINT NOT NULL
   );
   CREATE TABLE IF NOT EXISTS login_events (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    id SERIAL PRIMARY KEY,
     role TEXT NOT NULL,
     identifier TEXT NOT NULL,
     method TEXT NOT NULL,
@@ -50,18 +57,19 @@ SCHEMA = """
     day TEXT NOT NULL,
     created_at TEXT NOT NULL
   );
+  CREATE INDEX IF NOT EXISTS idx_login_events_day ON login_events(day);
   CREATE TABLE IF NOT EXISTS products (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    id SERIAL PRIMARY KEY,
     name TEXT NOT NULL,
     category TEXT NOT NULL,
     purity TEXT NOT NULL,
-    weight_g REAL NOT NULL,
-    stone_value INTEGER NOT NULL DEFAULT 0,
+    weight_g DOUBLE PRECISION NOT NULL,
+    stone_value BIGINT NOT NULL DEFAULT 0,
     stock INTEGER NOT NULL DEFAULT 0,
     tag TEXT
   );
   CREATE TABLE IF NOT EXISTS rc_customers (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    id SERIAL PRIMARY KEY,
     name TEXT NOT NULL,
     phone TEXT,
     email TEXT,
@@ -73,12 +81,12 @@ SCHEMA = """
   CREATE INDEX IF NOT EXISTS idx_rc_cust_name ON rc_customers(name);
   CREATE INDEX IF NOT EXISTS idx_rc_cust_phone ON rc_customers(phone);
   CREATE TABLE IF NOT EXISTS rc_documents (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    id SERIAL PRIMARY KEY,
     doc_no TEXT NOT NULL UNIQUE,
     doc_type TEXT NOT NULL DEFAULT 'receipt',
     customer_id INTEGER NOT NULL REFERENCES rc_customers(id),
     status TEXT NOT NULL DEFAULT 'pending',
-    total_amount INTEGER NOT NULL DEFAULT 0,
+    total_amount BIGINT NOT NULL DEFAULT 0,
     notes TEXT,
     delivery_date TEXT,
     submitted_by TEXT,
@@ -97,15 +105,15 @@ SCHEMA = """
   CREATE INDEX IF NOT EXISTS idx_rc_doc_status ON rc_documents(status);
   CREATE INDEX IF NOT EXISTS idx_rc_doc_customer ON rc_documents(customer_id);
   CREATE TABLE IF NOT EXISTS rc_items (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    id SERIAL PRIMARY KEY,
     document_id INTEGER NOT NULL REFERENCES rc_documents(id) ON DELETE CASCADE,
     name TEXT NOT NULL,
     category TEXT,
     purity TEXT,
-    weight_g REAL NOT NULL DEFAULT 0,
-    ct_weight REAL,
+    weight_g DOUBLE PRECISION NOT NULL DEFAULT 0,
+    ct_weight DOUBLE PRECISION,
     qty INTEGER NOT NULL DEFAULT 1,
-    amount INTEGER NOT NULL DEFAULT 0,
+    amount BIGINT NOT NULL DEFAULT 0,
     hallmark_no TEXT,
     report TEXT,
     metal TEXT,
@@ -113,18 +121,19 @@ SCHEMA = """
     remarks TEXT,
     position INTEGER NOT NULL DEFAULT 0
   );
+  CREATE INDEX IF NOT EXISTS idx_rc_items_doc ON rc_items(document_id);
   CREATE TABLE IF NOT EXISTS uploads (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    id SERIAL PRIMARY KEY,
     filename TEXT NOT NULL,
     mime TEXT NOT NULL,
-    size INTEGER NOT NULL,
+    size BIGINT NOT NULL,
     caption TEXT,
     uploaded_at TEXT NOT NULL,
     uploaded_by_admin_id INTEGER,
     uploaded_by_name TEXT
   );
   CREATE TABLE IF NOT EXISTS showcase (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    id SERIAL PRIMARY KEY,
     name TEXT NOT NULL,
     sku TEXT,
     category TEXT,
@@ -133,12 +142,12 @@ SCHEMA = """
     gender TEXT,
     metal TEXT,
     purity TEXT,
-    weight_g REAL,
+    weight_g DOUBLE PRECISION,
     stone_type TEXT,
-    stone_weight_ct REAL,
+    stone_weight_ct DOUBLE PRECISION,
     certification TEXT,
-    price_inr INTEGER,
-    making_charges_pct REAL,
+    price_inr BIGINT,
+    making_charges_pct DOUBLE PRECISION,
     stock INTEGER DEFAULT 0,
     description TEXT,
     care TEXT,
@@ -152,7 +161,7 @@ SCHEMA = """
     created_by_admin_id INTEGER
   );
   CREATE TABLE IF NOT EXISTS showcase_images (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    id SERIAL PRIMARY KEY,
     showcase_id INTEGER NOT NULL REFERENCES showcase(id) ON DELETE CASCADE,
     upload_id INTEGER NOT NULL REFERENCES uploads(id),
     position INTEGER NOT NULL DEFAULT 0,
@@ -160,13 +169,21 @@ SCHEMA = """
   );
   CREATE INDEX IF NOT EXISTS idx_sc_status ON showcase(status, sort_order);
   CREATE TABLE IF NOT EXISTS rc_events (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    id SERIAL PRIMARY KEY,
     document_id INTEGER NOT NULL REFERENCES rc_documents(id) ON DELETE CASCADE,
     kind TEXT NOT NULL,
     admin_id INTEGER,
     admin_name TEXT,
     detail TEXT,
     created_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_rc_events_doc ON rc_events(document_id);
+  CREATE TABLE IF NOT EXISTS stored_files (
+    key TEXT PRIMARY KEY,
+    mime TEXT NOT NULL,
+    size BIGINT NOT NULL,
+    data BYTEA NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
   );
 """
 
@@ -181,6 +198,10 @@ DEMO_PRODUCTS = [
     ("Classic Kada Bangles (Pair)", "Bangles", "22K", 32.0, 0, 4, None),
     ("Filigree Bangle Set", "Bangles", "22K", 40.4, 0, 2, "Handcrafted"),
 ]
+
+# Tables in foreign-key order (parents first); used by the SQLite import script.
+TABLES = ["admins", "login_codes", "store_sessions", "login_events", "products", "rc_customers",
+          "rc_documents", "rc_items", "rc_events", "uploads", "showcase", "showcase_images"]
 
 
 def now_iso() -> str:
@@ -208,82 +229,109 @@ def at_date(day: str | None) -> tuple[str, str]:
     return now_iso(), today()
 
 
+def _plain(v: Any) -> Any:
+    """Postgres SUM() over integers yields numeric; hand back int/float like SQLite did."""
+    if isinstance(v, Decimal):
+        return int(v) if v == v.to_integral_value() else float(v)
+    return v
+
+
+def _row_factory(cursor):
+    make = dict_row(cursor)
+
+    def row(values):
+        return {k: _plain(v) for k, v in make(values).items()}
+
+    return row
+
+
+def _pg(sql: str) -> str:
+    """SQLite-style `?` placeholders -> psycopg `%s`."""
+    return sql.replace("?", "%s")
+
+
 class StoreDB:
-    def __init__(self, path) -> None:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        self.conn = sqlite3.connect(str(path), check_same_thread=False, isolation_level=None)
-        self.conn.row_factory = sqlite3.Row
-        self.lock = threading.RLock()
+    def __init__(self) -> None:
+        self._local = threading.local()
+
+    @contextmanager
+    def _conn(self):
+        conn = getattr(self._local, "conn", None)
+        if conn is not None:  # inside store.transaction()
+            yield conn
+        else:
+            with db.pool().connection() as conn:
+                yield conn
+
+    def _fetch(self, sql: str, args: tuple) -> list[dict]:
+        with self._conn() as conn:
+            cur = conn.cursor(row_factory=_row_factory)
+            cur.execute(_pg(sql), args or None)
+            return cur.fetchall() if cur.description else []
 
     # -- reads
     def get(self, sql: str, *args: Any) -> dict | None:
-        with self.lock:
-            row = self.conn.execute(sql, args).fetchone()
-        return dict(row) if row else None
+        rows = self._fetch(sql, args)
+        return rows[0] if rows else None
 
     def all(self, sql: str, *args: Any) -> list[dict]:
-        with self.lock:
-            return [dict(r) for r in self.conn.execute(sql, args).fetchall()]
+        return self._fetch(sql, args)
 
     def count(self, sql: str, *args: Any) -> int:
         row = self.get(sql, *args)
-        return int(next(iter(row.values()))) if row else 0
+        return int(next(iter(row.values())) or 0) if row else 0
 
     # -- writes
-    def run(self, sql: str, *args: Any) -> sqlite3.Cursor:
-        with self.lock:
-            return self.conn.execute(sql, args)
+    def run(self, sql: str, *args: Any) -> int:
+        """Run one statement; returns the affected row count."""
+        with self._conn() as conn:
+            return conn.execute(_pg(sql), args or None).rowcount
+
+    def insert(self, sql: str, *args: Any) -> int:
+        """Run an INSERT and return the new row's id."""
+        row = self.get(sql.rstrip().rstrip(";") + " RETURNING id", *args)
+        return int(row["id"])
 
     def exec(self, script: str) -> None:
-        with self.lock:
-            self.conn.executescript(script)
+        with self._conn() as conn:
+            conn.execute(script)
 
     @contextmanager
     def transaction(self) -> Iterator["StoreDB"]:
-        with self.lock:
-            self.conn.execute("BEGIN")
-            try:
-                yield self
-            except BaseException:
-                self.conn.execute("ROLLBACK")
-                raise
-            self.conn.execute("COMMIT")
+        if getattr(self._local, "conn", None) is not None:  # already inside one
+            yield self
+            return
+        with db.pool().connection() as conn:
+            with conn.transaction():
+                self._local.conn = conn
+                try:
+                    yield self
+                finally:
+                    self._local.conn = None
 
 
-def _init(db: StoreDB) -> None:
-    db.exec(SCHEMA)
-    db.run("PRAGMA foreign_keys = ON")
-
-    # v3 migration: customer sign-in is gone.
-    if db.get("SELECT 1 AS x FROM sqlite_master WHERE type='table' AND name='users'"):
-        kept = db.count("SELECT COUNT(*) AS c FROM users")
-        db.exec("DROP TABLE IF EXISTS users; DROP TABLE IF EXISTS users_v1;")
-        if kept:
-            print(f"  - Removed the customer login table ({kept} record{'' if kept == 1 else 's'}).")
-    db.exec("""
-      DROP INDEX IF EXISTS idx_otp_target;
-      DROP INDEX IF EXISTS idx_otp_day;
-      DROP INDEX IF EXISTS idx_otp_phone;
-      DROP TABLE IF EXISTS otp_requests;
-    """)
-    db.run("DELETE FROM sessions WHERE role <> 'admin'")
-    db.run("DELETE FROM login_events WHERE role <> 'admin'")
+def init_store(s: "StoreDB") -> None:
+    """Create the store tables (idempotent) and seed admins / demo products."""
+    s.exec(SCHEMA)
+    s.run("DELETE FROM store_sessions WHERE role <> 'admin'")
+    s.run("DELETE FROM login_events WHERE role <> 'admin'")
 
     # Seed admins (only missing ones, so edited passwords survive restarts).
     # An admin with no password in config.json is email-code only: clear any stored hash.
     for a in SEED_ADMINS:
         pw_hash = hash_store_password(a["password"]) if a["password"] else ""
-        if not db.get("SELECT 1 AS x FROM admins WHERE email = ?", a["email"]):
-            db.run("INSERT INTO admins (email, name, password_hash, created_at) VALUES (?, ?, ?, ?)",
-                   a["email"], a["name"], pw_hash, now_iso())
+        if not s.get("SELECT 1 AS x FROM admins WHERE email = ?", a["email"]):
+            s.run("INSERT INTO admins (email, name, password_hash, created_at) VALUES (?, ?, ?, ?) "
+                  "ON CONFLICT (email) DO NOTHING", a["email"], a["name"], pw_hash, now_iso())
         elif not a["password"]:
-            db.run("UPDATE admins SET password_hash = '' WHERE email = ?", a["email"])
+            s.run("UPDATE admins SET password_hash = '' WHERE email = ?", a["email"])
 
-    if db.count("SELECT COUNT(*) AS c FROM products") == 0:
-        for p in DEMO_PRODUCTS:
-            db.run("INSERT INTO products (name, category, purity, weight_g, stone_value, stock, tag) "
-                   "VALUES (?, ?, ?, ?, ?, ?, ?)", *p)
+    with s.transaction():
+        s.run("SELECT pg_advisory_xact_lock(7002)")  # two workers starting at once seed only once
+        if s.count("SELECT COUNT(*) AS c FROM products") == 0:
+            for p in DEMO_PRODUCTS:
+                s.run("INSERT INTO products (name, category, purity, weight_g, stone_value, stock, tag) "
+                      "VALUES (?, ?, ?, ?, ?, ?, ?)", *p)
 
 
-store = StoreDB(SQLITE_PATH)
-_init(store)
+store = StoreDB()

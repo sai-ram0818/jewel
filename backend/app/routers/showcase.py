@@ -8,14 +8,13 @@ import time
 
 from fastapi import APIRouter, Depends, Request
 
-from ..config import STORE_UPLOAD_DIR
+from .. import filestore
 from ..deps import body, require_store_admin
 from ..errors import HttpError, bad_request, not_found
 from ..lib.util import num_or_null
 from ..store_db import now_iso, store
 
 router = APIRouter()
-STORE_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 ALLOWED_MIME = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "image/avif": "avif"}
 UPLOAD_COLS = "id, filename, mime, size, caption, uploaded_at, uploaded_by_name"
@@ -52,11 +51,11 @@ def create_upload(b: dict = Depends(body), admin: dict = Depends(require_store_a
         raise HttpError(413, "That image is larger than 10 MB. Please resize it and try again.")
 
     filename = f"{int(time.time() * 1000)}-{secrets.token_hex(8)}.{ext}"
-    (STORE_UPLOAD_DIR / filename).write_bytes(buf)
-    cur = store.run("""INSERT INTO uploads (filename, mime, size, caption, uploaded_at, uploaded_by_admin_id, uploaded_by_name)
+    filestore.put(f"uploads/{filename}", buf, mime)
+    new_id = store.insert("""INSERT INTO uploads (filename, mime, size, caption, uploaded_at, uploaded_by_admin_id, uploaded_by_name)
                        VALUES (?, ?, ?, ?, ?, ?, ?)""",
                     filename, mime, len(buf), str(b.get("caption") or "").strip() or None, now_iso(), admin["id"], admin["name"])
-    return {"upload": _with_url(store.get(f"SELECT {UPLOAD_COLS} FROM uploads WHERE id = ?", cur.lastrowid))}
+    return {"upload": _with_url(store.get(f"SELECT {UPLOAD_COLS} FROM uploads WHERE id = ?", new_id))}
 
 
 @router.put("/api/uploads/{upload_id}")
@@ -75,11 +74,8 @@ def delete_upload(upload_id: int, admin: dict = Depends(require_store_admin)):
         raise not_found("Upload not found.")
     if store.count("SELECT COUNT(*) AS c FROM showcase_images WHERE upload_id = ?", upload_id):
         raise HttpError(409, "This photo is used by a showcase ornament. Remove it there first.")
-    try:
-        (STORE_UPLOAD_DIR / u["filename"]).unlink(missing_ok=True)
-    except OSError:
-        pass
     store.run("DELETE FROM uploads WHERE id = ?", upload_id)
+    filestore.delete(f"uploads/{u['filename']}")
     return {"ok": True}
 
 
@@ -87,12 +83,24 @@ def delete_upload(upload_id: int, admin: dict = Depends(require_store_admin)):
 SC_STATUS = ["active", "draft", "archived", "sold"]
 
 
-def sc_public(row: dict | None) -> dict | None:
+def _images_for(ids: list[int]) -> dict[int, list[dict]]:
+    """Images of many ornaments in one query: {showcase_id: [image, ...]}."""
+    out: dict[int, list[dict]] = {i: [] for i in ids}
+    if not ids:
+        return out
+    rows = store.all("""SELECT si.showcase_id, si.upload_id, si.position, u.filename FROM showcase_images si
+                         JOIN uploads u ON u.id = si.upload_id
+                        WHERE si.showcase_id = ANY(?) ORDER BY si.showcase_id, si.position, si.id""", ids)
+    for i in rows:
+        out[i["showcase_id"]].append({"id": i["upload_id"], "url": f"/uploads/{i['filename']}", "position": i["position"]})
+    return out
+
+
+def sc_public(row: dict | None, images: list[dict] | None = None) -> dict | None:
     if not row:
         return None
-    imgs = store.all("""SELECT si.id, si.upload_id, si.position, u.filename FROM showcase_images si
-                        JOIN uploads u ON u.id = si.upload_id WHERE si.showcase_id = ? ORDER BY si.position, si.id""", row["id"])
-    images = [{"id": i["upload_id"], "url": f"/uploads/{i['filename']}", "position": i["position"]} for i in imgs]
+    if images is None:
+        images = _images_for([row["id"]])[row["id"]]
     first = images[0]["url"] if images else None
     hero = first
     if row["hero_image_id"]:
@@ -171,15 +179,14 @@ def list_showcase(request: Request, admin: dict = Depends(require_store_admin)):
         where += " AND (LOWER(name) LIKE ? OR LOWER(sku) LIKE ? OR LOWER(category) LIKE ? OR LOWER(tags) LIKE ?)"
         args += [like] * 4
     rows = store.all(f"SELECT * FROM showcase WHERE {where} ORDER BY featured DESC, sort_order ASC, id DESC LIMIT 400", *args)
-    c = store.count
-    stats = {
-        "total": c("SELECT COUNT(*) AS c FROM showcase"),
-        "active": c("SELECT COUNT(*) AS c FROM showcase WHERE status = 'active'"),
-        "draft": c("SELECT COUNT(*) AS c FROM showcase WHERE status = 'draft'"),
-        "archived": c("SELECT COUNT(*) AS c FROM showcase WHERE status = 'archived'"),
-        "featured": c("SELECT COUNT(*) AS c FROM showcase WHERE featured = 1"),
-    }
-    return {"ornaments": [sc_public(r) for r in rows], "stats": stats}
+    stats = store.get("""SELECT COUNT(*) AS total,
+                                COUNT(*) FILTER (WHERE status = 'active') AS active,
+                                COUNT(*) FILTER (WHERE status = 'draft') AS draft,
+                                COUNT(*) FILTER (WHERE status = 'archived') AS archived,
+                                COUNT(*) FILTER (WHERE featured = 1) AS featured
+                           FROM showcase""")
+    images = _images_for([r["id"] for r in rows])
+    return {"ornaments": [sc_public(r, images[r["id"]]) for r in rows], "stats": stats}
 
 
 @router.get("/api/showcase/{oid}")
@@ -197,12 +204,11 @@ def create_ornament(b: dict = Depends(body), admin: dict = Depends(require_store
         raise bad_request("Please give the ornament a name.")
     t = now_iso()
     cols = list(data.keys())
-    cur = store.run(
+    oid = store.insert(
         f"INSERT INTO showcase ({', '.join(cols)}, created_at, updated_at, created_by_admin_id) "
         f"VALUES ({', '.join('?' for _ in cols)}, ?, ?, ?)",
         *[data[k] for k in cols], t, t, admin["id"],
     )
-    oid = cur.lastrowid
     image_ids = b.get("image_ids")
     if isinstance(image_ids, list):
         save_sc_images(oid, image_ids)

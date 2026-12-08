@@ -113,3 +113,85 @@ class Page:
             self.rect(x, y, size, size, fill=light)
         d.add(widget)
         renderPDF.draw(d, self.c, x, self.yy(y + size))
+
+
+# -------------------------------------------------------------- brand mark
+# The exact gem silhouette used in the web app's logo (public/img/logo.svg) and on the
+# sign-in page, redrawn as vector paths so a PDF carries the same mark without fetching
+# or rasterising an external file. Shared by every document (certificate, receipt, ...)
+# that wants an "official" look.
+_GEM_OUTLINE = [(21, 18), (43, 18), (52, 28), (32, 50), (12, 28)]
+_GEM_FACETS = [
+    [(12, 28), (52, 28)],
+    [(21, 18), (26, 28), (32, 18), (38, 28), (43, 18)],
+    [(26, 28), (32, 50), (38, 28)],
+]
+_GEM_W = 40.0  # bounding box of the coordinates above
+_GEM_CX, _GEM_CY = 32.0, 34.0
+
+
+def draw_gem(p: Page, cx: float, cy: float, size: float, color: str, line_width: float = 1.3) -> None:
+    """The brand's diamond mark, outline only, centred at (cx, cy) in page (top-left) space."""
+    s = size / _GEM_W
+    c = p.c
+
+    def pt(xy):
+        x, y = xy
+        return cx + (x - _GEM_CX) * s, p.yy(cy + (y - _GEM_CY) * s)
+
+    c.saveState()
+    c.setStrokeColor(_c(color))
+    c.setLineWidth(line_width)
+    c.setLineJoin(1)
+    c.setLineCap(1)
+    outline = c.beginPath()
+    pts = [pt(v) for v in _GEM_OUTLINE]
+    outline.moveTo(*pts[0])
+    for x, y in pts[1:]:
+        outline.lineTo(x, y)
+    outline.close()
+    c.drawPath(outline, stroke=1, fill=0)
+    for seg in _GEM_FACETS:
+        sp = [pt(v) for v in seg]
+        fp = c.beginPath()
+        fp.moveTo(*sp[0])
+        for x, y in sp[1:]:
+            fp.lineTo(x, y)
+        c.drawPath(fp, stroke=1, fill=0)
+    c.restoreState()
+
+
+def draw_seal(p: Page, cx: float, cy: float, r: float, name: str, caption: str = "CERTIFIED GRADING") -> None:
+    """A certifying-stamp seal: two concentric rings and the gem mark, always drawn at a size
+    that keeps them legible. The ring caption is cut, not shrunk, when the seal itself is too
+    small for it — a shrunk caption's box narrows faster than its (fixed) font, which would
+    otherwise wrap the name onto several lines that then overlap the caption below it."""
+    c = p.c
+    c.saveState()
+    c.setStrokeAlpha(0.5)
+    c.setFillAlpha(0.5)
+    p.circle(cx, cy, r, stroke=T.gold, width=1.1)
+    p.circle(cx, cy, r - 7, stroke=T.gold, width=0.6)
+    if r >= 42:  # only this big is there room for the gem AND a two-line caption without crowding
+        draw_gem(p, cx, cy - r * 0.18, r * 0.62, T.gold, line_width=1.1)
+        label = (name or "SAIRAM JEWELERS").upper()
+        box_w = (r - 16) * 2
+        p.text(label, cx - box_w / 2, cy + r * 0.38, box_w, font=T.sansBold, size=6.6,
+               color=T.goldInk, align="center", char_space=1.4, leading=8)
+        p.text(caption, cx - box_w / 2, cy + r * 0.38 + 9, box_w, font=T.sans, size=5.6,
+               color=T.goldInk, align="center", char_space=1.1, leading=7)
+    else:  # too small for text to stay on one line each - keep just the rings and gem, centred
+        draw_gem(p, cx, cy, r * 0.62, T.gold, line_width=1.0)
+    c.restoreState()
+
+
+def draw_corner_gems(p: Page, x: float, y: float, w: float, h: float, inset: float = 14) -> None:
+    """A tiny diamond mark tucked inside each corner of a frame, the way engraved
+    certificates mark their border — a light finishing touch, not a focal point."""
+    c = p.c
+    c.saveState()
+    c.setStrokeAlpha(0.55)
+    for cx, cy in ((x + inset, y + inset), (x + w - inset, y + inset),
+                   (x + inset, y + h - inset), (x + w - inset, y + h - inset)):
+        draw_gem(p, cx, cy, 13, T.gold, line_width=0.9)
+    c.restoreState()

@@ -1,4 +1,4 @@
-"""Photo storage on local disk. Every upload is re-encoded with Pillow, which also
+"""Photo storage in Neon (stored_files table, keys "lab/<storage_key>"). Every upload is re-encoded with Pillow, which also
 drops EXIF (and therefore GPS) data. Two derivatives are kept: a ~1600px display
 copy (the stored file) and a ~400px thumbnail."""
 from __future__ import annotations
@@ -9,8 +9,7 @@ import secrets
 
 from PIL import Image, ImageEnhance, ImageFilter, ImageOps
 
-from .. import db
-from ..config import UPLOAD_DIR
+from .. import db, filestore
 from ..errors import bad_request
 
 try:  # HEIC/HEIF from phones
@@ -24,13 +23,6 @@ DISPLAY_MAX = 1600
 THUMB_MAX = 400
 MAX_BYTES = 15 * 1024 * 1024
 ACCEPTED = re.compile(r"^image/(jpeg|jpg|png|webp|heic|heif|avif)$", re.I)
-
-UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
-
-
-def key_path(key: str):
-    return UPLOAD_DIR / key
-
 
 def public_url(key: str | None) -> str | None:
     return f"/lab-uploads/{key}" if key else None
@@ -76,8 +68,8 @@ def store_image(buffer: bytes, lab_id: int, user_id: int | None, source: str = "
 
     stem = secrets.token_hex(12)
     key, thumb_key = f"{stem}.jpg", f"{stem}_t.jpg"
-    key_path(key).write_bytes(display_bytes)
-    key_path(thumb_key).write_bytes(thumb_bytes)
+    filestore.put(f"lab/{key}", display_bytes, "image/jpeg")
+    filestore.put(f"lab/{thumb_key}", thumb_bytes, "image/jpeg")
 
     return db.one(
         """INSERT INTO photos (lab_id, storage_key, thumb_key, mime, width, height, bytes, source, variant_of, original_name, created_by)
@@ -90,8 +82,8 @@ def store_image(buffer: bytes, lab_id: int, user_id: int | None, source: str = "
 def read_photo(key: str | None) -> bytes | None:
     if not key:
         return None
-    p = key_path(key)
-    return p.read_bytes() if p.exists() else None
+    found = filestore.get(f"lab/{key}")
+    return found[0] if found else None
 
 
 def crop_variant(photo: dict, x: float, y: float, w: float, h: float, rotate: float, lab_id: int, user_id: int) -> dict:

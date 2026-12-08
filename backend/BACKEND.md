@@ -1,7 +1,7 @@
 # Sairam Jewelers lab certificate backend
 
 Built from `flow.md`. Node + Express + PostgreSQL (Neon), no ORM, no S3 — photos
-live on local disk under `data/lab-uploads/` and are served from `/lab-uploads/...`.
+are stored in Neon (`stored_files` table) and served from `/lab-uploads/...` and `/uploads/...`.
 
 ## Run it
 
@@ -44,7 +44,7 @@ src/
 ```
 
 The older Sairam store API still runs underneath at `/api/store/*`
-(`/api/store/dashboard`, `/api/store/auth/admin`, …) with its SQLite database;
+(`/api/store/dashboard`, `/api/store/auth/admin`, …) with its tables in the same Neon database (`app/store_db.py`);
 the lab system owns `/api/*` and the public `/cert/*` pages.
 
 ## Design decisions worth knowing

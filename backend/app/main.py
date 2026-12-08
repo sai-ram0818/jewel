@@ -1,7 +1,8 @@
 """Sairam Jewelers API (FastAPI).
 
 Run from backend/:   uvicorn app.main:app --reload
-The React frontend (frontend/) talks to it through /api, /uploads and /lab-uploads."""
+The React frontend (frontend/) talks to it through /api, /uploads and /lab-uploads.
+All data, uploaded photos included, lives in Neon Postgres: nothing is kept on local disk."""
 from __future__ import annotations
 
 import asyncio
@@ -12,22 +13,22 @@ import psycopg
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
-from fastapi.staticfiles import StaticFiles
+from fastapi.responses import JSONResponse, Response
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import db
-from .config import ALLOWED_ORIGINS, PUBLIC_BASE_URL, STORE_UPLOAD_DIR, UPLOAD_DIR
+from . import db, filestore
+from .config import ALLOWED_ORIGINS, PUBLIC_BASE_URL
 from .errors import HttpError
 from .routers import (admin, billing, certificates, customers, documents, lab, photos, public, reception,
                       showcase, store, tools)
+from .store_db import init_store
 from .store_db import store as store_db
 
 
 async def _cleanup_sessions() -> None:
     while True:
         try:
-            store_db.run("DELETE FROM sessions WHERE expires_ms < ?", int(time.time() * 1000))
+            store_db.run("DELETE FROM store_sessions WHERE expires_ms < ?", int(time.time() * 1000))
         except Exception as err:  # noqa: BLE001
             print("session cleanup failed:", err)
         await asyncio.sleep(3600)
@@ -35,6 +36,7 @@ async def _cleanup_sessions() -> None:
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    await asyncio.to_thread(init_store, store_db)  # create store tables in Neon, seed admins
     task = asyncio.create_task(_cleanup_sessions())
     yield
     task.cancel()
@@ -94,7 +96,21 @@ def root():
     return {"name": "Sairam Jewelers API", "frontend": PUBLIC_BASE_URL, "docs": "/api/docs"}
 
 
-UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
-STORE_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
-app.mount("/lab-uploads", StaticFiles(directory=UPLOAD_DIR), name="lab-uploads")
-app.mount("/uploads", StaticFiles(directory=STORE_UPLOAD_DIR), name="uploads")
+# ------------------------------------------------- uploaded photos (stored in Neon)
+def _serve_file(key: str) -> Response:
+    found = filestore.get(key)
+    if not found:
+        return JSONResponse({"error": "Not found"}, status_code=404)
+    data, mime = found
+    # File names are random and never reused, so browsers may cache them for good.
+    return Response(data, media_type=mime, headers={"Cache-Control": "public, max-age=31536000, immutable"})
+
+
+@app.get("/uploads/{name}")
+def store_upload(name: str):
+    return _serve_file(f"uploads/{name}")
+
+
+@app.get("/lab-uploads/{name}")
+def lab_upload(name: str):
+    return _serve_file(f"lab/{name}")

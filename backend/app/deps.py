@@ -1,6 +1,6 @@
 """Request dependencies: JSON body, client IP, and the two session cookies.
 
-  sj_sid   - the store admin session (SQLite). The only sign-in the UI uses.
+  sj_sid   - the store admin session (store_sessions table). The only sign-in the UI uses.
   igii_sid - a lab user session (Postgres), from POST /api/auth/login.
 
 One sign-in opens both halves: a request with a valid store cookie but no lab
@@ -59,7 +59,7 @@ def _set_cookie(response: Response, name: str, token: str) -> None:
 def create_store_session(response: Response, admin_id: int) -> None:
     token = new_token()
     store.run(
-        "INSERT INTO sessions (token_hash, role, subject_id, created_at, expires_ms) VALUES (?, ?, ?, ?, ?)",
+        "INSERT INTO store_sessions (token_hash, role, subject_id, created_at, expires_ms) VALUES (?, ?, ?, ?, ?)",
         sha256(token), "admin", admin_id, now_iso(), int(time.time() * 1000) + SESSION_DAYS * 86_400_000,
     )
     _set_cookie(response, STORE_COOKIE, token)
@@ -68,7 +68,7 @@ def create_store_session(response: Response, admin_id: int) -> None:
 def destroy_store_session(request: Request, response: Response) -> None:
     token = request.cookies.get(STORE_COOKIE)
     if token:
-        store.run("DELETE FROM sessions WHERE token_hash = ?", sha256(token))
+        store.run("DELETE FROM store_sessions WHERE token_hash = ?", sha256(token))
     response.delete_cookie(STORE_COOKIE, path="/")
 
 
@@ -79,10 +79,10 @@ def store_principal(request: Request) -> dict | None:
     admin = None
     token = request.cookies.get(STORE_COOKIE)
     if token:
-        s = store.get("SELECT * FROM sessions WHERE token_hash = ?", sha256(token))
+        s = store.get("SELECT * FROM store_sessions WHERE token_hash = ?", sha256(token))
         if s:
             if s["expires_ms"] < time.time() * 1000 or s["role"] != "admin":
-                store.run("DELETE FROM sessions WHERE token_hash = ?", s["token_hash"])
+                store.run("DELETE FROM store_sessions WHERE token_hash = ?", s["token_hash"])
             else:
                 a = store.get("SELECT id, email, name, created_at, last_login_at FROM admins WHERE id = ?", s["subject_id"])
                 admin = {"role": "admin", **a} if a else None
