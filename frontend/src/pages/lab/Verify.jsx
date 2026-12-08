@@ -18,7 +18,7 @@ export default function Verify() {
       <div className="card verify-wrap">
         <div className="card-head"><h3>Verify a certificate</h3></div>
         <form onSubmit={submit} style={{ display: 'flex', gap: 8 }}>
-          <input className="f-input" aria-label="Certificate code" placeholder="80J003262612, IGI2V…ART or FAJQF" autoComplete="off" required value={code} onChange={(e) => setCode(e.target.value)} />
+          <input className="f-input" aria-label="Certificate code" placeholder="Report no., long code or alpax code" autoComplete="off" required value={code} onChange={(e) => setCode(e.target.value)} />
           <button className="btn-mini gold" type="submit">Verify</button>
         </form>
         <div className="verify-result">

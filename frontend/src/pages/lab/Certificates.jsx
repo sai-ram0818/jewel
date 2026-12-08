@@ -26,7 +26,7 @@ const MORE = [['issued_from', 'Issued from', 'date'], ['issued_to', 'Issued to',
 function loadCols() {
   const map = Object.fromEntries(COLUMNS.map((c) => [c.key, c.on]));
   try {
-    const raw = JSON.parse(localStorage.getItem('igii-cols') || 'null');
+    const raw = JSON.parse(localStorage.getItem('cert-cols') || 'null');
     if (raw) COLUMNS.forEach((c) => { if (raw[c.key] !== undefined) map[c.key] = !!raw[c.key] || !!c.always; });
   } catch (e) { /* defaults */ }
   return map;
@@ -120,7 +120,7 @@ function ColumnsModal({ cols, setCols, close }) {
   function toggle(key, on) {
     const next = { ...cols, [key]: on };
     setCols(next);
-    try { localStorage.setItem('igii-cols', JSON.stringify(next)); } catch (e) { /* ignore */ }
+    try { localStorage.setItem('cert-cols', JSON.stringify(next)); } catch (e) { /* ignore */ }
   }
   return (
     <ModalFrame title="Columns" onClose={close} foot={<button className="btn-mini gold" onClick={close}>Done</button>}>

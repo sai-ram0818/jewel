@@ -170,3 +170,9 @@ body.lab-auth { min-height: 100dvh; display: grid; place-items: center; padding:
   .grid-2, .grid-3, .builder-grid { grid-template-columns: 1fr; }
   .page-head h2 { font-size: 22px; }
 }
+
+.badge-setup { display: grid; grid-template-columns: 140px 1fr; gap: 18px; align-items: start; }
+.badge-preview { height: 110px; display: grid; place-items: center; border: 1px dashed var(--border-strong); border-radius: 12px;
+  background: #fff; color: var(--faint); font-size: 13px; padding: 10px; }
+.badge-preview img { max-width: 100%; max-height: 100%; object-fit: contain; }
+@media (max-width: 640px) { .badge-setup { grid-template-columns: 1fr; } }

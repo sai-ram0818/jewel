@@ -40,8 +40,6 @@
   background: #0d1b2a;
 }
 
-.rc-igi { margin: calc(var(--u) * 1) 0 0; font-size: calc(var(--u) * 1.6); color: #555; }
-.rc-igi a { color: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
 
 .rc-foot { position: absolute; left: calc(var(--u) * 3.6); right: calc(var(--u) * 3.6); bottom: calc(var(--u) * 2.2);
   display: flex; justify-content: space-between; align-items: flex-end; gap: calc(var(--u) * 2);
@@ -59,13 +57,21 @@
 .card-preview-stage .rc-card { --u: min(7px, calc((100vw - 120px) / 100)); }
 @media (min-width: 981px) { .card-preview-stage .rc-card { --u: min(7px, calc((100vw - 400px) / 100)); } }
 
-/* Public certificate page: the card is the e-copy. */
-.cp-ecopy { display: grid; justify-items: center; gap: 14px; margin: 0 0 28px; }
+/* Public certificate page (/cert/:no, where every QR code points): the card is the e-copy. */
+.cert-page .cp-head { margin-bottom: 18px; }
+.cp-genuine { display: inline-block; margin-top: 8px; padding: 4px 12px; border-radius: 999px; font-size: 13px; font-weight: 600;
+  background: #e3f1ec; color: #0e5a4c; }
+.cp-genuine.draft { background: #f6ecd6; color: #8a5f10; }
+.cp-ecopy { position: relative; display: grid; justify-items: center; margin: 0 0 18px; }
 .cp-ecopy .rc-card { --u: min(7px, calc((100vw - 40px) / 100)); }
-.cp-ecopy-acts { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: center; }
-.cert-page .cp-ecopy-acts .btn { display: inline-block; width: auto; padding-left: 18px; padding-right: 18px; }
-.cp-ecopy-tag { font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #c0392b;
-  border: 1.5px solid currentColor; border-radius: 4px; padding: 2px 8px; }
+.cp-ecopy-tag { position: absolute; top: -10px; right: max(0px, calc(50% - 350px)); transform: rotate(8deg);
+  font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #c0392b;
+  background: #fff; border: 1.5px solid currentColor; border-radius: 4px; padding: 2px 8px; }
+.cp-ecopy-acts { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-bottom: 24px; }
+.cert-page .cp-ecopy-acts .btn { display: inline-block; width: auto; padding-left: 20px; padding-right: 20px; }
+.cert-page .cp-details { display: block; }
+.cert-page .cp-details summary { cursor: pointer; padding: 16px 28px; font-weight: 600; color: var(--muted); }
+.cert-page .cp-details[open] summary { border-bottom: 1px solid var(--border); }
 
 /* /card/:no - print the physical card at true size. */
 .card-print { min-height: 100vh; display: grid; place-content: center; justify-items: center; gap: 18px; padding: 32px 16px; background: #d9dde0; }
@@ -81,3 +87,12 @@
   .card-print .rc-card { --u: 0.856mm; border-radius: 0; box-shadow: none;
     -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* Membership badge: small, beside the card's code, never in the header. */
+.rc-foot-right { display: flex; flex-direction: column; align-items: flex-end; gap: calc(var(--u) * .5); }
+.rc-member { display: inline-flex; align-items: center; gap: calc(var(--u) * .7); font-weight: 700; text-transform: uppercase;
+  letter-spacing: .04em; font-size: calc(var(--u) * 1); }
+.rc-member img { height: calc(var(--u) * 3.6); width: auto; max-width: calc(var(--u) * 9); object-fit: contain; }
+.cert-page .cp-member { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 10px 0 0;
+  font-size: 12px; font-weight: 600; color: var(--muted); }
+.cp-member img { height: 26px; width: auto; }

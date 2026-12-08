@@ -160,7 +160,7 @@ function FinishForm({ data }) {
   const cardHref = '/card/' + encodeURIComponent(c.cert_no) + '?print=1' + (isFinished ? '' : '&preview=1');
   const reportPdf = apiUrl(`/api/certificates/${c.id}/report.pdf`);
   // The card as it will print, straight from what is typed above (unsaved edits included).
-  const live = cardData({ ...c, ...f, photo_url: photo && photo.url + (photoV ? '?v=' + photoV : '') });
+  const live = cardData({ ...c, ...f, photo_url: photo && photo.url + (photoV ? '?v=' + photoV : ''), lab: { member_badge: data.member_badge } });
   return (
     <>
       <div className="finish-head">

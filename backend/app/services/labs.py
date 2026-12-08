@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import time
 
-from .. import db
+from .. import db, filestore
 
 _cache: dict | None = None
 _cached_at = 0.0
@@ -28,3 +28,31 @@ def invalidate_lab() -> None:
 def default_lab() -> dict | None:
     """The single lab used when nothing else identifies one (single-tenant install)."""
     return db.one("SELECT * FROM labs ORDER BY id LIMIT 1")
+
+
+# ------------------------------------------------------- membership badge
+# A body the lab belongs to, with that body's official logo, uploaded
+# by an admin. It is shown as a membership, small and in the footer, never as the issuer.
+BADGE_MIME = {"image/png": "png", "image/jpeg": "jpg"}  # formats reportlab can draw into the PDFs
+
+
+def ensure_lab_columns() -> None:
+    db.execute("""ALTER TABLE labs ADD COLUMN IF NOT EXISTS member_badge_key text;
+                  ALTER TABLE labs ADD COLUMN IF NOT EXISTS member_badge_text text""")
+    invalidate_lab()
+
+
+def member_badge(lab: dict | None) -> dict | None:
+    """{"text", "url", "key"} when the lab shows a membership badge, else None."""
+    if not lab:
+        return None
+    key, text = lab.get("member_badge_key"), (lab.get("member_badge_text") or "").strip()
+    if not key and not text:
+        return None
+    return {"text": text, "key": key, "url": f"/uploads/{key.split('/', 1)[1]}" if key else None}
+
+
+def member_badge_image(lab: dict | None) -> bytes | None:
+    b = member_badge(lab)
+    found = filestore.get(b["key"]) if b and b["key"] else None
+    return found[0] if found else None

@@ -122,7 +122,7 @@ function OrnamentForm({ existing, library, close, onSaved }) {
           <div><label className="f-label" htmlFor="sStoneCt">Stone weight (ct)</label>
             <input id="sStoneCt" className="f-input" type="number" min="0" step="0.001" placeholder="0.000" value={f.stone_weight_ct} onChange={inp('stone_weight_ct')} /></div>
           <div><label className="f-label" htmlFor="sCert">Certification</label>
-            <input id="sCert" className="f-input" value={f.certification} onChange={inp('certification')} placeholder="IGI / GIA / BIS hallmark no." autoComplete="off" /></div>
+            <input id="sCert" className="f-input" value={f.certification} onChange={inp('certification')} placeholder="GIA / BIS hallmark no." autoComplete="off" /></div>
         </div>
       </section>
 

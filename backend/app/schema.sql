@@ -1,4 +1,4 @@
--- IGII lab certificate system - PostgreSQL schema (Neon).
+-- Sairam Jewelers lab certificate system - PostgreSQL schema (Neon).
 -- Safe to run repeatedly: everything is IF NOT EXISTS / idempotent.
 
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
@@ -263,3 +263,7 @@ ALTER TABLE labs ADD COLUMN IF NOT EXISTS gstin text;
 
 ALTER TABLE users ADD COLUMN IF NOT EXISTS email text;
 CREATE INDEX IF NOT EXISTS users_email_idx ON users (lower(email));
+
+-- Membership badge: official logo in stored_files + its wording.
+ALTER TABLE labs ADD COLUMN IF NOT EXISTS member_badge_key text;
+ALTER TABLE labs ADD COLUMN IF NOT EXISTS member_badge_text text;

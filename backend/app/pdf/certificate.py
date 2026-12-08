@@ -8,7 +8,7 @@ import re
 from reportlab.pdfgen.canvas import Canvas
 
 from . import theme as T
-from .canvas import Page, draw_corner_gems, draw_gem, draw_seal
+from .canvas import BADGE_W, Page, draw_corner_gems, draw_gem, draw_member_badge, draw_seal
 from ..lib.dates import format_date
 from ..services.photos import read_photo
 
@@ -169,11 +169,12 @@ def draw_certificate(c: Canvas, cert: dict, lab: dict, photo: dict | None = None
 
     # ---- footer
     p.line(56, foot_y, W - 56, foot_y, color=T.border, width=0.5)
+    has_badge = draw_member_badge(p, W - 56 - BADGE_W, foot_y + 7, lab)
     lab_short = lab.get("short_name") or lab.get("name") or ""
     terms = f" found at {lab['terms_url']}" if lab.get("terms_url") else ""
     p.text(f"Important notice: This report is subject to {lab_short}'s Terms and Conditions{terms}. "
            "This report is not a valuation or an appraisal and the lab accepts no liability beyond those Terms.",
-           56, foot_y + 8, W - 112, font=T.serifItalic, size=7.5, color=T.muted)
+           56, foot_y + 8, W - 112 - (BADGE_W + 16 if has_badge else 0), font=T.serifItalic, size=7.5, color=T.muted)
     issued = f"  ·  Issued {format_date(cert['finished_at'])}" if cert.get("finished_at") else ""
     p.text(f"{cert.get('cert_no')}  ·  Short code {cert.get('serial_no')}  ·  Alpax {cert.get('alpax_code')}{issued}",
            56, H - 34, W - 112, font=T.sans, size=7, color=T.faint, align="center")

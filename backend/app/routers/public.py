@@ -21,7 +21,7 @@ from ..lib.util import s
 from ..pdf.certificate import TITLES, display_weight, render_certificate_pdf
 from ..security import SlidingWindow
 from ..services import photos
-from ..services.labs import default_lab, get_lab
+from ..services.labs import default_lab, get_lab, member_badge
 
 router = APIRouter(prefix="/api/public")
 _limiter = SlidingWindow()
@@ -62,7 +62,8 @@ def payload(c: dict, user: dict | None) -> dict:
         "photo_url": photos.public_url(photo["storage_key"]) if photo else None,
         "pdf_url": f"/api/public/certificates/{c['cert_no']}/pdf",
         "public_url": f"{PUBLIC_BASE_URL}/cert/{c['cert_no']}",
-        "lab": {k: lab.get(k) for k in ("name", "short_name", "logo_url", "terms_url")},
+        "lab": {**{k: lab.get(k) for k in ("name", "short_name", "logo_url", "terms_url")},
+                "member_badge": member_badge(lab)},
         "status": c["status"],
     }
     if user and user["lab_id"] == c["lab_id"]:

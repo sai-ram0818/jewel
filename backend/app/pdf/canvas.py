@@ -196,3 +196,24 @@ def draw_corner_gems(p: Page, x: float, y: float, w: float, h: float, inset: flo
                    (x + inset, y + h - inset), (x + w - inset, y + h - inset)):
         draw_gem(p, cx, cy, 13, T.gold, line_width=0.9)
     c.restoreState()
+
+
+BADGE_W = 118  # width the footer reserves for a membership badge
+
+
+def draw_member_badge(p: Page, x: float, y: float, lab: dict) -> bool:
+    """A membership mark (membership wording + that body's logo) in a BADGE_W box at (x, y).
+    Small and captioned as a membership, so it never reads as the certificate's issuer.
+    Returns False (drawing nothing) when the lab shows no badge."""
+    from ..services.labs import member_badge, member_badge_image  # lazy: keeps pdf free of db at import
+
+    badge = member_badge(lab)
+    if not badge:
+        return False
+    img = member_badge_image(lab)
+    tx = x
+    if img and p.image(img, x, y, 34, 26):
+        tx = x + 40
+    p.text((badge["text"] or "Member").upper(), tx, y + 8, x + BADGE_W - tx, font=T.sansBold, size=6.4,
+           color=T.goldInk, char_space=0.6, leading=7.6)
+    return True

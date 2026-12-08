@@ -18,6 +18,14 @@ def _unique_alpax(conn: Connection, lab_id: int) -> str:
     raise RuntimeError("Could not allocate a unique alpax code")
 
 
+def _unique_cert_no(conn: Connection, lab_id: int) -> str:
+    for _ in range(25):
+        code = cert_no()
+        if not conn.execute("SELECT 1 FROM certificates WHERE lab_id = %s AND cert_no = %s", [lab_id, code]).fetchone():
+            return code
+    raise RuntimeError("Could not allocate a unique certificate number")
+
+
 def _unique_long_code(conn: Connection, lab: dict, serial_no: int, suffix: str, created_at) -> str:
     for _ in range(25):
         code = long_code(lab["lab_code"], serial_no, suffix, created_at)
@@ -43,7 +51,7 @@ def create_certificate(conn: Connection, lab: dict, data: dict) -> dict:
            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,'not_finished',%s,%s,%s,%s,%s,%s,%s,%s)
            RETURNING *""",
         [
-            lab["id"], serial_no, cert_no(lab["cert_prefix"], serial_no, created_at),
+            lab["id"], serial_no, _unique_cert_no(conn, lab["id"]),
             _unique_long_code(conn, lab, serial_no, suffix, created_at), _unique_alpax(conn, lab["id"]),
             data["customer_id"], data.get("document_id"), data.get("document_line_id"), report_type,
             data.get("description"), data.get("weight_g"),

@@ -18,7 +18,7 @@ from reportlab.lib.pagesizes import A4 as _A4
 from reportlab.pdfgen.canvas import Canvas
 
 from . import theme as T
-from .canvas import Page, draw_corner_gems, draw_gem, draw_seal
+from .canvas import BADGE_W, Page, draw_corner_gems, draw_gem, draw_member_badge, draw_seal
 from .certificate import TITLES, display_weight
 from ..lib.dates import format_date, format_date_time
 from ..services.photos import read_photo
@@ -213,13 +213,15 @@ def render_full_report_pdf(cert: dict, lab: dict, photo: dict | None, customer: 
 
     foot_y = H - 96
     p.line(M, foot_y, W - M, foot_y, color=T.border, width=0.5)
+    has_badge = draw_member_badge(p, W - M - BADGE_W, foot_y + 8, lab)
     short = lab.get("short_name") or name
     terms = f" ({lab['terms_url']})" if lab.get("terms_url") else ""
     p.text(f"Important notice: this report is subject to {short}'s Terms and Conditions{terms}. It describes the "
            "item as examined on the date of issue and is not a valuation or an appraisal. To verify, scan the QR "
            "code and match the report number and photo; the physical card, the e-copy and this document carry the "
            "same report number.",
-           M, foot_y + 8, W - 2 * M, font=T.serifItalic, size=7.3, color=T.muted, leading=9.4)
+           M, foot_y + 8, W - 2 * M - (BADGE_W + 14 if has_badge else 0), font=T.serifItalic, size=7.3, color=T.muted,
+           leading=9.4)
     p.text(f"{cert.get('cert_no')}  ·  {cert.get('long_code') or ''}  ·  Page 1 of 1",
            M, H - 46, W - 2 * M, font=T.sans, size=6.8, color=T.faint, align="center")
 

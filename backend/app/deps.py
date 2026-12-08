@@ -1,7 +1,7 @@
 """Request dependencies: JSON body, client IP, and the two session cookies.
 
   sj_sid   - the store admin session (store_sessions table). The only sign-in the UI uses.
-  igii_sid - a lab user session (Postgres), from POST /api/auth/login.
+  lab_sid - a lab user session (Postgres), from POST /api/auth/login.
 
 One sign-in opens both halves: a request with a valid store cookie but no lab
 cookie is mapped to the lab user with the same email (created on first use)."""
@@ -22,7 +22,7 @@ from .security import hash_lab_password, new_token, sha256
 from .store_db import now_iso, store
 
 STORE_COOKIE = "sj_sid"
-LAB_COOKIE = "igii_sid"
+LAB_COOKIE = "lab_sid"
 
 
 # ------------------------------------------------------------------ body

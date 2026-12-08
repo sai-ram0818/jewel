@@ -23,7 +23,7 @@ from ..pdf.report import render_full_report_pdf
 from ..services import photos
 from ..services.certificates import create_certificate, pick_report_format
 from ..services.counters import next_counter_block
-from ..services.labs import get_lab
+from ..services.labs import get_lab, member_badge
 
 router = APIRouter(prefix="/api")
 REPORT_TYPES = ("JD", "GS", "LD", "RD")
@@ -210,6 +210,7 @@ def edit_data(cid: int, user: dict = Depends(require_auth)):
             "public_url": cert_url(c["cert_no"]),
         },
         "heading": f"Finish {suffix_map.get(c['report_type']) or 'ART'}",
+        "member_badge": member_badge(lab),
         "photo": photo_view(photo) if photo else None,
         "receipt_notes": c["receipt_notes"] or {},
         "builder_state": c["builder_state"] or {},

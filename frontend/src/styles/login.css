@@ -248,12 +248,29 @@
 @keyframes dash { to { stroke-dashoffset: 0; } }
 @keyframes pulse { 0%, 100% { filter: drop-shadow(0 0 0 rgba(212, 169, 68, 0)); } 50% { filter: drop-shadow(0 0 16px rgba(212, 169, 68, .6)); } }
 
+/* Footer: a status badge, then one row with the verify link (left) and copyright (right).
+   Every item stays on one line; on narrow cards the row stacks, centred. */
 .auth-foot {
-  display: flex; justify-content: space-between; align-items: center; gap: 12px;
-  margin-top: 26px; padding-top: 16px;
+  display: flex; flex-direction: column; align-items: center; gap: 14px;
+  margin-top: 26px; padding-top: 18px;
   border-top: 1px dashed var(--border);
-  font-size: 12px; color: var(--faint);
+  font-size: 12.5px; color: var(--faint);
 }
+.auth-badge {
+  display: inline-flex; align-items: center; gap: 7px; white-space: nowrap;
+  padding: 5px 12px; border-radius: 999px; border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--gold-2) 8%, transparent);
+  font-weight: 600; letter-spacing: .02em; color: var(--muted);
+}
+.auth-foot svg { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.9;
+  stroke-linecap: round; stroke-linejoin: round; }
+.auth-badge svg { color: var(--gold-2); }
+.auth-foot-row { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 8px 16px; flex-wrap: wrap; }
+.auth-link { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; color: var(--muted);
+  text-decoration: none; font-weight: 600; transition: color .15s; }
+.auth-link:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.auth-copy { white-space: nowrap; }
+@media (max-width: 420px) { .auth-foot-row { justify-content: center; flex-direction: column; } }
 .mode { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; color: var(--muted); }
 .mode .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); }
 .mode.live .dot { background: var(--success); box-shadow: 0 0 0 0 var(--success); animation: ping 2s infinite; }

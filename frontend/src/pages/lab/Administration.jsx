@@ -1,7 +1,7 @@
 /* Administration: users, lab settings, reference lists, comment templates, audit log. */
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { api } from '../../lib/api.js';
+import { api, apiUrl } from '../../lib/api.js';
 import { labDateTime } from '../../lib/format.js';
 import { ModalFrame, useModal } from '../../components/Modal.jsx';
 import { useToast } from '../../components/Toasts.jsx';
@@ -92,10 +92,57 @@ function UsersTab() {
 const LAB_FIELDS = [['name', 'Lab name'], ['short_name', 'Short name'], ['cert_prefix', 'Certificate prefix'], ['plan_name', 'Plan name'], ['address', 'Address'],
   ['phone', 'Phone'], ['gstin', 'Lab GSTIN'], ['terms_url', 'Terms URL'], ['logo_url', 'Logo URL'], ['default_report_format', 'Default report format'], ['whatsapp_template', 'WhatsApp message']];
 
+/* A membership mark: the body's official logo plus the wording shown next to it. */
+function MemberBadge({ lab, onChange }) {
+  const toast = useToast();
+  const [text, setText] = useState(lab.member_badge_text || '');
+  const [busy, setBusy] = useState(false);
+  const url = lab.member_badge_key ? apiUrl('/uploads/' + lab.member_badge_key.split('/').slice(1).join('/')) : null;
+  async function saveText() {
+    try { onChange((await api('/api/admin/lab', { member_badge_text: text }, 'PATCH')).lab); toast('Badge wording saved.', 'success'); } catch (e) { toast(e.message, 'error'); }
+  }
+  function upload(file) {
+    if (!file) return;
+    const r = new FileReader();
+    r.onload = async () => {
+      setBusy(true);
+      try { onChange((await api('/api/admin/lab/member-badge', { dataUrl: r.result })).lab); toast('Logo uploaded.', 'success'); } catch (e) { toast(e.message, 'error'); }
+      setBusy(false);
+    };
+    r.readAsDataURL(file);
+  }
+  async function remove() {
+    try { onChange((await api('/api/admin/lab/member-badge', null, 'DELETE')).lab); toast('Logo removed.', 'success'); } catch (e) { toast(e.message, 'error'); }
+  }
+  return (
+    <div className="card" style={{ marginTop: 16 }}>
+      <div className="card-head"><h3>Membership badge</h3><span className="muted">Shown small, in the footer of every certificate</span></div>
+      <div className="badge-setup">
+        <div className="badge-preview">{url ? <img src={url} alt="Membership logo" /> : <span>No logo</span>}</div>
+        <div className="badge-fields">
+          <label className="f-label" htmlFor="mbText">Wording</label>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <input className="f-input" id="mbText" placeholder="Member of …" value={text} onChange={(e) => setText(e.target.value)} />
+            <button className="btn-mini" onClick={saveText}>Save</button>
+          </div>
+          <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
+            <label className="btn-mini gold" style={{ cursor: 'pointer' }}>{busy ? 'Uploading…' : url ? 'Replace logo' : 'Upload logo'}
+              <input type="file" accept="image/png,image/jpeg" hidden onChange={(e) => { upload(e.target.files[0]); e.target.value = ''; }} /></label>
+            {url && <button className="btn-mini danger" onClick={remove}>Remove logo</button>}
+          </div>
+          <p className="f-hint">Use the official member logo the institute gave you (PNG or JPG), and follow its rules for using it. Keep the wording as a membership, e.g. &ldquo;Member of …&rdquo;: these certificates are issued by you, not by the institute. Clear both to hide the badge.</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function LabTab() {
   const toast = useToast();
   const { data, error } = useLoad('/api/admin/lab');
   const [v, setV] = useState(null);
+  const [labRow, setLabRow] = useState(null);
+  useEffect(() => { if (data) setLabRow(data.lab); }, [data]);
   useEffect(() => {
     if (!data) return;
     const l = data.lab;
@@ -125,6 +172,7 @@ function LabTab() {
       </div>
       <p className="f-hint">The certificate prefix changes only new certificates — existing numbers never change.</p>
       <button className="btn-mini gold" style={{ marginTop: 14 }} onClick={save}>Save settings</button>
+      {labRow && <MemberBadge lab={labRow} onChange={setLabRow} />}
     </div>
   );
 }

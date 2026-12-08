@@ -2,16 +2,19 @@
 and a read-only audit trail. Admin role only."""
 from __future__ import annotations
 
+import base64
 import json
+import re
+import secrets
 
 from fastapi import APIRouter, Depends, Request
 
-from .. import db
+from .. import db, filestore
 from ..deps import audit, body, require_admin
 from ..errors import bad_request, conflict, not_found
 from ..lib.util import nil_if_empty, num_or_null, pagination, s, truthy
 from ..security import hash_lab_password
-from ..services.labs import invalidate_lab
+from ..services.labs import BADGE_MIME, invalidate_lab
 
 router = APIRouter(prefix="/api/admin")
 ROLES = ("admin", "staff", "grader")
@@ -82,7 +85,7 @@ def update_user(uid: int, b: dict = Depends(body), user: dict = Depends(require_
 
 
 LAB_FIELDS = ("name", "short_name", "cert_prefix", "plan_name", "logo_url", "address", "phone",
-              "terms_url", "gstin", "whatsapp_template", "default_report_format", "plan_period_start", "plan_period_end")
+              "terms_url", "gstin", "whatsapp_template", "member_badge_text", "default_report_format", "plan_period_start", "plan_period_end")
 
 
 @router.get("/lab")
@@ -108,6 +111,38 @@ def update_lab(b: dict = Depends(body), user: dict = Depends(require_admin)):
     row = db.one(f"UPDATE labs SET {', '.join(sets)}, updated_at = now() WHERE id = %s RETURNING *", [*params, user["lab_id"]])
     invalidate_lab()
     audit(user, "lab", user["lab_id"], "update", {"fields": list(b.keys())})
+    return {"lab": row}
+
+
+@router.post("/lab/member-badge")
+def upload_member_badge(b: dict = Depends(body), user: dict = Depends(require_admin)):
+    """The official logo of a body the lab is a member of (PNG or JPG, as sent by that body)."""
+    m = re.match(r"^data:([^;]+);base64,(.+)$", str(b.get("dataUrl") or ""), re.S)
+    ext = BADGE_MIME.get(m.group(1).lower()) if m else None
+    if not ext:
+        raise bad_request("Upload the logo as a PNG or JPG file.")
+    data = base64.b64decode(m.group(2))
+    if len(data) > 2 * 1024 * 1024:
+        raise bad_request("The logo must be under 2 MB.")
+    old = db.one("SELECT member_badge_key FROM labs WHERE id = %s", [user["lab_id"]])
+    key = f"uploads/member-badge-{secrets.token_hex(6)}.{ext}"
+    filestore.put(key, data, m.group(1).lower())
+    row = db.one("UPDATE labs SET member_badge_key = %s, updated_at = now() WHERE id = %s RETURNING *", [key, user["lab_id"]])
+    if old and old["member_badge_key"]:
+        filestore.delete(old["member_badge_key"])
+    invalidate_lab()
+    audit(user, "lab", user["lab_id"], "member_badge_upload")
+    return {"lab": row}
+
+
+@router.delete("/lab/member-badge")
+def remove_member_badge(user: dict = Depends(require_admin)):
+    old = db.one("SELECT member_badge_key FROM labs WHERE id = %s", [user["lab_id"]])
+    row = db.one("UPDATE labs SET member_badge_key = NULL, updated_at = now() WHERE id = %s RETURNING *", [user["lab_id"]])
+    if old and old["member_badge_key"]:
+        filestore.delete(old["member_badge_key"])
+    invalidate_lab()
+    audit(user, "lab", user["lab_id"], "member_badge_remove")
     return {"lab": row}
 
 

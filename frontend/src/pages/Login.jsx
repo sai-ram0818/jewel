@@ -323,8 +323,11 @@ export default function Login() {
             </div>
 
             <footer className="auth-foot">
-              <span className="mode ok"><span className="dot" /><span>Admin access only</span></span>
-              <span><a href="/verify-report" style={{ color: 'inherit' }}>Verify a certificate</a> · © {new Date().getFullYear()} Sairam Jewelers</span>
+              <span className="auth-badge"><Icon name="lock" />Admin access only</span>
+              <div className="auth-foot-row">
+                <a className="auth-link" href="/verify-report"><Icon name="shieldCheck" />Verify a certificate</a>
+                <span className="auth-copy">© {new Date().getFullYear()} Sairam Jewelers</span>
+              </div>
             </footer>
           </div>
         </section>

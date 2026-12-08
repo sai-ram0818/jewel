@@ -1,6 +1,6 @@
-# IGII Lab Certificate System: Backend Build Spec
+# Sairam Jewelers Lab Certificate System: Backend Build Spec
 
-> **What this is:** a backend spec reverse-engineered from two screen recordings of the working system ("CertFyr Pro", running for lab **IGI2V**, International Gemmexperts Institute India, at `igii.org.in`).
+> **What this is:** a backend spec reverse-engineered from two screen recordings of the working system ("CertFyr Pro", set up here for **Sairam Jewelers**, lab code **SJ**).
 > **How to use it:** paste the whole file into Claude Code and ask it to build or finish the backend so it behaves the same way. Visual design is out of scope. Pages are described only by the data they need and the actions they trigger.
 >
 > **Confidence markers used below**
@@ -34,15 +34,15 @@ Customer ──< Document (receipt) ──< DocumentLine ──1:1── Certifi
 ## 2. Tenancy, users, auth
 
 ### 2.1 Lab (tenant) [SEEN/INFERRED]
-The header reads: *"Signed in as SUNNY · CertFyr Pro · Lab code IGI2V"*. The dashboard shows *"Package used 0%"*.
+The header reads: *"Signed in as SUNNY · CertFyr Pro · Lab code SJ"*. The dashboard shows *"Package used 0%"*.
 
 | field | type | notes |
 |---|---|---|
 | id | pk | |
-| name | text | "International Gemmexperts Institute India" |
-| short_name | text | "IGII" (sidebar brand) |
-| lab_code | text, unique | "IGI2V". Used as a prefix in customer codes and long certificate codes |
-| cert_prefix | text | "80J". Prefix of the public certificate number (§5.1) |
+| name | text | "Sairam Jewelers Certification Lab" |
+| short_name | text | "Sairam Jewelers" (sidebar brand) |
+| lab_code | text, unique | "SJ". Used as a prefix in customer codes and long certificate codes |
+| cert_prefix | text | Kept for a future numbering rule. Not used by the random certificate number (§5.1) |
 | plan_name | text | "CertFyr Pro" |
 | plan_cert_quota | int, nullable | certificates allowed per package period. Drives "Package used %" [INFERRED] |
 | plan_period_start / end | date | [INFERRED] |
@@ -72,7 +72,7 @@ The list is at `/dumpusers`. It has 38 customers, and "36 customers" was shown b
 |---|---|---|
 | id | serial int | shown as **Customer ID** (38, 37, 36 …) |
 | lab_id | fk | |
-| code | text, unique per lab | `"{lab_code}{id}USR"`, e.g. `IGI2V38USR`. Generated after insert |
+| code | text, unique per lab | `"{lab_code}{id}USR"`, e.g. `SJ38USR`. Generated after insert |
 | phone | text | primary lookup key. **Validate** (see note) |
 | name | text | "Name / organisation", e.g. "SR JEWELS", "sairam" |
 | contact_person | text | from the New Customer modal |
@@ -136,8 +136,8 @@ Derived: `items` = count of lines (the list shows it).
 | id | pk | |
 | lab_id | fk | |
 | serial_no | int, unique per lab | running counter 1, 2, … **325, 326**. Shown as **No.** and as **"Short code: 325"** |
-| cert_no | text, unique | public number, e.g. `80J003262612` (§5.1) |
-| long_code | text, unique | e.g. `IGI2V202612038022326ART` (§5.2). Printed small beside cert_no |
+| cert_no | text, unique | public number, a random 8-digit code, e.g. `48302917` (§5.1) |
+| long_code | text, unique | e.g. `SJ202612038022326ART` (§5.2). Printed small beside cert_no |
 | alpax_code | char(5), unique | e.g. `FAJQF`, `DI97M`, `DD3GD` (§5.3). Optional list column "Alpax Code" |
 | customer_id | fk | |
 | document_id, document_line_id | fk, nullable | null if created directly via "+ New certificate" |
@@ -200,22 +200,21 @@ Worked examples from the videos:
 
 | No. | cert_no | long_code | finished |
 |---|---|---|---|
-| 323 | 80J003232611 | IGI2V202611135215323ART | 13-11-2026 |
-| 324 | 80J003242611 | IGI2V202611265457324ART | 26-11-2026 |
-| 325 | 80J003252611 | IGI2V202611308410325ART | 30-11-2026 |
-| 326 | 80J003262612 | IGI2V202612038022326ART | created 03-12-2026 |
+| 323 | 61730492 | SJ202611135215323ART | 13-11-2026 |
+| 324 | 90418257 | SJ202611265457324ART | 26-11-2026 |
+| 325 | 27593184 | SJ202611308410325ART | 30-11-2026 |
+| 326 | 48302917 | SJ202612038022326ART | created 03-12-2026 |
 
 ### 5.1 `cert_no`
 ```
-cert_no = {cert_prefix}{serial_no padded to 5}{YY}{MM}
-          "80J"       + "00326"               + "26" + "12"   → 80J003262612
+cert_no = 8 random digits, first digit 1–9   → 48302917
 ```
-YY/MM are the year and month the certificate was **created**. 326 was created in Dec 2026 and 325 in Nov 2026.
+For now the certificate number is a random 8-digit code, unique per lab (re-drawn on collision). It is not derived from the serial number or the date. The short code is the running serial number (1, 2, 3 …).
 
 ### 5.2 `long_code`
 ```
 long_code = {lab_code}{YYYYMMDD}{4 random digits}{serial_no padded to 3, or more digits if it grows}{suffix}
-            "IGI2V" + "20261203" + "8022" + "326" + "ART"
+            "SJ" + "20261203" + "8022" + "326" + "ART"
 ```
 - The date is the creation date.
 - The 4 random digits are 0000–9999 and make the code unguessable.
@@ -228,7 +227,7 @@ long_code = {lab_code}{YYYYMMDD}{4 random digits}{serial_no padded to 3, or more
 Sequential per lab, starting at 1000001. Seen: 1000114 → the next one created was **1000115**.
 
 ### 5.5 Customer code
-`{lab_code}{customer.id}USR`, e.g. `IGI2V38USR`.
+`{lab_code}{customer.id}USR`, e.g. `SJ38USR`.
 
 ---
 
@@ -337,7 +336,7 @@ BEGIN
       link line.certificate_id
 COMMIT
 ```
-Proof from the video: document 1000115 with one line `JD | Necklace | 50.42 | 5.7 | 1 | Yellow Gold` immediately had certificate **80J003262612** linked in its View modal, and the Finish page showed "Notes from Receipt: report type JD, report number 1000115, report serial 01, pcs 1, ctwt 5.7, metal Yellow Gold, report JD, weight 50.42, description Necklace".
+Proof from the video: document 1000115 with one line `JD | Necklace | 50.42 | 5.7 | 1 | Yellow Gold` immediately had certificate **48302917** linked in its View modal, and the Finish page showed "Notes from Receipt: report type JD, report number 1000115, report serial 01, pcs 1, ctwt 5.7, metal Yellow Gold, report JD, weight 50.42, description Necklace".
 
 ### 6.6 Finish certificate page ("Finish ART") [SEEN]
 Header: "Finish ART", then `cert_no long_code · view`.
@@ -488,12 +487,12 @@ Weight display rule: if `total_est_weight` matches `^\d+(\.\d+)?$`, render `"{va
 
 ### 9.2 PDF: `GET /api/public/certificates/:certNo/pdf` [SEEN layout content]
 Template "CC" (landscape card, single page) [SEEN]:
-- lab logo plus "INTERNATIONAL GEMMEXPERTS INSTITUTE INDIA"
+- lab logo plus the lab name
 - red **"E-COPY"** mark (the downloadable copy is always marked E-COPY; the physically printed card is not) [SEEN/INFERRED]
 - report title by type: **"JEWELRY REPORT"** for JD (GS → "GEMSTONE REPORT", LD → "DIAMOND REPORT", RD → "RUDRAKSH REPORT") [JD SEEN]
 - Rows: Report No (cert_no), Description, Shape and Cut, Total Est. Weight (bold, with "Carats"), Color, Clarity, Comments
 - Photo on the right, or the text **"Image Missing"** if there is none [SEEN]
-- Footer "Important notice: This report is subject to IGII's Terms and Conditions … found at {terms_url} …"
+- Footer "Important notice: This report is subject to Sairam Jewelers' Terms and Conditions … found at {terms_url} …"
 - Faint watermark/seal in the background
 - Add a **QR code linking to `/cert/{cert_no}`** for verification [INFERRED, strongly recommended]
 - Cache the rendered PDF in storage keyed by `cert_id + updated_at`, and regenerate after edits.
@@ -503,7 +502,7 @@ Template "CC" (landscape card, single page) [SEEN]:
 ### 9.3 Send on WhatsApp [SEEN button]
 `POST /api/certificates/:id/share/whatsapp` returns `{url}`, where
 `url = https://wa.me/91{customer.phone}?text={urlencode(template)}`.
-Default template: `"Your IGII certificate {cert_no} is ready: {public_url}"`.
+Default template: `"Your {lab} certificate {cert_no} is ready: {public_url}"`.
 The client opens the URL. No WhatsApp API is needed. Log the share in the audit log.
 
 ### 9.4 Delete [SEEN button]
@@ -575,14 +574,14 @@ Conventions: JSON; errors are `{error: string, details?}` with 400 for validatio
 
 1. **Dashboard** loads with counters, a 14-day chart, the latest 8 certificates, and working View/Edit-by-Cert-ID boxes.
 2. **Certificates list** shows "325 found". The status and type chips filter. `numbers=320-325` returns 6 rows. Searching "sattar" returns 324 and 325.
-3. **New customer**: Reception → New Customer → phone `9398571984`, name `sairam`, contact `sairam` → "Customer Created." It appears as ID 38, code `IGI2V38USR`, branch 0. Edit shows Address, GST, Default report format = "Latest one used (automatic)", Membership "Not a member!".
+3. **New customer**: Reception → New Customer → phone `9398571984`, name `sairam`, contact `sairam` → "Customer Created." It appears as ID 38, code `SJ38USR`, branch 0. Edit shows Address, GST, Default report format = "Latest one used (automatic)", Membership "Not a member!".
 4. **New document**: type `9398571984`, and the name and contact auto-fill. Submitted by `trial`, Reception detail `Reception`, Item type `Natural Diamond`, Delivery today. Line `JD | Necklace | 50.42 | 5.7 | 1 | Yellow Gold`. Save → "CREATED DOCUMENT #1000115". The list shows `1000115 | sairam | 1 | 03-12-2026`.
-5. **View document 1000115** shows Received "03-12-2026, 04:19 PM", and the line links to certificate `80J003262612` (serial 326, status not_finished).
+5. **View document 1000115** shows Received "03-12-2026, 04:19 PM", and the line links to certificate `48302917` (serial 326, status not_finished).
 6. **Finish page** shows Notes from Receipt (report number 1000115, serial 01, pcs 1, ctwt 5.7, metal Yellow Gold, weight 50.42, description Necklace). The builder is pre-filled with Yellow Gold / Necklace / 50.42 / 1 / 5.7.
 7. **Magic Wand with Stone empty** returns "Missing Stone".
 8. **Magic Wand** with Polish "Partly Rhodium Plated" and Stone "Natural Diamonds" gives Description "One Yellow Gold Necklace, Partly Rhodium Plated, weighing in total 50.42 g., containing One(1) Natural Diamonds.", Shape/Cut "(1) Round Brilliant", Weight "5.7", and Comments set to the default text.
 9. Set Color `E - F` and Clarity `VVS`. **Replace Image** uploads a photo, and "Photo saved." appears.
-10. **Finish Certificate** shows "Certificate Finished!", Short code 326. **View Certificate** opens `/cert/80J003262612`, which shows the title, photo, the table with "5.7 Carats", and an embedded 1-page PDF with E-COPY, JEWELRY REPORT, and the photo. Download PDF, Edit, Send on WhatsApp, and Delete all work.
+10. **Finish Certificate** shows "Certificate Finished!", Short code 326. **View Certificate** opens `/cert/48302917`, which shows the title, photo, the table with "5.7 Carats", and an embedded 1-page PDF with E-COPY, JEWELRY REPORT, and the photo. Download PDF, Edit, Send on WhatsApp, and Delete all work.
 11. On an existing finished certificate (325), opening Finish shows the saved values, and re-finishing keeps the original `finished_at`.
 
 ---
@@ -593,4 +592,4 @@ Conventions: JSON; errors are `{error: string, details?}` with 400 for validatio
 - **Storage:** S3-compatible bucket (or local disk in dev). Serve photos through signed or CDN URLs. Strip EXIF GPS data on upload.
 - **Security:** rate-limit the public verify/cert endpoints. Public certificate URLs reveal only finished certificates. Customer phone numbers never appear in public payloads.
 - **Backups and audit:** keep the audit log for every certificate change. Certificates are legal documents, so never hard-delete them.
-- **Seed script:** one lab (IGI2V, prefix 80J), one admin user, the lookup lists from §7, the comment templates, and counters set so the next document is 1000116 and the next certificate is 327 if you are migrating existing data.
+- **Seed script:** one lab (Sairam Jewelers, lab code SJ), one admin user, the lookup lists from §7, the comment templates, and counters set so the next document is 1000116 and the next certificate is 327 if you are migrating existing data.
