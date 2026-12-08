@@ -77,8 +77,9 @@ class Page:
                 tx = x
             t = c.beginText(tx, base)
             t.setFont(font, size)
-            if char_space:
-                t.setCharSpace(char_space)
+            # Always set it: reportlab's character spacing outlives the text object, so a
+            # spaced-out heading would otherwise stretch every line drawn after it.
+            t.setCharSpace(char_space)
             t.textOut(ln)
             c.drawText(t)
             cy += leading

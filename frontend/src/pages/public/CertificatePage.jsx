@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, apiUrl } from '../../lib/api.js';
 import { useModal } from '../../components/Modal.jsx';
 import { useToast } from '../../components/Toasts.jsx';
+import ReportCard, { cardData } from '../../components/ReportCard.jsx';
 
 /** The old page was always light; force it while mounted. */
 export function useLightPage(bodyClass, title) {
@@ -72,6 +73,14 @@ export default function CertificatePage() {
           <p>{p.report_title}</p>
           <span className="badge">Report {p.cert_no}</span>
         </div>
+        <section className="cp-ecopy" aria-label="Certificate card, e-copy">
+          <ReportCard data={cardData(p)} />
+          <div className="cp-ecopy-acts">
+            <span className="cp-ecopy-tag">E-copy</span>
+            <Link className="btn btn-ghost" to={'/card/' + encodeURIComponent(p.cert_no) + (p.status === 'finished' ? '' : '?preview=1')}>Open card</Link>
+            <a className="btn btn-ghost" href={apiUrl(p.pdf_url) + '?download=1'}>Download PDF</a>
+          </div>
+        </section>
         <div className="cp-card">
           <div className="body">
             <h2 className="title">{p.description || '—'}</h2>

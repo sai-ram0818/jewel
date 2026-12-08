@@ -27,7 +27,11 @@ PUBLIC_BASE_URL = (os.getenv("PUBLIC_BASE_URL") or "http://localhost:5173").rstr
 UPLOAD_DIR = Path(os.getenv("UPLOAD_DIR") or DATA_DIR / "lab-uploads")
 STORE_UPLOAD_DIR = Path(os.getenv("STORE_UPLOAD_DIR") or DATA_DIR / "uploads")
 SQLITE_PATH = Path(os.getenv("SQLITE_PATH") or DATA_DIR / "sairam.db")
-SESSION_DAYS = 7
+# Sign-ins never time out on their own: each visit pushes the expiry forward again, so a
+# device stays signed in until its user signs out (or an admin removes it). 400 days is the
+# longest cookie lifetime browsers accept; only a device left unused that long is signed out.
+SESSION_DAYS = 400
+SESSION_REFRESH_SECONDS = 6 * 3600  # how often a visit renews the cookie / records "last seen"
 PG_POOL_MAX = int(os.getenv("PG_POOL_MAX", "20"))
 # Comma-separated list of browser origins allowed to call the API directly
 # (only needed when the frontend does NOT proxy /api through Vercel rewrites).

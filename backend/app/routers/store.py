@@ -8,8 +8,9 @@ from datetime import datetime, timedelta
 from fastapi import APIRouter, Depends, Request, Response
 
 from ..config import DEFAULT_CC, GOLD_RATES
-from ..deps import body, client_ip, create_store_session, destroy_store_session, require_store_admin
-from ..errors import HttpError, bad_request
+from ..deps import (STORE_COOKIE, body, client_ip, create_store_session, current_session_id, destroy_store_session,
+                    require_admin, require_store_admin)
+from ..errors import HttpError, bad_request, not_found
 from ..security import DUMMY_STORE_HASH, SlidingWindow, sha256, verify_store_password
 from ..services.mailer import MailError, send_login_code
 from ..store_db import now_iso, store, today
@@ -56,7 +57,7 @@ def admin_login(request: Request, response: Response, b: dict = Depends(body)):
         raise HttpError(401, "Invalid credentials. Only authorised admin accounts can sign in here.")
     store.run("UPDATE admins SET last_login_at = ? WHERE id = ?", now_iso(), admin["id"])
     log_event(request, email, True)
-    create_store_session(response, admin["id"])
+    create_store_session(request, response, admin["id"])
     return {"ok": True, "redirect": "/dashboard"}
 
 
@@ -130,7 +131,7 @@ def otp_verify(request: Request, response: Response, b: dict = Depends(body)):
         raise HttpError(401, "This account no longer has access.")
     store.run("UPDATE admins SET last_login_at = ? WHERE id = ?", now_iso(), admin["id"])
     log_event(request, email, True, None, "otp")
-    create_store_session(response, admin["id"])
+    create_store_session(request, response, admin["id"])
     return {"ok": True, "redirect": "/dashboard"}
 
 
@@ -143,6 +144,64 @@ def logout(request: Request, response: Response):
 @router.get("/me")
 def me(admin: dict = Depends(require_store_admin)):
     return {"me": admin}
+
+
+# ---------------------------------------------------------------- devices
+# Every sign-in is a "device". It stays signed in until its user signs out here (or from the
+# device itself), or an administrator removes it.
+DEVICE_COLS = "s.id, s.user_agent, s.ip, s.created_at, s.last_seen_at"
+
+
+def _devices(where: str, *args) -> list[dict]:
+    return store.all(f"""SELECT {DEVICE_COLS}, a.id AS admin_id, a.name AS admin_name, a.email AS admin_email
+                           FROM store_sessions s JOIN admins a ON a.id = s.subject_id
+                          WHERE s.role = 'admin' AND {where}
+                          ORDER BY COALESCE(s.last_seen_at, s.created_at) DESC""", *args)
+
+
+def _mark(rows: list[dict], request: Request) -> list[dict]:
+    cur = current_session_id(request)
+    return [{**r, "current": r["id"] == cur} for r in rows]
+
+
+def _sign_out_device(request: Request, response: Response, device_id: int, where: str = "1=1", *args) -> dict:
+    gone = store.run(f"DELETE FROM store_sessions WHERE id = ? AND {where}", device_id, *args)
+    if not gone:
+        raise not_found("That device is not signed in.")
+    current = device_id == current_session_id(request)
+    if current:
+        response.delete_cookie(STORE_COOKIE, path="/")
+    return {"ok": True, "signedOutThisDevice": current}
+
+
+@router.get("/devices")
+def my_devices(request: Request, admin: dict = Depends(require_store_admin)):
+    return {"devices": _mark(_devices("s.subject_id = ?", admin["id"]), request)}
+
+
+@router.delete("/devices/{device_id}")
+def sign_out_my_device(device_id: int, request: Request, response: Response, admin: dict = Depends(require_store_admin)):
+    return _sign_out_device(request, response, device_id, "subject_id = ?", admin["id"])
+
+
+# Administrators (lab role "admin") see and can remove every staff member's devices.
+@router.get("/admin/devices")
+def all_devices(request: Request, admin: dict = Depends(require_store_admin), _lab_admin: dict = Depends(require_admin)):
+    return {"devices": _mark(_devices("1=1"), request)}
+
+
+@router.delete("/admin/devices/{device_id}")
+def remove_device(device_id: int, request: Request, response: Response, admin: dict = Depends(require_store_admin),
+                  _lab_admin: dict = Depends(require_admin)):
+    return _sign_out_device(request, response, device_id)
+
+
+@router.post("/admin/admins/{admin_id}/sign-out-all")
+def sign_out_everywhere(admin_id: int, request: Request, admin: dict = Depends(require_store_admin),
+                        _lab_admin: dict = Depends(require_admin)):
+    """Remove every device of one staff member, except the one making this request."""
+    n = store.run("DELETE FROM store_sessions WHERE subject_id = ? AND id <> ?", admin_id, current_session_id(request) or 0)
+    return {"ok": True, "removed": n}
 
 
 @router.get("/dashboard")

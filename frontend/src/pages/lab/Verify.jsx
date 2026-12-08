@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { api, apiUrl } from '../../lib/api.js';
 import { Loading } from '../../components/Common.jsx';
-import { CertTabs } from './Certificates.jsx';
 
 export default function Verify() {
   const [code, setCode] = useState('');
@@ -16,7 +15,6 @@ export default function Verify() {
   const r = state && state.hit;
   return (
     <>
-      <CertTabs active="verify" />
       <div className="card verify-wrap">
         <div className="card-head"><h3>Verify a certificate</h3></div>
         <form onSubmit={submit} style={{ display: 'flex', gap: 8 }}>

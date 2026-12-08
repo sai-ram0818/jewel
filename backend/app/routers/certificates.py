@@ -19,6 +19,7 @@ from ..lib.description import DEFAULT_COMMENT, BuildError, build_description
 from ..lib.numbers import FilterError, parse_numbers_filter
 from ..lib.util import nil_if_empty, num_or_null, pagination, s, truthy
 from ..pdf.certificate import render_certificate_pdf, render_many
+from ..pdf.report import render_full_report_pdf
 from ..services import photos
 from ..services.certificates import create_certificate, pick_report_format
 from ..services.counters import next_counter_block
@@ -395,3 +396,49 @@ def staff_pdf(cid: int, request: Request, user: dict = Depends(require_auth)):
     data = render_certificate_pdf(c, lab, photo, cert_url(c["cert_no"]), request.query_params.get("print") == "1")
     return Response(data, media_type="application/pdf",
                     headers={"Content-Disposition": f'inline; filename="{c["cert_no"]}.pdf"'})
+
+
+# ------------------------------------------------------ full A4 report
+def _billing_for(cert: dict, customer: dict, lab: dict) -> dict:
+    """This certificate's line from its invoice; or, when it has not been invoiced yet, a
+    pro-forma line priced from the price list with the same GST rules Billing uses."""
+    inv = db.one("SELECT * FROM invoices WHERE lab_id = %s AND lines @> %s::jsonb ORDER BY id DESC LIMIT 1",
+                 [cert["lab_id"], json.dumps([{"certificate_id": cert["id"]}])])
+    if inv:
+        line = next((l for l in (inv["lines"] or []) if l.get("certificate_id") == cert["id"]), {})
+        amount = float(line.get("amount") or 0)
+        rate = float(inv["gst_rate"] or 0)
+        tax = amount * rate / 100
+        igst = float(inv["igst"] or 0) > 0
+        return {"number": inv["number"], "date": inv["date"], "status": inv["status"],
+                "description": line.get("description") or cert["cert_no"], "rate": line.get("rate") or amount,
+                "amount": amount, "gst_rate": rate, "cgst": 0 if igst else tax / 2, "sgst": 0 if igst else tax / 2,
+                "igst": tax if igst else 0, "total": amount + tax}
+    price = db.one("SELECT price FROM price_list WHERE lab_id = %s AND report_type = %s", [cert["lab_id"], cert["report_type"]])
+    amount = float(price["price"]) if price else 0.0
+    rate = 18.0
+    tax = amount * rate / 100
+    lab_state = str(lab.get("gstin") or "36").strip()[:2]
+    in_state = not customer.get("gst") or str(customer["gst"]).strip()[:2] == lab_state
+    return {"number": None, "date": None, "status": "pro-forma",
+            "description": f"{cert['cert_no']} — {cert.get('description') or cert['report_type']}",
+            "rate": amount, "amount": amount, "gst_rate": rate,
+            "cgst": tax / 2 if in_state else 0, "sgst": tax / 2 if in_state else 0, "igst": 0 if in_state else tax,
+            "total": amount + tax}
+
+
+@router.get("/certificates/{cid:int}/report.pdf")
+def full_report_pdf(cid: int, request: Request, user: dict = Depends(require_auth)):
+    """The A4 document handed over with the card: grading, client and invoice details."""
+    c = load_cert(user["lab_id"], cid)
+    lab = get_lab(user["lab_id"])
+    customer = db.one("SELECT * FROM customers WHERE id = %s", [c["customer_id"]]) or {}
+    photo = photos.get_photo(user["lab_id"], c["primary_photo_id"]) if c["primary_photo_id"] else None
+    document = db.one("SELECT number, received_at FROM documents WHERE id = %s", [c["document_id"]]) if c["document_id"] else None
+    grader = db.one("SELECT display_name FROM users WHERE id = %s", [c["finished_by"]]) if c.get("finished_by") else None
+    data = render_full_report_pdf(c, lab, photo, customer, _billing_for(c, customer, lab), cert_url(c["cert_no"]),
+                                  document=document, finished_by=grader and grader["display_name"])
+    disp = "attachment" if request.query_params.get("download") == "1" else "inline"
+    return Response(data, media_type="application/pdf",
+                    headers={"Content-Disposition": f'{disp}; filename="{c["cert_no"]}-report.pdf"'})
+

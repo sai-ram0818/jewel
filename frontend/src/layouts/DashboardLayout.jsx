@@ -13,35 +13,69 @@ export const useDash = () => useContext(DashCtx);
 export const useLab = () => useContext(DashCtx).lab;
 
 export const TITLES = {
-  overview: ['Overview', 'How the store looks right now'],
-  reception: ['Reception', 'Digital reception book: documents, deliveries & customers'],
-  photos: ['Upload photos', 'Shared photo library for the store'],
-  showcase: ['Showcase CMS', 'Manage the ornaments shown at the counter'],
-  customers: ['Customers', 'Every customer the store has a record for'],
-  inventory: ['Inventory', 'Hallmarked gold & certified diamonds in stock'],
-  activity: ['Staff activity', 'Security log of every admin sign-in attempt'],
-  lab: ['Lab overview', 'Certificates issued, in progress and due'],
+  overview: ['Dashboard', 'How the store looks right now'],
+  inventory: ['Dashboard', 'Hallmarked gold & certified diamonds in stock'],
+  lab: ['Dashboard', 'Certificates issued, in progress and due'],
   certs: ['Certificates', 'Every report the lab has issued'],
-  intake: ['Lab intake', 'Documents, receipts and job sheets'],
-  clients: ['Lab clients', 'Everyone who submits goods to the lab'],
-  verify: ['Verify', 'Check a certificate number or long code'],
+  verify: ['Certificates', 'Check a certificate number or long code'],
+  customers: ['Customers', 'Every customer the store has a record for'],
+  clients: ['Customers', 'Everyone who submits goods to the lab'],
+  reception: ['Reception', 'Digital reception book: documents, deliveries & customers'],
+  intake: ['Reception', 'Lab documents, receipts and job sheets'],
+  photos: ['Upload photos', 'Shared photo library for the store'],
+  'photo-inbox': ['Upload photos', 'Photos waiting to be attached to a certificate'],
+  showcase: ['Upload photos', 'Ornaments shown at the counter'],
   scan: ['Scan', 'Open a certificate from its QR code'],
-  estimator: ['Weight estimator', 'Diamond weight from its measurements'],
+  estimator: ['Diamond weight estimator', 'Diamond weight from its measurements'],
   reports: ['Reports', 'Issued certificates by day, type or staff'],
   billing: ['Billing', 'Price list and invoices'],
-  administration: ['Administration', 'Users, lab settings, lists and the audit log'],
-  'photo-inbox': ['Photo inbox', 'Photos waiting to be attached to a certificate'],
-  account: ['Account', 'Your lab sign-in details'],
+  account: ['Account', 'Your details, password and signed-in devices'],
+  administration: ['Administration', 'Users, devices, lab settings and logs'],
 };
+
+/* The whole sidebar. Pages that used to have their own menu entry now live as tabs
+   inside one of these items (`tabs`: [view, tab label]). */
+const NAV = [
+  ['CRM', [
+    { label: 'Dashboard', icon: 'overview', tabs: [['overview', 'Store'], ['lab', 'Certificate lab'], ['inventory', 'Inventory']] },
+    { label: 'Certificates', icon: 'cert', count: 'certs', tabs: [['certs', 'All certificates'], ['verify', 'Verify']] },
+    { label: 'Customers', icon: 'users', count: 'customers', tabs: [['customers', 'Store customers'], ['clients', 'Lab clients']] },
+  ]],
+  ['Front desk', [
+    { label: 'Reception', icon: 'tray', count: 'reception', tabs: [['reception', 'Store reception'], ['intake', 'Lab intake']] },
+    { label: 'Upload photos', icon: 'photo', tabs: [['photos', 'Photo library'], ['photo-inbox', 'Certificate photos'], ['showcase', 'Showcase']] },
+    { label: 'Scan', icon: 'scan', tabs: [['scan']] },
+    { label: 'Diamond weight estimator', icon: 'gemPlain', tabs: [['estimator']] },
+    { label: 'Reports', icon: 'chart', tabs: [['reports']] },
+    { label: 'Billing', icon: 'card', tabs: [['billing']] },
+  ]],
+  ['Settings', [
+    { label: 'Account', icon: 'account', tabs: [['account']] },
+    { label: 'Administration', icon: 'cog', tabs: [['administration']], adminOnly: true },
+  ]],
+];
+const viewPath = (v) => (v === 'overview' ? '/dashboard' : '/dashboard/' + v);
+const sectionOf = (view) => NAV.flatMap(([, items]) => items).find((it) => it.tabs.some(([v]) => v === view));
 const LAB_VIEWS = ['lab', 'certs', 'intake', 'clients', 'verify', 'scan', 'estimator', 'reports', 'billing',
   'administration', 'photo-inbox', 'account'];
 
-function NavItem({ to, icon, label, count, end, hidden }) {
-  if (hidden) return null;
+function NavItem({ item, active, count }) {
   return (
-    <NavLink to={to} end={end} className={({ isActive }) => (isActive ? 'active' : '')}>
-      <Icon name={icon} />{label}{count !== undefined && <span className="nav-count">{count || ''}</span>}
-    </NavLink>
+    <Link to={viewPath(item.tabs[0][0])} className={active ? 'active' : ''} aria-current={active ? 'page' : undefined}>
+      <Icon name={item.icon} />{item.label}{item.count && <span className="nav-count">{count || ''}</span>}
+    </Link>
+  );
+}
+
+/* Tabs across the top of a sidebar item that groups several pages. */
+function SubNav({ section, view }) {
+  if (!section || section.tabs.length < 2) return null;
+  return (
+    <nav className="subnav" aria-label={section.label}>
+      {section.tabs.map(([v, label]) => (
+        <NavLink key={v} to={viewPath(v)} end className={() => (v === view ? 'active' : '')}>{label}</NavLink>
+      ))}
+    </nav>
   );
 }
 
@@ -123,6 +157,7 @@ export default function DashboardLayout() {
   const seg = location.pathname.replace(/^\/dashboard\/?/, '').split('/')[0] || 'overview';
   const name = TITLES[seg] ? seg : 'overview';
   const isLab = LAB_VIEWS.includes(name);
+  const section = sectionOf(name);
 
   useEffect(() => {
     document.title = `${TITLES[name][0]} · Sairam Jewelers`;
@@ -175,27 +210,14 @@ export default function DashboardLayout() {
             <span><strong>Sairam</strong><em>Jewelers</em></span>
           </Link>
           <nav className="nav" aria-label="Main">
-            <p className="nav-label">Menu</p>
-            <NavItem to="/dashboard" end icon="overview" label="Overview" />
-            <NavItem to="/dashboard/inventory" icon="gemFull" label="Inventory" />
-            <NavItem to="/dashboard/reception" icon="tray" label="Reception" count={counts.reception} />
-            <NavItem to="/dashboard/photos" icon="photo" label="Upload photos" count={counts.photos} />
-            <NavItem to="/dashboard/showcase" icon="bag" label="Showcase CMS" count={counts.showcase} />
-            <NavItem to="/dashboard/customers" icon="users" label="Customers" count={counts.customers} />
-            <NavItem to="/dashboard/activity" icon="activity" label="Staff activity" />
-
-            <p className="nav-label">Certificate lab</p>
-            <NavItem to="/dashboard/lab" icon="overview" label="Lab overview" />
-            <NavItem to="/dashboard/certs" icon="cert" label="Certificates" count={counts.certs} />
-            <NavItem to="/dashboard/intake" icon="tray" label="Lab intake" count={counts.docs} />
-            <NavItem to="/dashboard/clients" icon="usersLab" label="Lab clients" count={counts.clients} />
-            <NavItem to="/dashboard/photo-inbox" icon="inbox" label="Photo inbox" />
-            <NavItem to="/dashboard/verify" icon="shieldCheck" label="Verify" />
-            <NavItem to="/dashboard/scan" icon="scan" label="Scan" />
-            <NavItem to="/dashboard/estimator" icon="gemPlain" label="Weight estimator" />
-            <NavItem to="/dashboard/reports" icon="chart" label="Reports" />
-            <NavItem to="/dashboard/billing" icon="card" label="Billing" />
-            <NavItem to="/dashboard/administration" icon="cog" label="Administration" hidden={!!lab.me && !isLabAdmin} />
+            {NAV.map(([group, items]) => (
+              <div className="nav-group" key={group}>
+                <p className="nav-label">{group}</p>
+                {items.filter((it) => !(it.adminOnly && lab.me && !isLabAdmin)).map((it) => (
+                  <NavItem key={it.label} item={it} active={it === section} count={counts[it.count]} />
+                ))}
+              </div>
+            ))}
           </nav>
           <div className="sidebar-card">
             <p className="sc-eyebrow">Today&apos;s gold · 22K</p>
@@ -228,7 +250,7 @@ export default function DashboardLayout() {
                   <div className="menu-head">{me && <><strong>{me.name}</strong>{me.email}</>}</div>
                   {lab.me && (
                     <button type="button" role="menuitem" onClick={() => navigate('/dashboard/account')}>
-                      <Icon name="account" />Lab account
+                      <Icon name="account" />Account &amp; devices
                     </button>
                   )}
                   <button type="button" role="menuitem" onClick={logout}>
@@ -240,6 +262,7 @@ export default function DashboardLayout() {
           </header>
 
           <main className="content">
+            <SubNav section={section} view={name} />
             <section className="view active" data-panel={name} key={name}>
               {isLab ? <div className="lab-mount" data-lab={name}>{content}</div> : content}
             </section>

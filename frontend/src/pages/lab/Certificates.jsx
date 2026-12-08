@@ -53,16 +53,6 @@ function cell(c, key) {
   }
 }
 
-export function CertTabs({ active }) {
-  const nav = useNavigate();
-  return (
-    <div className="tabs">
-      <button aria-selected={String(active === 'all')} onClick={() => nav('/dashboard/certs')}>All certificates</button>
-      <button aria-selected={String(active === 'verify')} onClick={() => nav('/dashboard/verify')}>Verify</button>
-    </div>
-  );
-}
-
 function NewCertificate({ close }) {
   const toast = useToast();
   const nav = useNavigate();
@@ -241,7 +231,6 @@ export default function Certificates() {
 
   return (
     <>
-      <CertTabs active="all" />
       <div className="page-head"><h2>Certificates</h2><span className="count">{data ? data.total + ' found' : error ? '' : '…'}</span>
         <span className="spacer" />
         <div className="page-actions">

@@ -13,10 +13,10 @@ body.cert-public { background: var(--bg); color: var(--text); font-family: var(-
 @media (max-width: 760px) { .cert-page .cp-card { grid-template-columns: 1fr; } }
 .cert-page .body { padding: 26px 28px; }
 .cert-page .title { font-family: var(--font-display); font-size: 22px; line-height: 1.35; margin: 0 0 18px; }
-.cert-page dl { margin: 0; }
+.cert-page .cp-card dl { margin: 0; }
 .cert-page .row { display: grid; grid-template-columns: 150px 1fr; gap: 12px; padding: 10px 0; border-top: 1px solid var(--border); }
-.cert-page dt { color: var(--muted); font-size: 11px; letter-spacing: .1em; text-transform: uppercase; margin: 2px 0 0; }
-.cert-page dd { margin: 0; font-size: 15px; }
+.cert-page .cp-card dt { color: var(--muted); font-size: 11px; letter-spacing: .1em; text-transform: uppercase; margin: 2px 0 0; }
+.cert-page .cp-card dd { margin: 0; font-size: 15px; }
 .cert-page .weight dd { font-family: var(--font-display); font-size: 20px; font-weight: 600; color: var(--gold-ink); }
 .cert-page .side { background: var(--bg); border-left: 1px solid var(--border); padding: 20px;
   display: flex; flex-direction: column; gap: 14px; align-items: center; }
@@ -28,7 +28,7 @@ body.cert-public { background: var(--bg); color: var(--text); font-family: var(-
 .cert-page .btn-primary { background: var(--gold); color: var(--on-gold); }
 .cert-page .btn-ghost { border: 1px solid var(--border-strong); color: var(--text); }
 .cert-page .codes { text-align: center; color: var(--faint); font-size: 11px; word-break: break-all; }
-.cert-page footer { margin-top: 26px; color: var(--muted); font-size: 11.5px; text-align: center; line-height: 1.6; }
+.cert-page .wrap > footer { margin-top: 26px; color: var(--muted); font-size: 11.5px; text-align: center; line-height: 1.6; }
 .cert-page.cert-missing { text-align: center; padding: 14vh 20px; }
 .cert-page.cert-missing h1 { font-weight: 600; }
 .cert-page.cert-missing p { color: var(--muted); }

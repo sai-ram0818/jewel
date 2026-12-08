@@ -7,7 +7,6 @@ import Reception from './pages/store/Reception.jsx';
 import Photos from './pages/store/Photos.jsx';
 import Showcase from './pages/store/Showcase.jsx';
 import Customers from './pages/store/Customers.jsx';
-import Activity from './pages/store/Activity.jsx';
 import LabOverview from './pages/lab/LabOverview.jsx';
 import Certificates from './pages/lab/Certificates.jsx';
 import Finish from './pages/lab/Finish.jsx';
@@ -24,6 +23,7 @@ import Account from './pages/lab/Account.jsx';
 import CertificatePage from './pages/public/CertificatePage.jsx';
 import VerifyReport from './pages/public/VerifyReport.jsx';
 import ReportCard from './components/ReportCard.jsx';
+import CardPage from './pages/public/CardPage.jsx';
 
 /* Old server paths (bookmarks, printed QR codes) keep working. */
 function Legacy({ to }) {
@@ -47,6 +47,7 @@ export default function App() {
     <Routes>
       <Route path="/" element={<Login />} />
       <Route path="/cert/:certNo" element={<CertificatePage />} />
+      <Route path="/card/:certNo" element={<CardPage />} />
       <Route path="/verify-report" element={<VerifyReport />} />
       <Route path="/sample-card" element={<div className="rc-page"><ReportCard /></div>} />
       {Object.entries(LEGACY).map(([from, to]) => (
@@ -63,7 +64,7 @@ export default function App() {
         <Route path="photos" element={<Photos />} />
         <Route path="showcase" element={<Showcase />} />
         <Route path="customers" element={<Customers />} />
-        <Route path="activity" element={<Activity />} />
+        <Route path="activity" element={<Navigate replace to="/dashboard/administration?tab=activity" />} />
         <Route path="lab" element={<LabOverview />} />
         <Route path="certs" element={<Certificates />} />
         <Route path="certs/finish/:id" element={<Finish />} />

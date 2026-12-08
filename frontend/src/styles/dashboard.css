@@ -34,6 +34,17 @@
 .nav a.active::before { content: ''; position: absolute; left: -18px; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0; background: var(--gold-2); }
 .nav-count { margin-left: auto; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--surface-3); color: var(--muted); }
 .nav-count:empty { display: none; }
+.nav-group { display: flex; flex-direction: column; gap: 4px; }
+.nav-group + .nav-group { margin-top: 14px; }
+
+/* Tabs for a sidebar item that groups several pages (Dashboard, Customers, Reception, ...). */
+.subnav { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin: 0 0 20px; }
+.subnav a {
+  padding: 10px 16px; font-size: 14px; font-weight: 600; color: var(--muted); text-decoration: none;
+  border-bottom: 2px solid transparent; margin-bottom: -1px; transition: color .15s, border-color .15s;
+}
+.subnav a:hover { color: var(--text); }
+.subnav a.active { color: var(--text); border-bottom-color: var(--gold); }
 
 .sidebar-card {
   margin-top: auto;
@@ -352,3 +363,16 @@
   .card { padding: 18px 16px; }
   .table-wrap { margin: 0 -16px; padding: 0 16px; }
 }
+
+/* Signed-in devices (Account, Administration) */
+.device-groups { display: grid; gap: 18px; }
+.device-person { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.device-person > span:first-child { display: flex; flex-direction: column; margin-right: auto; }
+.device-person small { color: var(--muted); font-size: 12px; }
+.device-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+.device-list li { display: flex; align-items: center; gap: 14px; padding: 12px 14px; }
+.device-list li + li { border-top: 1px solid var(--border); }
+.device-main { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-right: auto; min-width: 0; }
+.device-main small { flex-basis: 100%; color: var(--muted); font-size: 12px; }
+.device-seen { color: var(--muted); font-size: 12px; white-space: nowrap; }
+@media (max-width: 640px) { .device-seen { display: none; } }

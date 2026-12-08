@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, apiForm, apiUrl } from '../../lib/api.js';
 import { num } from '../../lib/format.js';
 import Combo from '../../components/Combo.jsx';
+import ReportCard, { cardData } from '../../components/ReportCard.jsx';
 import { ModalFrame, useModal } from '../../components/Modal.jsx';
 import { useToast } from '../../components/Toasts.jsx';
 import { Empty, Loading, StatusPill } from '../../components/Common.jsx';
@@ -155,6 +156,11 @@ function FinishForm({ data }) {
   }
 
   const certHref = '/cert/' + encodeURIComponent(c.cert_no);
+  const isFinished = !!result || c.status === 'finished';
+  const cardHref = '/card/' + encodeURIComponent(c.cert_no) + '?print=1' + (isFinished ? '' : '&preview=1');
+  const reportPdf = apiUrl(`/api/certificates/${c.id}/report.pdf`);
+  // The card as it will print, straight from what is typed above (unsaved edits included).
+  const live = cardData({ ...c, ...f, photo_url: photo && photo.url + (photoV ? '?v=' + photoV : '') });
   return (
     <>
       <div className="finish-head">
@@ -177,9 +183,10 @@ function FinishForm({ data }) {
           <h3>Certificate Finished!</h3>
           <p className="short">Short code: {result.serial_no} · {result.cert_no}</p>
           <div className="acts">
-            <a className="btn-mini gold" href={'/cert/' + encodeURIComponent(result.cert_no)} target="_blank" rel="noopener noreferrer">View certificate</a>
-            <a className="btn-mini" href={apiUrl(result.pdf_url) + '?download=1'} target="_blank" rel="noopener noreferrer">Download PDF</a>
-            <a className="btn-mini" href={apiUrl(`/api/certificates/${c.id}/pdf?print=1`)} target="_blank" rel="noopener noreferrer">Print</a>
+            <a className="btn-mini gold" href={'/card/' + encodeURIComponent(result.cert_no) + '?print=1'} target="_blank" rel="noopener noreferrer">Print card</a>
+            <a className="btn-mini" href={'/cert/' + encodeURIComponent(result.cert_no)} target="_blank" rel="noopener noreferrer">E-copy</a>
+            <a className="btn-mini" href={reportPdf + '?download=1'} target="_blank" rel="noopener noreferrer">Full report PDF</a>
+            <a className="btn-mini" href={apiUrl(result.pdf_url) + '?download=1'} target="_blank" rel="noopener noreferrer">Certificate PDF</a>
             <button className="btn-mini" onClick={whatsapp}>Send on WhatsApp</button>
             <button className="btn-mini" onClick={() => nav('/dashboard/certs?new=1')}>New certificate</button>
             <button className="btn-mini" onClick={() => setResult(null)}>Edit again</button>
@@ -252,6 +259,22 @@ function FinishForm({ data }) {
             <button className="btn-mini wand" style={{ marginTop: 14 }} disabled={busy === 'wand'} onClick={wand}>✦ Magic wand</button>
           </div>
         </div>
+      </div>
+
+      <div className="card card-preview">
+        <div className="card-head">
+          <h3>Certificate card</h3>
+          <span className={`pill ${isFinished ? 'pill-green' : 'pill-gold'}`}>{isFinished ? 'Issued' : 'Preview, updates as you type'}</span>
+          <span style={{ flex: 1 }} />
+          <div className="page-actions">
+            <a className="btn-mini" href={cardHref} target="_blank" rel="noopener noreferrer"
+              title={isFinished ? 'Print the physical card' : 'Prints the last saved draft'}>Print card</a>
+            <a className="btn-mini" href={certHref + (isFinished ? '' : '?preview=1')} target="_blank" rel="noopener noreferrer">E-copy</a>
+            <a className="btn-mini" href={reportPdf} target="_blank" rel="noopener noreferrer">Full report PDF</a>
+          </div>
+        </div>
+        <div className="card-preview-stage"><ReportCard data={live} /></div>
+        <p className="f-hint">The customer gets three things with the same report number: this card (printed), its e-copy online, and the full report PDF with the invoice.</p>
       </div>
     </>
   );

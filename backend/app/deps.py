@@ -16,7 +16,7 @@ from urllib.parse import parse_qsl
 from fastapi import Depends, Request, Response
 
 from . import db
-from .config import PROD, SESSION_DAYS
+from .config import PROD, SESSION_DAYS, SESSION_REFRESH_SECONDS
 from .errors import forbidden, unauthorized
 from .security import hash_lab_password, new_token, sha256
 from .store_db import now_iso, store
@@ -56,11 +56,19 @@ def _set_cookie(response: Response, name: str, token: str) -> None:
 
 
 # ----------------------------------------------------------- store side
-def create_store_session(response: Response, admin_id: int) -> None:
+def _expiry_ms() -> int:
+    return int(time.time() * 1000) + SESSION_DAYS * 86_400_000
+
+
+def create_store_session(request: Request, response: Response, admin_id: int) -> None:
+    """A new signed-in device. It stays signed in until its user signs out or an admin removes it."""
     token = new_token()
+    now = now_iso()
     store.run(
-        "INSERT INTO store_sessions (token_hash, role, subject_id, created_at, expires_ms) VALUES (?, ?, ?, ?, ?)",
-        sha256(token), "admin", admin_id, now_iso(), int(time.time() * 1000) + SESSION_DAYS * 86_400_000,
+        """INSERT INTO store_sessions (token_hash, role, subject_id, created_at, expires_ms, user_agent, ip, last_seen_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+        sha256(token), "admin", admin_id, now, _expiry_ms(),
+        (request.headers.get("user-agent") or "")[:300], client_ip(request), now,
     )
     _set_cookie(response, STORE_COOKIE, token)
 
@@ -73,7 +81,7 @@ def destroy_store_session(request: Request, response: Response) -> None:
 
 
 def store_principal(request: Request) -> dict | None:
-    """The signed-in store admin, or None. Cached on request.state."""
+    """The signed-in store admin, or None. Cached on request.state (with the session row)."""
     if hasattr(request.state, "store_admin"):
         return request.state.store_admin
     admin = None
@@ -86,14 +94,42 @@ def store_principal(request: Request) -> dict | None:
             else:
                 a = store.get("SELECT id, email, name, created_at, last_login_at FROM admins WHERE id = ?", s["subject_id"])
                 admin = {"role": "admin", **a} if a else None
+                if admin:
+                    request.state.store_session = s
     request.state.store_admin = admin
     return admin
 
 
-def require_store_admin(request: Request) -> dict:
+def _keep_alive(request: Request, response: Response) -> None:
+    """Slide the session forward (server expiry + cookie), at most every few hours, so a device
+    that keeps being used is never signed out. Also records when/where it was last seen."""
+    s = getattr(request.state, "store_session", None)
+    token = request.cookies.get(STORE_COOKIE)
+    if not s or not token:
+        return
+    last = s.get("last_seen_at") or s.get("created_at") or ""
+    try:
+        age = time.time() - datetime.fromisoformat(last.replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        age = SESSION_REFRESH_SECONDS
+    if age < SESSION_REFRESH_SECONDS:
+        return
+    store.run("UPDATE store_sessions SET expires_ms = ?, last_seen_at = ?, ip = ?, user_agent = COALESCE(NULLIF(?, ''), user_agent) "
+              "WHERE token_hash = ?", _expiry_ms(), now_iso(), client_ip(request),
+              (request.headers.get("user-agent") or "")[:300], s["token_hash"])
+    _set_cookie(response, STORE_COOKIE, token)
+
+
+def current_session_id(request: Request) -> int | None:
+    s = getattr(request.state, "store_session", None)
+    return s["id"] if s else None
+
+
+def require_store_admin(request: Request, response: Response) -> dict:
     p = store_principal(request)
     if not p:
         raise unauthorized("Please sign in to continue.")
+    _keep_alive(request, response)
     return p
 
 

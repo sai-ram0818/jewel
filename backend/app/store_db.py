@@ -310,9 +310,21 @@ class StoreDB:
                     self._local.conn = None
 
 
+def _has_column(s: "StoreDB", table: str, column: str) -> bool:
+    return bool(s.get("SELECT 1 AS x FROM information_schema.columns "
+                      "WHERE table_schema = current_schema() AND table_name = ? AND column_name = ?", table, column))
+
+
 def init_store(s: "StoreDB") -> None:
     """Create the store tables (idempotent) and seed admins / demo products."""
     s.exec(SCHEMA)
+    # Devices: each sign-in session gets a public id and what it was opened from.
+    if not _has_column(s, "store_sessions", "id"):
+        s.exec("ALTER TABLE store_sessions ADD COLUMN id BIGSERIAL UNIQUE")
+    s.exec("""ALTER TABLE store_sessions ADD COLUMN IF NOT EXISTS user_agent TEXT;
+              ALTER TABLE store_sessions ADD COLUMN IF NOT EXISTS ip TEXT;
+              ALTER TABLE store_sessions ADD COLUMN IF NOT EXISTS last_seen_at TEXT;
+              CREATE INDEX IF NOT EXISTS idx_store_sessions_subject ON store_sessions(subject_id);""")
     s.run("DELETE FROM store_sessions WHERE role <> 'admin'")
     s.run("DELETE FROM login_events WHERE role <> 'admin'")
 

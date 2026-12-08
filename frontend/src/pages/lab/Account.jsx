@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { api } from '../../lib/api.js';
 import { useToast } from '../../components/Toasts.jsx';
 import { useLab } from '../../layouts/DashboardLayout.jsx';
+import Devices from '../../components/Devices.jsx';
 
 export default function Account() {
   const toast = useToast();
@@ -25,6 +26,7 @@ export default function Account() {
     } catch (e) { toast(e.message, 'error'); }
   }
   return (
+    <>
     <div className="grid-2">
       <div className="card"><div className="card-head"><h3>Your details</h3></div>
         <label className="f-label" htmlFor="acName">Display name</label>
@@ -42,5 +44,11 @@ export default function Account() {
         </form>
       </div>
     </div>
+    <div className="card" style={{ marginTop: 16 }}>
+      <div className="card-head"><h3>Signed-in devices</h3>
+        <span className="muted">Each device stays signed in until you sign it out</span></div>
+      <Devices />
+    </div>
+    </>
   );
 }

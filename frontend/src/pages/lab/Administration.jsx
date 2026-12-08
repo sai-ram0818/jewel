@@ -1,11 +1,14 @@
 /* Administration: users, lab settings, reference lists, comment templates, audit log. */
 import { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { api } from '../../lib/api.js';
 import { labDateTime } from '../../lib/format.js';
 import { ModalFrame, useModal } from '../../components/Modal.jsx';
 import { useToast } from '../../components/Toasts.jsx';
 import { Empty, Loading } from '../../components/Common.jsx';
 import { useLab } from '../../layouts/DashboardLayout.jsx';
+import Devices from '../../components/Devices.jsx';
+import Activity from '../store/Activity.jsx';
 
 const ROLES = ['admin', 'staff', 'grader'];
 
@@ -199,11 +202,23 @@ function AuditTab() {
   );
 }
 
-const TABS = [['users', 'Users', UsersTab], ['lab', 'Lab settings', LabTab], ['lists', 'Lists', ListsTab], ['comments', 'Comment templates', CommentsTab], ['audit', 'Audit log', AuditTab]];
+function DevicesTab() {
+  return (
+    <div className="card"><div className="card-head"><h3>Signed-in devices</h3>
+      <span className="muted">Remove a device to sign it out straight away</span></div>
+      <Devices everyone />
+    </div>
+  );
+}
+
+const TABS = [['users', 'Users', UsersTab], ['devices', 'Devices', DevicesTab], ['activity', 'Sign-in activity', Activity],
+  ['lab', 'Lab settings', LabTab], ['lists', 'Lists', ListsTab], ['comments', 'Comment templates', CommentsTab], ['audit', 'Audit log', AuditTab]];
 
 export default function Administration() {
   const { me } = useLab();
-  const [tab, setTab] = useState('users');
+  const [sp, setSp] = useSearchParams();
+  const tab = TABS.some((t) => t[0] === sp.get('tab')) ? sp.get('tab') : 'users';
+  const setTab = (k) => setSp(k === 'users' ? {} : { tab: k }, { replace: true });
   if (me.role !== 'admin') return <Empty title="Administrators only" note="Ask an admin for access." />;
   const Body = TABS.find((t) => t[0] === tab)[2];
   return (

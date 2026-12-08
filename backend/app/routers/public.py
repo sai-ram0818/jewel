@@ -4,8 +4,13 @@ customer phone numbers never appear in a public payload. The HTML pages
 (/cert/:no, /verify-report) are React routes on the frontend now."""
 from __future__ import annotations
 
+import re
+
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, Response
+from reportlab.graphics import renderSVG
+from reportlab.graphics.barcode.qr import QrCodeWidget
+from reportlab.graphics.shapes import Drawing
 
 from .. import db
 from ..config import PUBLIC_BASE_URL
@@ -95,6 +100,22 @@ def public_pdf(cert_no: str, request: Request):
     disp = "attachment" if request.query_params.get("download") == "1" else "inline"
     return Response(data, media_type="application/pdf", headers={
         "Content-Disposition": f'{disp}; filename="{c["cert_no"]}.pdf"', "Cache-Control": "public, max-age=120"})
+
+
+@router.get("/certificates/{cert_no}/qr.svg")
+def certificate_qr(cert_no: str, request: Request):
+    """QR code (SVG) of a certificate's public page, for the wallet card and its e-copy.
+    Encodes only our own URL for that number, so it needs no lookup."""
+    _limit(request, "qr", 240)
+    code = re.sub(r"[^A-Za-z0-9-]", "", s(cert_no))[:40]
+    if not code:
+        raise not_found("Certificate not found")
+    widget = QrCodeWidget(f"{PUBLIC_BASE_URL}/cert/{code}", barBorder=0)
+    x0, y0, x1, y1 = widget.getBounds()
+    d = Drawing(200, 200, transform=[200 / (x1 - x0), 0, 0, 200 / (y1 - y0), 0, 0])
+    d.add(widget)
+    return Response(renderSVG.drawToString(d), media_type="image/svg+xml",
+                    headers={"Cache-Control": "public, max-age=86400"})
 
 
 @router.get("/verify")
