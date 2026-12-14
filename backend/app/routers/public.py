@@ -111,12 +111,13 @@ def certificate_qr(cert_no: str, request: Request):
     code = re.sub(r"[^A-Za-z0-9-]", "", s(cert_no))[:40]
     if not code:
         raise not_found("Certificate not found")
-    widget = QrCodeWidget(f"{PUBLIC_BASE_URL}/cert/{code}", barBorder=0)
+    row = db.one("SELECT qr_url FROM certificates WHERE upper(cert_no) = upper(%s) AND deleted_at IS NULL", [code])
+    widget = QrCodeWidget((row and row.get("qr_url")) or f"{PUBLIC_BASE_URL}/cert/{code}", barBorder=0)
     x0, y0, x1, y1 = widget.getBounds()
     d = Drawing(200, 200, transform=[200 / (x1 - x0), 0, 0, 200 / (y1 - y0), 0, 0])
     d.add(widget)
     return Response(renderSVG.drawToString(d), media_type="image/svg+xml",
-                    headers={"Cache-Control": "public, max-age=86400"})
+                    headers={"Cache-Control": "public, max-age=60"})
 
 
 @router.get("/verify")

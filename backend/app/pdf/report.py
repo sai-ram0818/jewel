@@ -62,6 +62,7 @@ def _kv(p: Page, x, y, label, value, width, bold=False) -> float:
 
 def render_full_report_pdf(cert: dict, lab: dict, photo: dict | None, customer: dict, billing: dict,
                            public_url: str, document: dict | None = None, finished_by: str | None = None) -> bytes:
+    public_url = cert.get("qr_url") or public_url
     buf = io.BytesIO()
     c = Canvas(buf, pagesize=(W, H))
     c.setTitle(f"{cert['cert_no']} - full report")

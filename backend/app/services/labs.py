@@ -38,7 +38,8 @@ BADGE_MIME = {"image/png": "png", "image/jpeg": "jpg"}  # formats reportlab can 
 
 def ensure_lab_columns() -> None:
     db.execute("""ALTER TABLE labs ADD COLUMN IF NOT EXISTS member_badge_key text;
-                  ALTER TABLE labs ADD COLUMN IF NOT EXISTS member_badge_text text""")
+                  ALTER TABLE labs ADD COLUMN IF NOT EXISTS member_badge_text text;
+                  ALTER TABLE certificates ADD COLUMN IF NOT EXISTS qr_url text""")
     invalidate_lab()
 
 

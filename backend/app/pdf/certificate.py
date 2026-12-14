@@ -157,6 +157,7 @@ def draw_certificate(c: Canvas, cert: dict, lab: dict, photo: dict | None = None
                color=T.faint, align="center")
 
     # ---- QR + codes under the photo
+    public_url = cert.get("qr_url") or public_url
     if public_url:
         try:
             p.qr(public_url, photo_x + photo_w - 74, photo_top + photo_h + 12, 68, light=T.bg)

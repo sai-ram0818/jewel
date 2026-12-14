@@ -9,6 +9,9 @@ from urllib.parse import quote
 from fastapi import APIRouter, Depends, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, Response
+from reportlab.graphics import renderSVG
+from reportlab.graphics.barcode.qr import QrCodeWidget
+from reportlab.graphics.shapes import Drawing
 
 from .. import db
 from ..config import PUBLIC_BASE_URL
@@ -204,7 +207,7 @@ def edit_data(cid: int, user: dict = Depends(require_auth)):
         "certificate": {
             **{k: c[k] for k in ("id", "cert_no", "long_code", "alpax_code", "serial_no", "report_type", "status",
                                  "description", "shape_cut", "total_est_weight", "color", "clarity", "comments",
-                                 "report_format", "weight_g", "finished_at")},
+                                 "report_format", "weight_g", "finished_at", "qr_url")},
             "customer": {"id": c["customer_id"], "name": c["customer_name"], "phone": c["customer_phone"], "code": c["customer_code"]},
             "finished_at_display": format_date_time(c["finished_at"]),
             "public_url": cert_url(c["cert_no"]),
@@ -221,7 +224,17 @@ def edit_data(cid: int, user: dict = Depends(require_auth)):
 
 
 # ------------------------------------------------------------ draft save
-EDITABLE = ("description", "shape_cut", "total_est_weight", "color", "clarity", "comments", "report_format")
+EDITABLE = ("description", "shape_cut", "total_est_weight", "color", "clarity", "comments", "report_format", "qr_url")
+
+
+def clean_qr_url(v) -> str | None:
+    """Custom link for the card's QR code: blank (use the e-copy page) or an http(s) URL."""
+    v = s(v)
+    if not v:
+        return None
+    if not re.match(r"^https?://\S+$", v, re.I) or len(v) > 1000:
+        raise bad_request("QR link must be a full web address starting with http:// or https://")
+    return v
 
 
 @router.patch("/certificates/{cid:int}")
@@ -231,7 +244,7 @@ def save_draft(cid: int, b: dict = Depends(body), user: dict = Depends(require_a
     for col in EDITABLE:
         if col in b:
             sets.append(f"{col} = %s")
-            params.append(nil_if_empty(b.get(col)))
+            params.append(clean_qr_url(b.get(col)) if col == "qr_url" else nil_if_empty(b.get(col)))
     if "builder_state" in b:
         sets.append("builder_state = %s")
         params.append(json.dumps(b.get("builder_state") or {}))
@@ -253,6 +266,7 @@ def finish(cid: int, b: dict = Depends(body), user: dict = Depends(require_auth)
         raise bad_request("Description is required (at least 10 characters)")
     if not report_format:
         raise bad_request("Report format is required")
+    qr_url = clean_qr_url(b["qr_url"]) if "qr_url" in b else c.get("qr_url")
     shape_cut, total_est = s(b.get("shape_cut")), s(b.get("total_est_weight"))
     color, clarity = s(b.get("color")), s(b.get("clarity"))
     warnings = [msg for val, msg in ((shape_cut, "Shape / Cut is empty"), (total_est, "Total estimated weight is empty"),
@@ -264,13 +278,13 @@ def finish(cid: int, b: dict = Depends(body), user: dict = Depends(require_auth)
         updated = conn.execute(
             """UPDATE certificates
                   SET description = %s, shape_cut = %s, total_est_weight = %s, color = %s, clarity = %s,
-                      comments = %s, report_format = %s, status = 'finished',
+                      comments = %s, report_format = %s, qr_url = %s, status = 'finished',
                       finished_at = COALESCE(finished_at, now()), finished_by = %s,
                       builder_state = COALESCE(%s::jsonb, builder_state),
                       pdf_cache_key = NULL, updated_at = now()
                 WHERE id = %s RETURNING *""",
             [description, nil_if_empty(shape_cut), nil_if_empty(total_est), nil_if_empty(color), nil_if_empty(clarity),
-             nil_if_empty(b.get("comments")), report_format, user["id"],
+             nil_if_empty(b.get("comments")), report_format, qr_url, user["id"],
              json.dumps(b["builder_state"]) if b.get("builder_state") else None, c["id"]],
         ).fetchone()
         conn.execute("UPDATE customers SET last_report_format_used = %s, updated_at = now() WHERE id = %s",
@@ -443,3 +457,19 @@ def full_report_pdf(cid: int, request: Request, user: dict = Depends(require_aut
     return Response(data, media_type="application/pdf",
                     headers={"Content-Disposition": f'{disp}; filename="{c["cert_no"]}-report.pdf"'})
 
+
+
+# ------------------------------------------------------- custom QR codes
+@router.post("/qr")
+def make_qr(b: dict = Depends(body), user: dict = Depends(require_auth)):
+    """CMS tool: a QR code (SVG) for any link or text the lab types in."""
+    text = s(b.get("text"))
+    if not text:
+        raise bad_request("Enter a link or text to encode")
+    if len(text) > 1000:
+        raise bad_request("That is too long for a QR code (max 1000 characters)")
+    widget = QrCodeWidget(text, barBorder=2)
+    x0, y0, x1, y1 = widget.getBounds()
+    d = Drawing(400, 400, transform=[400 / (x1 - x0), 0, 0, 400 / (y1 - y0), 0, 0])
+    d.add(widget)
+    return {"svg": renderSVG.drawToString(d)}

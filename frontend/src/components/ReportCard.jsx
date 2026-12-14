@@ -53,16 +53,20 @@ const Flow = ({ label, children }) => (
   <p className="rc-flow"><span className="rc-lbl">{label}</span><span className="rc-colon">: </span>{children}</p>
 );
 
-export default function ReportCard({ data, logo = '/img/logo.svg', brand = ['SAIRAM', 'JEWELERS', 'CERTIFICATION'] }) {
+/* qr: draw the verify QR (the printed card). The e-copy and the sample card have none.
+   The sample card (no data) carries no lab name either. */
+export default function ReportCard({ data, logo = '/img/logo.svg', brand, qr = true }) {
   const d = data || SAMPLE;
+  const isSample = !data;
+  brand = brand || (isSample ? [] : ['SAIRAM', 'JEWELERS', 'CERTIFICATION']);
   const verifyUrl = d.verifyUrl || `${window.location.origin}/cert/${encodeURIComponent(d.reportNo)}`;
   const terms = d.termsUrl || `${window.location.host}/terms`;
   return (
     <div className="rc-card">
       <header className="rc-head">
         <img className="rc-logo" src={logo} alt="" />
-        <div className="rc-brand">{brand.map((l) => <span key={l}>{l}</span>)}</div>
-        {d.reportNo && <img className="rc-qr" src={apiUrl(`/api/public/certificates/${encodeURIComponent(d.reportNo)}/qr.svg`)} alt={`Scan to verify: ${verifyUrl}`} />}
+        {brand.length > 0 && <div className="rc-brand">{brand.map((l) => <span key={l}>{l}</span>)}</div>}
+        {qr && !isSample && d.reportNo && <img className="rc-qr" src={apiUrl(`/api/public/certificates/${encodeURIComponent(d.reportNo)}/qr.svg`)} alt={`Scan to verify: ${verifyUrl}`} />}
         <div className="rc-type">{d.title || TITLES.JD}</div>
       </header>
 
@@ -84,7 +88,7 @@ export default function ReportCard({ data, logo = '/img/logo.svg', brand = ['SAI
       <div className="rc-comments"><Flow label="Comments">{dash(d.comments)}</Flow></div>
 
       <footer className="rc-foot">
-        <p>Important notice: This report is subject to Sairam Jewelers' Terms and Conditions, which can be found at {terms}.<br />
+        <p>Important notice: This report is subject to {isSample ? "the issuer's" : "Sairam Jewelers'"} Terms and Conditions, which can be found at {terms}.<br />
           The limitations included in our Terms &amp; Conditions apply to every person relying on or receiving this report.</p>
         <span className="rc-foot-right">
           {d.memberBadge && (

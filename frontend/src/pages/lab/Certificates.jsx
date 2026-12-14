@@ -41,7 +41,7 @@ function filtersFrom(sp) {
 function cell(c, key) {
   switch (key) {
     case 'serial_no': return <td className="mono">{c.serial_no}</td>;
-    case 'cert_no': return <td><Link className="row-link" to={'/dashboard/certs/finish/' + c.id}><span className="mono-code">{c.cert_no}</span><span className="long-code">{c.long_code}</span></Link></td>;
+    case 'cert_no': return <td><a className="row-link" href={'/cert/' + encodeURIComponent(c.cert_no) + '?preview=1'} target="_blank" rel="noopener noreferrer" title="Open the e-copy of this card"><span className="mono-code">{c.cert_no}</span><span className="long-code">{c.long_code}</span></a></td>;
     case 'alpax_code': return <td className="mono">{c.alpax_code}</td>;
     case 'customer': return <td><Link className="row-link" to={'/dashboard/certs?customer=' + c.customer.id}>{c.customer.name}</Link></td>;
     case 'description': return <td><div className="desc-cell">{c.description || '—'}</div></td>;

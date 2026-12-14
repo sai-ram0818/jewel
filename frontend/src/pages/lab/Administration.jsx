@@ -226,6 +226,30 @@ function CommentsTab() {
   );
 }
 
+function QrTab() {
+  const toast = useToast();
+  const [text, setText] = useState('');
+  const [svg, setSvg] = useState('');
+  async function make() {
+    try { setSvg((await api('/api/qr', { text })).svg); } catch (e) { setSvg(''); toast(e.message, 'error'); }
+  }
+  const href = svg ? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg) : '';
+  return (
+    <div className="card"><div className="card-head"><h3>QR code maker</h3></div>
+      <p className="f-hint">Type or paste any link (a website, a Google Drive file, a certificate page) and get a QR code you can download and print.</p>
+      <input className="f-input" style={{ marginTop: 12 }} placeholder="https://…" value={text} onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => e.key === 'Enter' && make()} />
+      <button className="btn-mini gold" style={{ marginTop: 12 }} onClick={make} disabled={!text.trim()}>Create QR code</button>
+      {svg && (
+        <div style={{ marginTop: 16 }}>
+          <img src={href} alt="QR code" style={{ width: 220, height: 220, background: '#fff', display: 'block' }} />
+          <a className="btn-mini" style={{ marginTop: 10, display: 'inline-block' }} href={href} download="qr-code.svg">Download SVG</a>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function AuditTab() {
   const { data, error } = useLoad('/api/admin/audit?page_size=100');
   if (error) return <Empty title="Could not load the audit log" note={error.message} />;
@@ -260,7 +284,7 @@ function DevicesTab() {
 }
 
 const TABS = [['users', 'Users', UsersTab], ['devices', 'Devices', DevicesTab], ['activity', 'Sign-in activity', Activity],
-  ['lab', 'Lab settings', LabTab], ['lists', 'Lists', ListsTab], ['comments', 'Comment templates', CommentsTab], ['audit', 'Audit log', AuditTab]];
+  ['lab', 'Lab settings', LabTab], ['lists', 'Lists', ListsTab], ['comments', 'Comment templates', CommentsTab], ['qr', 'QR codes', QrTab], ['audit', 'Audit log', AuditTab]];
 
 export default function Administration() {
   const { me } = useLab();

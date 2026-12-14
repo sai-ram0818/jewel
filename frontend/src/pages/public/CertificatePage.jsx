@@ -82,7 +82,7 @@ export default function CertificatePage() {
         </div>
 
         <section className="cp-ecopy" aria-label={`E-copy of certificate card ${p.cert_no}`}>
-          <ReportCard data={cardData(p)} />
+          <ReportCard data={cardData(p)} qr={false} />
           <span className="cp-ecopy-tag">E-copy</span>
         </section>
 

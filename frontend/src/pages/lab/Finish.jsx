@@ -86,7 +86,7 @@ function FinishForm({ data }) {
   const [uploading, setUploading] = useState(false);
   const [f, setF] = useState({
     description: c.description || '', shape_cut: c.shape_cut || '', total_est_weight: c.total_est_weight || '',
-    color: c.color || '', clarity: c.clarity || '', comments: c.comments || '', report_format: c.report_format || 'CC',
+    color: c.color || '', clarity: c.clarity || '', comments: c.comments || '', report_format: c.report_format || 'CC', qr_url: c.qr_url || '',
   });
   const [b, setB] = useState({
     metal: b0.metal || '', item: b0.item || '', polish: b0.polish || '', weight_g: num(b0.weight_g), pcs: b0.pcs != null ? String(b0.pcs) : '',
@@ -233,6 +233,10 @@ function FinishForm({ data }) {
                 <div className="tmpl-list">{(data.comment_templates || []).map((t) => (
                   <button type="button" key={t.id || t.text} onClick={() => useTemplate(t.text)}>{t.text}</button>
                 ))}</div>
+              </div>
+              <div className="full"><label className="f-label">QR code link (optional)</label>
+                <input className="f-input" placeholder="https://… (blank = this certificate's e-copy page)" value={f.qr_url} onChange={inF('qr_url')} />
+                <p className="f-hint">The QR code on the printed card and PDFs opens this link. Save the draft to see it update.</p>
               </div>
               <div><label className="f-label">Report format</label><Combo values={sug.report_format || ['CC', 'A4']} value={f.report_format} onChange={sf('report_format')} /></div>
             </div>
