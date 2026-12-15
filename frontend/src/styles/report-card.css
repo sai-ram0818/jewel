@@ -20,7 +20,7 @@
 
 /* Header: logo · 3-line name · QR ......... JEWELRY REPORT */
 .rc-head { display: flex; align-items: center; gap: calc(var(--u) * 1.6); margin-bottom: calc(var(--u) * 1.6); }
-.rc-logo { margin-top: calc(var(--u) * 2.4); height: calc(var(--u) * 13); width: auto; object-fit: contain; }
+.rc-logo { margin-top: calc(var(--u) * 2.4); height: calc(var(--u) * 15); width: auto; object-fit: contain; }
 .rc-ecopy { position: absolute; top: calc(var(--u) * 4.2); left: 0; right: 0; text-align: center; color: #d0281e; font-family: Arial, Helvetica, sans-serif; font-weight: 700; font-size: calc(var(--u) * 2.2); line-height: 1; pointer-events: none; }
 .rc-brand { display: flex; flex-direction: column; font-weight: 700; font-size: calc(var(--u) * 2.5); line-height: 1.05; color: #1f2327; }
 .rc-qr { width: calc(var(--u) * 8.5); height: calc(var(--u) * 8.5); image-rendering: pixelated; }
