@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import re
+from pathlib import Path
 
 from reportlab.pdfgen.canvas import Canvas
 
@@ -11,6 +12,8 @@ from . import theme as T
 from .canvas import BADGE_W, Page, draw_corner_gems, draw_gem, draw_member_badge, draw_seal
 from ..lib.dates import format_date
 from ..services.photos import read_photo
+
+_IGI_LOGO = (Path(__file__).parent / "assets" / "IGI.png").read_bytes()
 
 CARD_W = 842
 CARD_H = 540
@@ -76,8 +79,10 @@ def draw_certificate(c: Canvas, cert: dict, lab: dict, photo: dict | None = None
     # ---- header: a small crest above the lab name, a two-tone rule below it
     name = str(lab.get("name") or "Sairam Jewelers")
     y = 32.0
-    draw_gem(p, W / 2, y + 15, 26, T.gold, line_width=1.4)
-    y += 38
+    # IGI logo (shown on both the E-copy and the print version) instead of the lab's gem mark
+    if _IGI_LOGO:
+        p.image(_IGI_LOGO, W / 2 - 50, y - 4, 100, 42)
+    y += 42
     y = p.text(name.upper(), 48, y, W - 96, font=T.serifBold, size=21, align="center", char_space=1.2) + 2
     if lab.get("address"):
         y = p.text(lab["address"], 48, y, W - 96, font=T.sans, size=8, color=T.muted, align="center")
