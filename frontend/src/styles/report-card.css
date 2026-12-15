@@ -98,3 +98,12 @@
   font-size: 12px; font-weight: 600; color: var(--muted); }
 .cp-member img { height: 26px; width: auto; }
 @media print { .rc-ecopy { display: none; } }
+
+/* Diamond watermark, left side of the card, behind the text. */
+.rc-card { isolation: isolate; }
+.rc-card::before {
+  content: ''; position: absolute; z-index: -1; pointer-events: none;
+  left: calc(var(--u) * 2); top: 50%; transform: translateY(-30%);
+  width: calc(var(--u) * 38); height: calc(var(--u) * 28.5);
+  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 150' fill='none' stroke='%23a98a4a' stroke-opacity='.16' stroke-width='2.2' stroke-linejoin='round'><path d='M48 14H152L186 60L100 148L14 60Z'/><path d='M14 60H186'/><path d='M48 14L72 60L100 14L128 60L152 14'/><path d='M72 60L100 148L128 60'/><path d='M100 14V60'/></svg>") center / contain no-repeat;
+}
