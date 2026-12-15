@@ -55,14 +55,15 @@ const Flow = ({ label, children }) => (
 
 /* qr: draw the verify QR (the printed card). The e-copy and the sample card have none.
    The sample card (no data) carries no lab name either. */
-export default function ReportCard({ data, logo = '/img/logo.svg', brand, qr = true }) {
+export default function ReportCard({ data, logo = '/img/IGI.png', brand, qr = true }) {
   const d = data || SAMPLE;
   const isSample = !data;
-  brand = brand || (isSample ? [] : ['SAIRAM', 'JEWELERS', 'CERTIFICATION']);
+  brand = brand || [];
   const verifyUrl = d.verifyUrl || `${window.location.origin}/cert/${encodeURIComponent(d.reportNo)}`;
   const terms = d.termsUrl || `${window.location.host}/terms`;
   return (
     <div className="rc-card">
+      <div className="rc-ecopy">E-COPY</div>
       <header className="rc-head">
         <img className="rc-logo" src={logo} alt="" />
         {brand.length > 0 && <div className="rc-brand">{brand.map((l) => <span key={l}>{l}</span>)}</div>}
