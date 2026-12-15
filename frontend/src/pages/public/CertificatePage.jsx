@@ -83,11 +83,9 @@ export default function CertificatePage() {
 
         <section className="cp-ecopy" aria-label={`E-copy of certificate card ${p.cert_no}`}>
           <ReportCard data={cardData(p)} qr={false} />
-          <span className="cp-ecopy-tag">E-copy</span>
         </section>
 
         <div className="cp-ecopy-acts">
-          <a className="btn btn-primary" href={apiUrl(p.pdf_url) + '?download=1'}>Download PDF</a>
           {p.can_edit && <Link className="btn btn-ghost" to={'/dashboard/certs/finish/' + p.id}>Edit</Link>}
           {p.can_edit && <a className="btn btn-ghost" href="#" onClick={whatsapp}>Send on WhatsApp</a>}
           {p.can_delete && <a className="btn btn-ghost" href="#" onClick={remove}>Delete</a>}

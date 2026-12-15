@@ -269,7 +269,6 @@ export default function Certificates() {
       {selected.size > 0 && (
         <div className="bulk-bar">{selected.size} selected<span className="spacer" />
           <button className="btn-mini" onClick={() => bulk('print')}>Print</button>
-          <button className="btn-mini" onClick={() => bulk('download_zip')}>Download PDF</button>
           {me.role === 'admin' && <button className="btn-mini danger" onClick={() => bulk('delete')}>Delete</button>}
         </div>
       )}

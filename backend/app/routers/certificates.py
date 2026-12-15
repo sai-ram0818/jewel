@@ -322,11 +322,11 @@ def bulk(b: dict = Depends(body), user: dict = Depends(require_auth)):
         db.execute("UPDATE certificates SET deleted_at = now() WHERE id = ANY(%s)", [[r["id"] for r in rows]])
         audit(user, "certificate", ",".join(map(str, ids)), "bulk_delete")
         return {"ok": True, "deleted": len(rows)}
-    if action in ("print", "download_zip"):
+    if action == "print":
         lab = get_lab(user["lab_id"])
         pages = [(r, db.one("SELECT * FROM photos WHERE id = %s", [r["primary_photo_id"]]) if r["primary_photo_id"] else None,
                   cert_url(r["cert_no"])) for r in rows]
-        data = render_many(pages, lab, print_mode=action == "print")
+        data = render_many(pages, lab, print_mode=True)
         return Response(data, media_type="application/pdf",
                         headers={"Content-Disposition": 'inline; filename="certificates.pdf"'})
     raise bad_request("Unknown bulk action")

@@ -43,30 +43,132 @@ function InboxPicker({ certId, close, onPicked }) {
 
 function CropModal({ photo, close, onDone }) {
   const toast = useToast();
-  const [v, setV] = useState({ x: 0, y: 0, w: photo.width || '', h: photo.height || '', rotate: 0 });
+  const [img, setImg] = useState(null);
+  const [rotate, setRotate] = useState(0);
+  const [box, setBox] = useState(null); // crop box in pixels of the (rotated) image
   const [busy, setBusy] = useState(false);
-  const f = (k) => (e) => setV({ ...v, [k]: e.target.value });
+  const canvasRef = useRef(null);
+  const drag = useRef(null);
+
+  useEffect(() => {
+    const i = new Image();
+    i.onload = () => setImg(i);
+    i.src = apiUrl(photo.url) + (photo.url.includes('?') ? '&' : '?') + 'crop=' + Date.now();
+  }, [photo.url]);
+
+  const swap = rotate === 90 || rotate === 270;
+  const rw = img ? (swap ? img.naturalHeight : img.naturalWidth) : 0;
+  const rh = img ? (swap ? img.naturalWidth : img.naturalHeight) : 0;
+  const maxW = Math.min(560, window.innerWidth - 90), maxH = Math.round(window.innerHeight * 0.5);
+  const scale = rw ? Math.min(maxW / rw, maxH / rh, 1) : 1;
+  const dw = Math.round(rw * scale), dh = Math.round(rh * scale);
+
+  // reset the box to the whole image whenever the image or its rotation changes
+  useEffect(() => { if (rw) setBox({ x: 0, y: 0, w: rw, h: rh }); }, [rw, rh]);
+
+  useEffect(() => {
+    const c = canvasRef.current;
+    if (!img || !c) return;
+    c.width = dw; c.height = dh;
+    const g = c.getContext('2d');
+    g.save();
+    g.translate(dw / 2, dh / 2);
+    g.rotate((rotate * Math.PI) / 180);
+    const iw = img.naturalWidth * scale, ih = img.naturalHeight * scale;
+    g.drawImage(img, -iw / 2, -ih / 2, iw, ih);
+    g.restore();
+  }, [img, rotate, dw, dh, scale]);
+
+  const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+  const MIN = 20;
+
+  function down(e, mode) {
+    e.preventDefault(); e.stopPropagation();
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    drag.current = { mode, sx: e.clientX, sy: e.clientY, b: { ...box } };
+  }
+  function move(e) {
+    const d = drag.current; if (!d) return;
+    const dx = (e.clientX - d.sx) / scale, dy = (e.clientY - d.sy) / scale;
+    let { x, y, w, h } = d.b;
+    if (d.mode === 'move') {
+      x = clamp(x + dx, 0, rw - w); y = clamp(y + dy, 0, rh - h);
+    } else {
+      let x2 = x + w, y2 = y + h;
+      if (d.mode.includes('w')) x = clamp(x + dx, 0, x2 - MIN);
+      if (d.mode.includes('e')) x2 = clamp(x2 + dx, x + MIN, rw);
+      if (d.mode.includes('n')) y = clamp(y + dy, 0, y2 - MIN);
+      if (d.mode.includes('s')) y2 = clamp(y2 + dy, y + MIN, rh);
+      w = x2 - x; h = y2 - y;
+    }
+    setBox({ x, y, w, h });
+  }
+  const up = () => { drag.current = null; };
+
+  const num = (k) => (e) => {
+    const n = Number(e.target.value) || 0;
+    const b = { ...box, [k]: n };
+    b.x = clamp(b.x, 0, rw - MIN); b.y = clamp(b.y, 0, rh - MIN);
+    b.w = clamp(b.w, MIN, rw - b.x); b.h = clamp(b.h, MIN, rh - b.y);
+    setBox(b);
+  };
+
   async function go() {
     setBusy(true);
+    const full = box.x === 0 && box.y === 0 && Math.round(box.w) === rw && Math.round(box.h) === rh;
     try {
-      const out = await api(`/api/photos/${photo.id}/crop`, { x: Number(v.x) || 0, y: Number(v.y) || 0, w: Number(v.w) || 0, h: Number(v.h) || 0, rotate: Number(v.rotate) || 0 });
+      const out = await api(`/api/photos/${photo.id}/crop`, {
+        x: full ? 0 : Math.round(box.x), y: full ? 0 : Math.round(box.y),
+        w: full ? 0 : Math.round(box.w), h: full ? 0 : Math.round(box.h), rotate,
+      });
       close(); onDone(out.photo); toast('Photo updated.', 'success');
     } catch (e) { setBusy(false); toast(e.message, 'error'); }
   }
+
+  const H = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
+  const pos = { nw: [0, 0], n: [.5, 0], ne: [1, 0], e: [1, .5], se: [1, 1], s: [.5, 1], sw: [0, 1], w: [0, .5] };
+  const cur = { nw: 'nwse', se: 'nwse', ne: 'nesw', sw: 'nesw', n: 'ns', s: 'ns', e: 'ew', w: 'ew' };
+  const bx = box ? { l: box.x * scale, t: box.y * scale, w: box.w * scale, h: box.h * scale } : null;
+
   return (
     <ModalFrame title="Crop / rotate" onClose={close}
-      foot={<><button className="btn-mini" onClick={close}>Cancel</button><button className="btn-mini gold" disabled={busy} onClick={go}>Apply</button></>}>
-      <p className="f-hint" style={{ marginTop: 0 }}>Values are in pixels of the stored image ({photo.width || '?'} × {photo.height || '?'}). Leave the box empty to rotate only.</p>
-      <div className="form-grid">
-        <div><label className="f-label">Left (x)</label><input className="f-input" value={v.x} onChange={f('x')} /></div>
-        <div><label className="f-label">Top (y)</label><input className="f-input" value={v.y} onChange={f('y')} /></div>
-        <div><label className="f-label">Width</label><input className="f-input" value={v.w} onChange={f('w')} /></div>
-        <div><label className="f-label">Height</label><input className="f-input" value={v.h} onChange={f('h')} /></div>
-        <div><label className="f-label">Rotate</label>
-          <select className="f-select" value={v.rotate} onChange={f('rotate')}>
-            <option value="0">None</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option>
-          </select></div>
-      </div>
+      foot={<><button className="btn-mini" onClick={close}>Cancel</button><button className="btn-mini gold" disabled={busy || !box} onClick={go}>Apply</button></>}>
+      {!img ? <Loading /> : (
+        <>
+          <p className="f-hint" style={{ marginTop: 0 }}>Drag the box to move it, drag its edges or corners to resize.</p>
+          <div style={{ display: 'flex', justifyContent: 'center', margin: '12px 0' }}>
+            <div style={{ position: 'relative', width: dw, height: dh, touchAction: 'none', userSelect: 'none' }}
+              onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+              <canvas ref={canvasRef} style={{ display: 'block', width: dw, height: dh }} />
+              {bx && (
+                <>
+                  <div style={{ position: 'absolute', left: bx.l, top: bx.t, width: bx.w, height: bx.h, border: '2px solid #fff',
+                    boxShadow: '0 0 0 9999px rgba(0,0,0,.55)', cursor: 'move', boxSizing: 'border-box' }}
+                    onPointerDown={(e) => down(e, 'move')} />
+                  {H.map((m) => (
+                    <div key={m} onPointerDown={(e) => down(e, m)}
+                      style={{ position: 'absolute', width: 14, height: 14, background: '#fff', border: '1px solid #333', borderRadius: 2,
+                        left: bx.l + bx.w * pos[m][0] - 7, top: bx.t + bx.h * pos[m][1] - 7, cursor: cur[m] + '-resize' }} />
+                  ))}
+                </>
+              )}
+            </div>
+          </div>
+          <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginBottom: 12 }}>
+            <button className="btn-mini" type="button" onClick={() => setRotate((rotate + 270) % 360)}>⟲ Rotate left</button>
+            <button className="btn-mini" type="button" onClick={() => setRotate((rotate + 90) % 360)}>Rotate right ⟳</button>
+            <button className="btn-mini" type="button" onClick={() => setBox({ x: 0, y: 0, w: rw, h: rh })}>Reset crop</button>
+          </div>
+          {box && (
+            <div className="form-grid">
+              <div><label className="f-label">Left (x)</label><input className="f-input" type="number" value={Math.round(box.x)} onChange={num('x')} /></div>
+              <div><label className="f-label">Top (y)</label><input className="f-input" type="number" value={Math.round(box.y)} onChange={num('y')} /></div>
+              <div><label className="f-label">Width</label><input className="f-input" type="number" value={Math.round(box.w)} onChange={num('w')} /></div>
+              <div><label className="f-label">Height</label><input className="f-input" type="number" value={Math.round(box.h)} onChange={num('h')} /></div>
+            </div>
+          )}
+        </>
+      )}
     </ModalFrame>
   );
 }
@@ -186,7 +288,6 @@ function FinishForm({ data }) {
             <a className="btn-mini gold" href={'/card/' + encodeURIComponent(result.cert_no) + '?print=1'} target="_blank" rel="noopener noreferrer">Print card</a>
             <a className="btn-mini" href={'/cert/' + encodeURIComponent(result.cert_no)} target="_blank" rel="noopener noreferrer">E-copy</a>
             <a className="btn-mini" href={reportPdf + '?download=1'} target="_blank" rel="noopener noreferrer">Full report PDF</a>
-            <a className="btn-mini" href={apiUrl(result.pdf_url) + '?download=1'} target="_blank" rel="noopener noreferrer">Certificate PDF</a>
             <button className="btn-mini" onClick={whatsapp}>Send on WhatsApp</button>
             <button className="btn-mini" onClick={() => nav('/dashboard/certs?new=1')}>New certificate</button>
             <button className="btn-mini" onClick={() => setResult(null)}>Edit again</button>

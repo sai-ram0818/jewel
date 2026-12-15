@@ -92,14 +92,15 @@ def crop_variant(photo: dict, x: float, y: float, w: float, h: float, rotate: fl
     if not src:
         raise bad_request("Original image file is missing")
     img = _open(src)
+    # Rotate first, then crop: the crop box is drawn on the rotated picture the user sees.
+    if rotate:
+        img = img.rotate(-float(rotate), expand=True, fillcolor=(255, 255, 255))  # clockwise, like sharp
     if w > 0 and h > 0:
         left, top = max(0, round(x)), max(0, round(y))
         right, bottom = left + round(w), top + round(h)
         if right > img.width or bottom > img.height:
             raise bad_request("The crop box goes outside the image")
         img = img.crop((left, top, right, bottom))
-    if rotate:
-        img = img.rotate(-float(rotate), expand=True, fillcolor=(255, 255, 255))  # clockwise, like sharp
     return store_image(_jpeg(img, 92), lab_id, user_id, source=photo["source"], variant_of=photo["id"])
 
 
