@@ -18,10 +18,11 @@ def _unique_alpax(conn: Connection, lab_id: int) -> str:
     raise RuntimeError("Could not allocate a unique alpax code")
 
 
-def _unique_cert_no(conn: Connection, lab_id: int) -> str:
-    for _ in range(25):
-        code = cert_no()
-        if not conn.execute("SELECT 1 FROM certificates WHERE lab_id = %s AND cert_no = %s", [lab_id, code]).fetchone():
+def _unique_cert_no(conn: Connection, lab_id: int, created_at=None) -> str:
+    # Global check (every lab): public lookup resolves cert_no without a lab.
+    for _ in range(200):
+        code = cert_no(created_at)
+        if not conn.execute("SELECT 1 FROM certificates WHERE upper(cert_no) = %s", [code]).fetchone():
             return code
     raise RuntimeError("Could not allocate a unique certificate number")
 
@@ -51,7 +52,7 @@ def create_certificate(conn: Connection, lab: dict, data: dict) -> dict:
            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,'not_finished',%s,%s,%s,%s,%s,%s,%s,%s)
            RETURNING *""",
         [
-            lab["id"], serial_no, _unique_cert_no(conn, lab["id"]),
+            lab["id"], serial_no, _unique_cert_no(conn, lab["id"], created_at),
             _unique_long_code(conn, lab, serial_no, suffix, created_at), _unique_alpax(conn, lab["id"]),
             data["customer_id"], data.get("document_id"), data.get("document_line_id"), report_type,
             data.get("description"), data.get("weight_g"),

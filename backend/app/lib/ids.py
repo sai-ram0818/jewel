@@ -8,10 +8,12 @@ from .dates import to_ist
 ALPAX_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 
 
-def cert_no() -> str:
-    """A random 8-digit certificate number, e.g. 48302917 (never starts with 0).
-    Uniqueness is checked by the caller."""
-    return str(10_000_000 + secrets.randbelow(90_000_000))
+def cert_no(created_at=None) -> str:
+    """09J + 5 random digits + year + month, e.g. 09J48302202612.
+    Uniqueness (across all labs) is checked by the caller."""
+    p = to_ist(created_at)
+    rnd = f"{secrets.randbelow(100_000):05d}"
+    return f"09J{rnd}{p.year}{p.month:02d}"
 
 
 def long_code(lab_code: str, serial_no: int, suffix: str = "ART", created_at=None, random4: int | None = None) -> str:
