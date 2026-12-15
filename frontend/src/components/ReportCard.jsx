@@ -55,7 +55,7 @@ const Flow = ({ label, children }) => (
 
 /* qr: draw the verify QR (the printed card). The e-copy and the sample card have none.
    The sample card (no data) carries no lab name either. */
-export default function ReportCard({ data, logo = '/img/IGI.png', brand, qr = true }) {
+export default function ReportCard({ data, logo = '/img/IGI_logo_transparent.png', brand, qr = true }) {
   const d = data || SAMPLE;
   const isSample = !data;
   brand = brand || [];
