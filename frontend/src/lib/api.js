@@ -75,3 +75,14 @@ export function qs(obj) {
   const s = p.toString();
   return s ? '?' + s : '';
 }
+
+/** Save a Blob as a file with the given name. */
+export function downloadBlob(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}

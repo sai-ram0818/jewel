@@ -1,7 +1,7 @@
 /* Certificates list (filters in the URL), columns, bulk actions, + New certificate. */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { api, apiBlob, qs } from '../../lib/api.js';
+import { api, apiBlob, downloadBlob, qs } from '../../lib/api.js';
 import { initials, num, TYPE_LABEL } from '../../lib/format.js';
 import { ModalFrame, useModal } from '../../components/Modal.jsx';
 import { useToast } from '../../components/Toasts.jsx';
@@ -10,7 +10,7 @@ import { useDash, useLab } from '../../layouts/DashboardLayout.jsx';
 
 const TYPES = ['GS', 'LD', 'JD', 'RD'];
 const COLUMNS = [
-  { key: 'serial_no', label: 'No.', on: true },
+  { key: 'serial_no', label: 'Short code', on: true },
   { key: 'cert_no', label: 'Certificate', on: true, always: true },
   { key: 'alpax_code', label: 'Alpax code', on: false },
   { key: 'customer', label: 'Customer', on: true },
@@ -140,6 +140,7 @@ function ColCheck({ c, cols, toggle }) {
 }
 
 export default function Certificates() {
+  const nav = useNavigate();
   const [sp, setSp] = useSearchParams();
   const f = filtersFrom(sp);
   const modal = useModal();
@@ -152,6 +153,7 @@ export default function Certificates() {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [selected, setSelected] = useState(() => new Set());
+  const seen = useRef(new Map()); // id -> row, so a selection survives paging
   const colsRef = useRef(cols);
   colsRef.current = cols;
 
@@ -218,12 +220,27 @@ export default function Certificates() {
       } catch (err) { toast(err.message, 'error'); }
       return;
     }
+    if (action === 'jpegs') {
+      try { downloadBlob(await apiBlob('/api/certificates/jpegs.zip', { ids }), 'certificate-cards.zip'); }
+      catch (err) { toast('Could not build the JPEG ZIP. Only finished certificates can be exported.', 'error'); }
+      return;
+    }
+    if (action === 'print') {
+      const rows = ids.map((id) => seen.current.get(id)).filter(Boolean);
+      const ready = rows.filter((c) => c.status === 'finished');
+      const skipped = rows.filter((c) => c.status !== 'finished').map((c) => c.serial_no);
+      if (!ready.length) { toast(`Not finished yet, so not printable: ${skipped.join(', ')}.`, 'error'); return; }
+      if (skipped.length) toast(`Skipped (not finished): ${skipped.join(', ')}.`, 'info');
+      nav('/dashboard/print/' + ready.map((c) => c.serial_no).sort((a, b) => a - b).join('-'));
+      return;
+    }
     try {
       const blob = await apiBlob('/api/certificates/bulk', { ids, action });
       window.open(URL.createObjectURL(blob), '_blank');
     } catch (err) { toast('Could not build the PDF.', 'error'); }
   }
 
+  if (data) data.items.forEach((c) => seen.current.set(c.id, c));
   const visible = COLUMNS.filter((c) => cols[c.key]);
   const pages = data ? Math.max(1, Math.ceil(data.total / data.page_size)) : 1;
   const allOn = data && data.items.length && data.items.every((c) => selected.has(c.id));
@@ -268,7 +285,8 @@ export default function Certificates() {
       </div>
       {selected.size > 0 && (
         <div className="bulk-bar">{selected.size} selected<span className="spacer" />
-          <button className="btn-mini" onClick={() => bulk('print')}>Print</button>
+          <button className="btn-mini gold" onClick={() => bulk('print')}>Print</button>
+          <button className="btn-mini" onClick={() => bulk('jpegs')}>Download JPEGs</button>
           {me.role === 'admin' && <button className="btn-mini danger" onClick={() => bulk('delete')}>Delete</button>}
         </div>
       )}

@@ -28,6 +28,20 @@ export async function itemSuggestions() {
   return lookupsCache;
 }
 
+// Weights: digits + one dot, up to 3 decimals while typing; padded to at least 2 decimals.
+const cleanWt = (v) => {
+  const t = String(v).replace(/[^\d.]/g, '');
+  const i = t.indexOf('.');
+  return i < 0 ? t : t.slice(0, i + 1) + t.slice(i + 1).replace(/\./g, '').slice(0, 3);
+};
+const padWt = (v) => {
+  let t = cleanWt(v);
+  if (t === '' || t === '.') return '';
+  if (t.startsWith('.')) t = '0' + t;
+  const [a, b = ''] = t.split('.');
+  return a + '.' + b.padEnd(2, '0');
+};
+
 const blankLine = () => ({ key: Math.random(), report_type: 'JD', description: '', weight_g: '', ct_wt: '', pcs: '', metal: '', style: '' });
 
 function DocumentForm({ existing, init, close, onSaved, reopen }) {
@@ -48,7 +62,7 @@ function DocumentForm({ existing, init, close, onSaved, reopen }) {
     delivery: doc && doc.delivery_date ? String(doc.delivery_date).slice(0, 10) : todayIso(),
     comments: doc ? doc.comments || '' : '',
     lines: isEdit && existing.lines.length
-      ? existing.lines.map((l) => ({ key: l.id, id: l.id, report_type: l.report_type || 'JD', description: l.description || '', weight_g: num(l.weight_g), ct_wt: num(l.ct_wt), pcs: l.pcs != null ? String(l.pcs) : '', metal: l.metal || '', style: l.style || '' }))
+      ? existing.lines.map((l) => ({ key: l.id, id: l.id, report_type: l.report_type || 'JD', description: l.description || '', weight_g: padWt(num(l.weight_g)), ct_wt: padWt(num(l.ct_wt)), pcs: l.pcs != null ? String(l.pcs) : '', metal: l.metal || '', style: l.style || '' }))
       : [blankLine()],
   });
   const [hits, setHits] = useState(null);
@@ -77,7 +91,7 @@ function DocumentForm({ existing, init, close, onSaved, reopen }) {
 
   async function save() {
     if (!s.picked && !isEdit) { toast('Choose a customer first.', 'error'); return; }
-    const lines = s.lines.map(({ key, ...l }) => Object.fromEntries(Object.entries(l).map(([k, v]) => [k, typeof v === 'string' ? v.trim() : v])))
+    const lines = s.lines.map(({ key, ...l }) => Object.fromEntries(Object.entries({ ...l, weight_g: padWt(l.weight_g), ct_wt: padWt(l.ct_wt) }).map(([k, v]) => [k, typeof v === 'string' ? v.trim() : v])))
       .filter((l) => l.description);
     if (!lines.length) { toast('Add at least one line with a description.', 'error'); return; }
     const payload = {
@@ -139,8 +153,8 @@ function DocumentForm({ existing, init, close, onSaved, reopen }) {
               {TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
             </select>
             <Combo values={lk.item} value={l.description} onChange={(v) => setLine(i, 'description', v)} placeholder="Description" aria-label="Item description" />
-            <input className="f-input" aria-label="Weight in grams" inputMode="decimal" placeholder="Weight" value={l.weight_g} onChange={(e) => setLine(i, 'weight_g', e.target.value)} />
-            <input className="f-input" aria-label="Carat weight" inputMode="decimal" placeholder="Ct wt" value={l.ct_wt} onChange={(e) => setLine(i, 'ct_wt', e.target.value)} />
+            <input className="f-input" aria-label="Weight in grams" inputMode="decimal" placeholder="000.000" value={l.weight_g} onChange={(e) => setLine(i, 'weight_g', cleanWt(e.target.value))} onBlur={() => setLine(i, 'weight_g', padWt(l.weight_g))} />
+            <input className="f-input" aria-label="Carat weight" inputMode="decimal" placeholder="000.000" value={l.ct_wt} onChange={(e) => setLine(i, 'ct_wt', cleanWt(e.target.value))} onBlur={() => setLine(i, 'ct_wt', padWt(l.ct_wt))} />
             <input className="f-input" aria-label="Pieces" inputMode="numeric" placeholder="Pcs" value={l.pcs} onChange={(e) => setLine(i, 'pcs', e.target.value)} />
             <Combo values={lk.metal} value={l.metal} onChange={(v) => setLine(i, 'metal', v)} placeholder="Metal" aria-label="Metal" />
             <input className="f-input" aria-label="Style number" placeholder="Style" value={l.style} onChange={(e) => setLine(i, 'style', e.target.value)} />

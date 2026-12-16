@@ -20,8 +20,9 @@ from . import db, filestore
 from .config import ALLOWED_ORIGINS, PUBLIC_BASE_URL
 from .errors import HttpError
 from .routers import (admin, billing, certificates, customers, documents, lab, photos, public, reception,
-                      showcase, store, tools)
+                      printing, showcase, store, tools)
 from .services.labs import ensure_lab_columns
+from .services.printing import ensure_tables as ensure_print_tables
 from .services.reception_certs import ensure_columns as ensure_reception_cert_columns
 from .store_db import init_store
 from .store_db import store as store_db
@@ -41,6 +42,7 @@ async def lifespan(_app: FastAPI):
     await asyncio.to_thread(init_store, store_db)  # create store tables in Neon, seed admins
     await asyncio.to_thread(ensure_lab_columns)
     await asyncio.to_thread(ensure_reception_cert_columns)
+    await asyncio.to_thread(ensure_print_tables)
     task = asyncio.create_task(_cleanup_sessions())
     yield
     task.cancel()
@@ -86,7 +88,7 @@ async def server_error(_req: Request, err: Exception):
 
 
 # -------------------------------------------------------------------- routes
-for r in (store, reception, showcase, public, lab, customers, documents, certificates, photos, tools, billing, admin):
+for r in (store, reception, showcase, public, lab, customers, documents, certificates, photos, tools, billing, admin, printing):
     app.include_router(r.router)
 
 

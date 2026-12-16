@@ -9,6 +9,7 @@ import Showcase from './pages/store/Showcase.jsx';
 import Customers from './pages/store/Customers.jsx';
 import LabOverview from './pages/lab/LabOverview.jsx';
 import Certificates from './pages/lab/Certificates.jsx';
+import PrintPage from './pages/lab/PrintPage.jsx';
 import Finish from './pages/lab/Finish.jsx';
 import Intake from './pages/lab/Intake.jsx';
 import Clients from './pages/lab/Clients.jsx';
@@ -36,6 +37,11 @@ function LegacyFinish() {
   return <Navigate replace to={`/dashboard/certs/finish/${id}${search}`} />;
 }
 
+function LegacyPrint() {
+  const { list } = useParams();
+  return <Navigate replace to={`/dashboard/print/${list}`} />;
+}
+
 const LEGACY = {
   '/lab': 'lab', '/all': 'certs', '/receipts': 'intake', '/dumpusers': 'clients', '/verify': 'verify',
   '/scan': 'scan', '/tools': 'estimator', '/reports': 'reports', '/billing': 'billing',
@@ -55,6 +61,7 @@ export default function App() {
       ))}
       <Route path="/lab/login" element={<Navigate replace to="/" />} />
       <Route path="/finish/:id" element={<LegacyFinish />} />
+      <Route path="/print/:list" element={<LegacyPrint />} />
       <Route path="/certificates/:id" element={<LegacyFinish />} />
 
       <Route path="/dashboard" element={<DashboardLayout />}>
@@ -68,6 +75,7 @@ export default function App() {
         <Route path="lab" element={<LabOverview />} />
         <Route path="certs" element={<Certificates />} />
         <Route path="certs/finish/:id" element={<Finish />} />
+        <Route path="print/:list" element={<PrintPage />} />
         <Route path="intake" element={<Intake />} />
         <Route path="clients" element={<Clients />} />
         <Route path="verify" element={<Verify />} />
