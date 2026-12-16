@@ -29,6 +29,16 @@ a.btn-mini, a.side-link, .lab .brand { text-decoration: none; }
 /* the 8-column reception line grid (reception.css ships a 6-column one) */
 .lab-line, .lab-line-head { grid-template-columns: 76px 1.6fr 90px 80px 70px 1.1fr 90px 36px; }
 .lab-line .f-input, .lab-line select { height: 40px; font-size: 13px; padding: 0 10px; }
+.lab-line .ll { display: block; min-width: 0; }
+.lab-line .ll-t { display: none; font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--faint); margin-bottom: 3px; }
+/* Narrow screens: the 8 columns no longer fit, so each line becomes a small card of 2-column fields with visible labels. */
+@media (max-width: 900px) {
+  .lab-line-head { display: none; }
+  .lab-line { grid-template-columns: 1fr 1fr; gap: 8px; padding: 12px 0 14px; margin-bottom: 4px; border-bottom: 1px solid var(--border); }
+  .lab-line > :nth-child(2) { grid-column: 1 / -1; }
+  .lab-line .ll-t { display: block; }
+  .lab-line .del { grid-column: 1 / -1; justify-self: end; }
+}
 
 /* ---------- shared page furniture ---------- */
 .lab-loading { padding: 80px 20px; text-align: center; color: var(--muted); display: flex; align-items: center; justify-content: center; gap: 12px; }
@@ -121,6 +131,9 @@ a.btn-mini, a.side-link, .lab .brand { text-decoration: none; }
 .finish-result h3 { margin: 0 0 4px; font-family: var(--font-display); font-size: 24px; color: var(--success); }
 .finish-result .short { font-size: 13px; color: var(--muted); margin: 0 0 14px; }
 .finish-result .acts { display: flex; gap: 8px; flex-wrap: wrap; }
+.finish-result .acts-groups { display: flex; flex-wrap: wrap; gap: 10px 22px; }
+.finish-result .acts-groups .acts + .acts { padding-left: 22px; border-left: 1px solid var(--success); }
+@media (max-width: 760px) { .finish-result .acts-groups .acts + .acts { padding-left: 0; border-left: 0; } }
 
 .warn-box { padding: 14px 16px; border-radius: 12px; background: var(--gold-soft); border: 1px solid var(--gold-2); margin-bottom: 16px; font-size: 13px; color: var(--gold-ink); }
 .warn-box ul { margin: 6px 0 0; padding-left: 18px; }

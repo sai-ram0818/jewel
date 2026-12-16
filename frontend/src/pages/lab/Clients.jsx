@@ -1,5 +1,5 @@
 /* Lab customers: list, New customer modal, edit sheet with membership. */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useId } from 'react';
 import { Link } from 'react-router-dom';
 import { api, qs } from '../../lib/api.js';
 import { ModalFrame, useModal } from '../../components/Modal.jsx';
@@ -8,6 +8,7 @@ import { Empty, Loading, Pager } from '../../components/Common.jsx';
 import { useDash, useLab } from '../../layouts/DashboardLayout.jsx';
 
 function NewCustomer({ prefillPhone, close, onCreated }) {
+  const uid = useId();
   const toast = useToast();
   const { refreshLabCounts } = useDash();
   const [phone, setPhone] = useState(prefillPhone || '');
@@ -33,12 +34,12 @@ function NewCustomer({ prefillPhone, close, onCreated }) {
     <ModalFrame title="New customer" sub="Phone is the primary key — it must be a 10-digit Indian mobile." onClose={close}
       foot={<><button className="btn-mini" onClick={close}>Cancel</button><button className="btn-mini gold" disabled={busy} onClick={save}>Create customer</button></>}>
       <div className="form-grid">
-        <div><label className="f-label">Phone</label>
-          <input className="f-input" aria-label="Phone" inputMode="tel" placeholder="9XXXXXXXXX" autoFocus={!prefillPhone} value={phone} onChange={(e) => setPhone(e.target.value)} /></div>
-        <div><label className="f-label">Name / organisation</label>
-          <input className="f-input" autoFocus={!!prefillPhone} value={name} onChange={(e) => setName(e.target.value)} /></div>
-        <div className="full"><label className="f-label">Contact person</label>
-          <input className="f-input" value={contact} onChange={(e) => setContact(e.target.value)} /></div>
+        <div><label className="f-label" htmlFor={`${uid}-1`}>Phone</label>
+          <input id={`${uid}-1`} className="f-input" aria-label="Phone" inputMode="tel" placeholder="9XXXXXXXXX" autoFocus={!prefillPhone} value={phone} onChange={(e) => setPhone(e.target.value)} /></div>
+        <div><label className="f-label" htmlFor={`${uid}-2`}>Name / organisation</label>
+          <input id={`${uid}-2`} className="f-input" autoFocus={!!prefillPhone} value={name} onChange={(e) => setName(e.target.value)} /></div>
+        <div className="full"><label className="f-label" htmlFor={`${uid}-3`}>Contact person</label>
+          <input id={`${uid}-3`} className="f-input" value={contact} onChange={(e) => setContact(e.target.value)} /></div>
       </div>
       <p className="f-hint" style={{ color: 'var(--danger)' }}>{err}</p>
     </ModalFrame>
@@ -46,6 +47,7 @@ function NewCustomer({ prefillPhone, close, onCreated }) {
 }
 
 function EditCustomer({ id, close, onSaved }) {
+  const uid = useId();
   const toast = useToast();
   const modal = useModal();
   const { me } = useLab();
@@ -100,12 +102,12 @@ function EditCustomer({ id, close, onSaved }) {
   return (
     <ModalFrame title={c.name} sub={`${c.code} · ${c.phone}`} onClose={close}>
       <div className="form-grid">
-        <div><label className="f-label">Name / organisation</label><input className="f-input" value={f.name} onChange={inp('name')} /></div>
-        <div><label className="f-label">Phone</label><input className="f-input" value={f.phone} onChange={inp('phone')} /></div>
-        <div className="full"><label className="f-label">Address</label><textarea className="f-area" value={f.address} onChange={inp('address')} /></div>
-        <div><label className="f-label">GSTIN</label><input className="f-input" value={f.gst} onChange={inp('gst')} /></div>
-        <div><label className="f-label">Default report format</label>
-          <select className="f-select" value={f.default_report_format} onChange={inp('default_report_format')}>
+        <div><label className="f-label" htmlFor={`${uid}-4`}>Name / organisation</label><input id={`${uid}-4`} className="f-input" value={f.name} onChange={inp('name')} /></div>
+        <div><label className="f-label" htmlFor={`${uid}-5`}>Phone</label><input id={`${uid}-5`} className="f-input" value={f.phone} onChange={inp('phone')} /></div>
+        <div className="full"><label className="f-label" htmlFor={`${uid}-6`}>Address</label><textarea id={`${uid}-6`} className="f-area" value={f.address} onChange={inp('address')} /></div>
+        <div><label className="f-label" htmlFor={`${uid}-7`}>GSTIN</label><input id={`${uid}-7`} className="f-input" value={f.gst} onChange={inp('gst')} /></div>
+        <div><label className="f-label" htmlFor={`${uid}-8`}>Default report format</label>
+          <select id={`${uid}-8`} className="f-select" value={f.default_report_format} onChange={inp('default_report_format')}>
             <option value="">Latest one used (automatic)</option><option value="CC">CC</option><option value="A4">A4</option>
           </select>
           <p className="f-hint">New certificates of this customer start with this format.</p></div>
@@ -114,8 +116,8 @@ function EditCustomer({ id, close, onSaved }) {
         <div className="card-head" style={{ marginBottom: 10 }}><h3 style={{ fontSize: 14 }}>Membership</h3>
           <span className={`pill ${until ? 'pill-green' : ''}`}>{until ? 'Member until ' + until : 'Not a member!'}</span></div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
-          <div><label className="f-label">Duration (in years)</label>
-            <input className="f-input" type="number" min="1" max="25" style={{ width: 120 }} value={years} onChange={(e) => setYears(e.target.value)} /></div>
+          <div><label className="f-label" htmlFor={`${uid}-9`}>Duration (in years)</label>
+            <input id={`${uid}-9`} className="f-input" type="number" min="1" max="25" style={{ width: 120 }} value={years} onChange={(e) => setYears(e.target.value)} /></div>
           <button className="btn-mini" onClick={addMembership}>Add</button>
         </div>
       </div>

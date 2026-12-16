@@ -1,7 +1,7 @@
 /* Print page: /dashboard/print/<list>  e.g. 4073-4074, 4073*2, 0, 4073b, 4073..4080.
    Preview = the very PDF the server prints (same layout code). Normal print opens the PDF in a
    viewer; QuickPrint sends it straight to the printer through QZ Tray. */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, useId } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, apiUrl, qs } from '../../lib/api.js';
 import { ModalFrame, useModal } from '../../components/Modal.jsx';
@@ -48,6 +48,7 @@ const NUM = [
 ];
 
 function SettingsModal({ close, onSaved }) {
+  const uid = useId();
   const toast = useToast();
   const [st, setSt] = useState(null);
   const [pr, setPr] = useState(loadPrinter);
@@ -74,34 +75,34 @@ function SettingsModal({ close, onSaved }) {
       <div className="items-head"><h4>Sheet layout</h4><span className="f-hint">Saved for everyone. Use the test sheet to tune the offsets.</span></div>
       <div className="form-grid">
         {NUM.map(([k, label, step]) => (
-          <div key={k}><label className="f-label">{label}</label><input className="f-input" type="number" step={step} value={st[k]} onChange={n(k)} /></div>
+          <div key={k}><label className="f-label" htmlFor={`${uid}-${k}`}>{label}</label><input id={`${uid}-${k}`} className="f-input" type="number" step={step} value={st[k]} onChange={n(k)} /></div>
         ))}
-        <div><label className="f-label">Back flip edge</label>
-          <select className="f-input" value={st.flip} onChange={n('flip')}><option value="long">Long edge</option><option value="short">Short edge</option></select></div>
-        <div><label className="f-label">Card stock</label>
-          <select className="f-input" value={st.preprinted_stock ? '1' : '0'} onChange={(e) => setSt({ ...st, preprinted_stock: e.target.value === '1' })}>
+        <div><label className="f-label" htmlFor={`${uid}-2`}>Back flip edge</label>
+          <select id={`${uid}-2`} className="f-input" value={st.flip} onChange={n('flip')}><option value="long">Long edge</option><option value="short">Short edge</option></select></div>
+        <div><label className="f-label" htmlFor={`${uid}-3`}>Card stock</label>
+          <select id={`${uid}-3`} className="f-input" value={st.preprinted_stock ? '1' : '0'} onChange={(e) => setSt({ ...st, preprinted_stock: e.target.value === '1' })}>
             <option value="1">Pre-printed (logo area left blank)</option><option value="0">Blank (print the logo)</option></select></div>
-        <div className="full"><label className="f-label">Text on the back of the card</label>
-          <textarea className="f-area" placeholder="Leave empty for the default rules" value={st.back_text} onChange={n('back_text')} /></div>
+        <div className="full"><label className="f-label" htmlFor={`${uid}-4`}>Text on the back of the card</label>
+          <textarea id={`${uid}-4`} className="f-area" placeholder="Leave empty for the default rules" value={st.back_text} onChange={n('back_text')} /></div>
       </div>
       <div className="items-head" style={{ marginTop: 18 }}><h4>QuickPrint (this computer)</h4><span className="f-hint">Needs QZ Tray installed and running.</span></div>
       <div className="form-grid">
-        <div className="full"><label className="f-label">Printer</label>
+        <div className="full"><label className="f-label" htmlFor={`${uid}-printer`}>Printer</label>
           <div style={{ display: 'flex', gap: 8 }}>
             {printers
-              ? <select className="f-input" value={pr.printer} onChange={(e) => p('printer', e.target.value)}><option value="">Choose…</option>{printers.map((x) => <option key={x}>{x}</option>)}</select>
-              : <input className="f-input" value={pr.printer} placeholder="Printer name" onChange={(e) => p('printer', e.target.value)} />}
+              ? <select id={`${uid}-printer`} className="f-input" value={pr.printer} onChange={(e) => p('printer', e.target.value)}><option value="">Choose…</option>{printers.map((x) => <option key={x}>{x}</option>)}</select>
+              : <input id={`${uid}-printer`} className="f-input" value={pr.printer} placeholder="Printer name" onChange={(e) => p('printer', e.target.value)} />}
             <button className="btn-mini" type="button" onClick={findPrinters}>Find printers</button>
           </div>
           {qzErr && <p className="f-hint" style={{ color: 'var(--danger)' }}>{qzErr}</p>}
         </div>
-        <div><label className="f-label">Paper</label><input className="f-input" value={pr.paper} onChange={(e) => p('paper', e.target.value)} /></div>
-        <div><label className="f-label">Paper type</label><input className="f-input" placeholder="e.g. Matte" value={pr.paperType} onChange={(e) => p('paperType', e.target.value)} /></div>
-        <div><label className="f-label">Copies</label><input className="f-input" type="number" min="1" value={pr.copies} onChange={(e) => p('copies', Math.max(1, Number(e.target.value) || 1))} /></div>
-        <div><label className="f-label">Colour</label>
-          <select className="f-input" value={pr.color ? '1' : '0'} onChange={(e) => p('color', e.target.value === '1')}><option value="1">Colour</option><option value="0">Greyscale</option></select></div>
-        <div><label className="f-label">Borderless</label>
-          <select className="f-input" value={pr.borderless ? '1' : '0'} onChange={(e) => p('borderless', e.target.value === '1')}><option value="1">On</option><option value="0">Off</option></select></div>
+        <div><label className="f-label" htmlFor={`${uid}-5`}>Paper</label><input id={`${uid}-5`} className="f-input" value={pr.paper} onChange={(e) => p('paper', e.target.value)} /></div>
+        <div><label className="f-label" htmlFor={`${uid}-6`}>Paper type</label><input id={`${uid}-6`} className="f-input" placeholder="e.g. Matte" value={pr.paperType} onChange={(e) => p('paperType', e.target.value)} /></div>
+        <div><label className="f-label" htmlFor={`${uid}-7`}>Copies</label><input id={`${uid}-7`} className="f-input" type="number" min="1" value={pr.copies} onChange={(e) => p('copies', Math.max(1, Number(e.target.value) || 1))} /></div>
+        <div><label className="f-label" htmlFor={`${uid}-8`}>Colour</label>
+          <select id={`${uid}-8`} className="f-input" value={pr.color ? '1' : '0'} onChange={(e) => p('color', e.target.value === '1')}><option value="1">Colour</option><option value="0">Greyscale</option></select></div>
+        <div><label className="f-label" htmlFor={`${uid}-9`}>Borderless</label>
+          <select id={`${uid}-9`} className="f-input" value={pr.borderless ? '1' : '0'} onChange={(e) => p('borderless', e.target.value === '1')}><option value="1">On</option><option value="0">Off</option></select></div>
       </div>
       <p className="f-hint">Paper type and borderless are driver options that QZ Tray may not be able to set. If the printed sheets do not follow them, set them once as the defaults in the Windows printer preferences for this printer.</p>
     </ModalFrame>

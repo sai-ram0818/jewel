@@ -1,5 +1,5 @@
 /* Lab reception: documents list, New/Edit document modal, View sheet, Close/Reopen, PDFs. */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useId } from 'react';
 import { Link } from 'react-router-dom';
 import { api, apiUrl, qs } from '../../lib/api.js';
 import { initials, num, todayIso } from '../../lib/format.js';
@@ -45,6 +45,7 @@ const padWt = (v) => {
 const blankLine = () => ({ key: Math.random(), report_type: 'JD', description: '', weight_g: '', ct_wt: '', pcs: '', metal: '', style: '' });
 
 function DocumentForm({ existing, init, close, onSaved, reopen }) {
+  const uid = useId();
   const toast = useToast();
   const { refreshLabCounts } = useDash();
   const { newCustomer, editCustomer } = useCustomerModals();
@@ -119,9 +120,9 @@ function DocumentForm({ existing, init, close, onSaved, reopen }) {
         <button className="btn-mini gold" disabled={(!s.picked && !isEdit) || busy} onClick={save}>{isEdit ? 'Save changes' : 'Save document'}</button></>}>
       <div className="form-grid">
         <div className="cust-picker full">
-          <label className="f-label">Phone</label>
+          <label className="f-label" htmlFor={`${uid}-phone`}>Phone</label>
           <div style={{ display: 'flex', gap: 8 }}>
-            <input className="f-input" aria-label="Customer name or phone" placeholder="Name or phone" autoComplete="off" autoFocus={!isEdit}
+            <input id={`${uid}-phone`} className="f-input" aria-label="Customer name or phone" placeholder="Name or phone" autoComplete="off" autoFocus={!isEdit}
               value={s.phone} disabled={isEdit} onChange={(e) => setS((p) => ({ ...p, phone: e.target.value, picked: null }))} />
             <button className="btn-mini" type="button" title={s.picked ? 'Edit this customer' : 'Add customer'} onClick={plus}>{s.picked ? '✎' : '+'}</button>
           </div>
@@ -136,13 +137,13 @@ function DocumentForm({ existing, init, close, onSaved, reopen }) {
           )}
           <p className="f-hint">{s.picked ? `Customer: ${s.picked.name}${s.picked.phone ? ` (${s.picked.phone})` : ''}` : 'Choose a customer to continue.'}</p>
         </div>
-        <div><label className="f-label">Customer name</label><input className="f-input" value={s.name} onChange={inp('name')} /></div>
-        <div><label className="f-label">Contact person</label><input className="f-input" value={s.contact} onChange={inp('contact')} /></div>
-        <div><label className="f-label">Submitted by</label><input className="f-input" value={s.submitted} onChange={inp('submitted')} /></div>
-        <div><label className="f-label">Reception detail</label><input className="f-input" value={s.detail} onChange={inp('detail')} /></div>
-        <div><label className="f-label">Item type</label><Combo values={lk.item_type} value={s.itemType} onChange={set('itemType')} /></div>
-        <div><label className="f-label">Delivery date</label><input className="f-input" type="date" value={s.delivery} onChange={inp('delivery')} /></div>
-        <div className="full"><label className="f-label">Grading request / comments</label><textarea className="f-area" value={s.comments} onChange={inp('comments')} /></div>
+        <div><label className="f-label" htmlFor={`${uid}-1`}>Customer name</label><input id={`${uid}-1`} className="f-input" value={s.name} onChange={inp('name')} /></div>
+        <div><label className="f-label" htmlFor={`${uid}-2`}>Contact person</label><input id={`${uid}-2`} className="f-input" value={s.contact} onChange={inp('contact')} /></div>
+        <div><label className="f-label" htmlFor={`${uid}-3`}>Submitted by</label><input id={`${uid}-3`} className="f-input" value={s.submitted} onChange={inp('submitted')} /></div>
+        <div><label className="f-label" htmlFor={`${uid}-4`}>Reception detail</label><input id={`${uid}-4`} className="f-input" value={s.detail} onChange={inp('detail')} /></div>
+        <div><label className="f-label" htmlFor={`${uid}-5`}>Item type</label><Combo id={`${uid}-5`} values={lk.item_type} value={s.itemType} onChange={set('itemType')} /></div>
+        <div><label className="f-label" htmlFor={`${uid}-6`}>Delivery date</label><input id={`${uid}-6`} className="f-input" type="date" value={s.delivery} onChange={inp('delivery')} /></div>
+        <div className="full"><label className="f-label" htmlFor={`${uid}-7`}>Grading request / comments</label><textarea id={`${uid}-7`} className="f-area" value={s.comments} onChange={inp('comments')} /></div>
       </div>
       <div className="items-head"><h4>Items</h4><span className="f-hint">A certificate is started for every line with a description.</span></div>
       <div className="item-cols-label lab-line-head"><span>Report</span><span>Description</span><span>Weight</span><span>Ct wt</span><span>Pcs</span><span>Metal</span><span>Style</span><span /></div>
@@ -153,11 +154,11 @@ function DocumentForm({ existing, init, close, onSaved, reopen }) {
               {TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
             </select>
             <Combo values={lk.item} value={l.description} onChange={(v) => setLine(i, 'description', v)} placeholder="Description" aria-label="Item description" />
-            <input className="f-input" aria-label="Weight in grams" inputMode="decimal" placeholder="000.000" value={l.weight_g} onChange={(e) => setLine(i, 'weight_g', cleanWt(e.target.value))} onBlur={() => setLine(i, 'weight_g', padWt(l.weight_g))} />
-            <input className="f-input" aria-label="Carat weight" inputMode="decimal" placeholder="000.000" value={l.ct_wt} onChange={(e) => setLine(i, 'ct_wt', cleanWt(e.target.value))} onBlur={() => setLine(i, 'ct_wt', padWt(l.ct_wt))} />
-            <input className="f-input" aria-label="Pieces" inputMode="numeric" placeholder="Pcs" value={l.pcs} onChange={(e) => setLine(i, 'pcs', e.target.value)} />
+            <label className="ll"><span className="ll-t">Weight (g)</span><input className="f-input" aria-label="Weight in grams" inputMode="decimal" placeholder="000.000" value={l.weight_g} onChange={(e) => setLine(i, 'weight_g', cleanWt(e.target.value))} onBlur={() => setLine(i, 'weight_g', padWt(l.weight_g))} /></label>
+            <label className="ll"><span className="ll-t">Ct wt</span><input className="f-input" aria-label="Carat weight" inputMode="decimal" placeholder="000.000" value={l.ct_wt} onChange={(e) => setLine(i, 'ct_wt', cleanWt(e.target.value))} onBlur={() => setLine(i, 'ct_wt', padWt(l.ct_wt))} /></label>
+            <label className="ll"><span className="ll-t">Pcs</span><input className="f-input" aria-label="Pieces" inputMode="numeric" placeholder="Pcs" value={l.pcs} onChange={(e) => setLine(i, 'pcs', e.target.value)} /></label>
             <Combo values={lk.metal} value={l.metal} onChange={(v) => setLine(i, 'metal', v)} placeholder="Metal" aria-label="Metal" />
-            <input className="f-input" aria-label="Style number" placeholder="Style" value={l.style} onChange={(e) => setLine(i, 'style', e.target.value)} />
+            <label className="ll"><span className="ll-t">Style</span><input className="f-input" aria-label="Style number" placeholder="Style" value={l.style} onChange={(e) => setLine(i, 'style', e.target.value)} /></label>
             <button className="del" type="button" aria-label="Remove line" onClick={() => delLine(i)}><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12" /></svg></button>
           </div>
         ))}

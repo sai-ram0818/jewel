@@ -284,15 +284,21 @@ function FinishForm({ data }) {
         <div className="finish-result">
           <h3>Certificate Finished!</h3>
           <p className="short">Report no. {result.cert_no} · Short code <b>{result.serial_no}</b></p>
-          <div className="acts">
-            <a className="btn-mini gold" href={certHref} target="_blank" rel="noopener noreferrer">View certificate</a>
-            <a className="btn-mini" href={apiUrl(`/api/certificates/${c.id}/card.pdf?download=1`)}>Download PDF</a>
-            <a className="btn-mini" href={apiUrl(`/api/certificates/${c.id}/card.jpg`)}>Download JPEG</a>
-            <Link className="btn-mini" to={'/dashboard/print/' + result.serial_no}>Print</Link>
-            <button className="btn-mini" onClick={() => nav('/dashboard/certs?new=1')}>New certificate</button>
-            <button className="btn-mini" onClick={() => setResult(null)}>Edit again</button>
-            <a className="btn-mini" href={reportPdf + '?download=1'} target="_blank" rel="noopener noreferrer">Full report PDF</a>
-            <button className="btn-mini" onClick={whatsapp}>Send on WhatsApp</button>
+          <div className="acts-groups">
+            <div className="acts" role="group" aria-label="Certificate">
+              <a className="btn-mini gold" href={certHref} target="_blank" rel="noopener noreferrer">View certificate</a>
+              <a className="btn-mini" href={apiUrl(`/api/certificates/${c.id}/card.pdf?download=1`)}>Download PDF</a>
+              <a className="btn-mini" href={apiUrl(`/api/certificates/${c.id}/card.jpg`)}>Download JPEG</a>
+              <Link className="btn-mini" to={'/dashboard/print/' + result.serial_no}>Print</Link>
+            </div>
+            <div className="acts" role="group" aria-label="Next">
+              <button className="btn-mini" onClick={() => nav('/dashboard/certs?new=1')}>New certificate</button>
+              <button className="btn-mini" onClick={() => setResult(null)}>Edit again</button>
+            </div>
+            <div className="acts" role="group" aria-label="More">
+              <a className="btn-mini" href={reportPdf + '?download=1'} target="_blank" rel="noopener noreferrer">Full report PDF</a>
+              <button className="btn-mini" onClick={whatsapp}>Send on WhatsApp</button>
+            </div>
           </div>
         </div>
       )}
