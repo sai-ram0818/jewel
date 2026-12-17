@@ -18,13 +18,12 @@
 }
 @media print { .rc-card { --u: 0.856mm; box-shadow: none; } }
 
-/* Header: logo · 3-line name · QR ......... JEWELRY REPORT */
+/* Header: logo · 3-line name ...... QR (centred) ...... E-COPY */
 .rc-head { display: flex; align-items: center; gap: calc(var(--u) * 1.6); margin-bottom: calc(var(--u) * 1.6); }
 .rc-logo { margin-top: calc(var(--u) * 2.4); height: calc(var(--u) * 15); width: auto; object-fit: contain; }
-.rc-ecopy { position: absolute; top: calc(var(--u) * 4.2); left: 0; right: 0; text-align: center; color: #d0281e; font-family: Arial, Helvetica, sans-serif; font-weight: 700; font-size: calc(var(--u) * 2.2); line-height: 1; pointer-events: none; }
+.rc-ecopy { position: absolute; top: calc(var(--u) * 4.2); right: calc(var(--u) * 3.6); text-align: right; color: #d0281e; font-family: Arial, Helvetica, sans-serif; font-weight: 700; font-size: calc(var(--u) * 2.2); line-height: 1; pointer-events: none; }
 .rc-brand { display: flex; flex-direction: column; font-weight: 700; font-size: calc(var(--u) * 2.5); line-height: 1.05; color: #1f2327; }
-.rc-qr { width: calc(var(--u) * 8.5); height: calc(var(--u) * 8.5); image-rendering: pixelated; }
-.rc-type { margin-left: auto; align-self: flex-start; margin-top: calc(var(--u) * 1); font-size: calc(var(--u) * 2.2); }
+.rc-qr { position: absolute; top: calc(var(--u) * 3.2); left: 50%; transform: translateX(-50%); width: calc(var(--u) * 8.5); height: calc(var(--u) * 8.5); image-rendering: pixelated; }
 
 .rc-lbl { display: inline-block; width: var(--lbl); }
 .rc-row { margin-bottom: calc(var(--u) * .5); }

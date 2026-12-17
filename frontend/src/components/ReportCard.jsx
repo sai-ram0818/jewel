@@ -68,7 +68,6 @@ export default function ReportCard({ data, logo = '/img/IGI_logo_transparent.png
         <img className="rc-logo" src={logo} alt="" />
         {brand.length > 0 && <div className="rc-brand">{brand.map((l) => <span key={l}>{l}</span>)}</div>}
         {qr && !isSample && d.reportNo && <img className="rc-qr" src={apiUrl(`/api/public/certificates/${encodeURIComponent(d.reportNo)}/qr.svg`)} alt={`Scan to verify: ${verifyUrl}`} />}
-        <div className="rc-type">{d.title || TITLES.JD}</div>
       </header>
 
       <div className="rc-row">

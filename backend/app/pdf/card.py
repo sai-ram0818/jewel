@@ -78,17 +78,14 @@ def draw_card_front(c: Canvas, x: float, y: float, cert: dict, lab: dict, photo:
 
     M = 7.0
     show_logo = variant == "ecopy" or not preprinted
-    # ---- header: logo (left), report type (centre), QR (right, with a quiet zone)
+    # ---- header: logo (left), QR (centre, with a quiet zone), E-COPY label (right)
     if show_logo:
         p.image(_LOGO, M, 6, 62, 26)
     qr_box, qr_pad = 42.0, 6.0
-    qr_x = CW - 5 - qr_box
-    title_x = M + 66
-    title_w = qr_x - title_x - 2
-    p.text(TITLES.get(cert.get("report_type"), TITLES["JD"]), title_x, 14, title_w, font=T.sansBold, size=7.4,
-           color=T.text, align="center", char_space=0.4)
+    qr_x = (CW - qr_box) / 2
     if variant == "ecopy":
-        p.text("E-COPY", title_x, 26, title_w, font=T.sansBold, size=6.2, color=T.danger, align="center", char_space=1.2)
+        p.text("E-COPY", qr_x + qr_box, 14, CW - M - (qr_x + qr_box), font=T.sansBold, size=6.2, color=T.danger,
+               align="right", char_space=1.2)
     if url:
         try:
             p.rect(qr_x, 3, qr_box, qr_box, fill="#FFFFFF")
