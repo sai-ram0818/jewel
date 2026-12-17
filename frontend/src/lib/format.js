@@ -34,6 +34,18 @@ export function num(v) {
   return /^-?\d+\.\d+$/.test(s) ? s.replace(/0+$/, '').replace(/\.$/, '') : s;
 }
 
+/** Gross weight: always exactly 3 decimals ("99.99" -> "99.990", "5" -> "5.000"); '' when empty or not a number. */
+export function wt3(v) {
+  if (v === null || v === undefined) return '';
+  let t = String(v).replace(/[^\d.]/g, '');
+  const i = t.indexOf('.');
+  if (i >= 0) t = t.slice(0, i + 1) + t.slice(i + 1).replace(/\./g, '');
+  if (t === '' || t === '.') return '';
+  if (t.startsWith('.')) t = '0' + t;
+  const [a, b = ''] = t.split('.');
+  return a + '.' + b.slice(0, 3).padEnd(3, '0');
+}
+
 export function labDate(iso) {
   if (!iso) return '—';
   const d = new Date(iso);
