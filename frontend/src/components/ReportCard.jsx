@@ -62,12 +62,13 @@ export default function ReportCard({ data, logo = '/img/IGI_logo_transparent.png
   const verifyUrl = d.verifyUrl || `${window.location.origin}/cert/${encodeURIComponent(d.reportNo)}`;
   const terms = d.termsUrl || `${window.location.host}/terms`;
   return (
-    <div className="rc-card">
+    <div className={`rc-card${qr && !isSample && d.reportNo ? ' has-qr' : ''}`}>
       <div className="rc-ecopy">E-COPY</div>
       <header className="rc-head">
         <img className="rc-logo" src={logo} alt="" />
         {brand.length > 0 && <div className="rc-brand">{brand.map((l) => <span key={l}>{l}</span>)}</div>}
         {qr && !isSample && d.reportNo && <img className="rc-qr" src={apiUrl(`/api/public/certificates/${encodeURIComponent(d.reportNo)}/qr.svg`)} alt={`Scan to verify: ${verifyUrl}`} />}
+        <div className="rc-type">{d.title || TITLES.JD}</div>
       </header>
 
       <div className="rc-row">
@@ -88,8 +89,8 @@ export default function ReportCard({ data, logo = '/img/IGI_logo_transparent.png
       <div className="rc-comments"><Flow label="Comments">{dash(d.comments)}</Flow></div>
 
       <footer className="rc-foot">
-        <p>Important notice: This report is subject to {isSample ? "the issuer's" : "Sairam Jewelers'"} Terms and Conditions, which can be found at {terms}.<br />
-          The limitations included in our Terms &amp; Conditions apply to every person relying on or receiving this report.</p>
+        <p><b>Important notice:</b> This report is subject to {isSample ? "the issuer's" : "Sairam Jewelers'"} Terms and Conditions, which can be found at {terms}.<br />
+          The limitations included in our <b>Terms &amp; Conditions</b> apply to every person relying on or receiving this report.</p>
         <span className="rc-foot-right">
           {d.memberBadge && (
             <span className="rc-member">

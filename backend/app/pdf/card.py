@@ -12,6 +12,7 @@ import io
 import re
 from pathlib import Path
 
+from reportlab.lib.colors import HexColor
 from reportlab.lib.utils import simpleSplit
 from reportlab.pdfgen.canvas import Canvas
 
@@ -24,6 +25,7 @@ CARD_W_MM, CARD_H_MM = 85.6, 54.0
 CW, CH = CARD_W_MM * MM, CARD_H_MM * MM
 
 TITLES = {"JD": "JEWELLERY REPORT", "GS": "GEMSTONE REPORT", "LD": "DIAMOND REPORT", "RD": "RUDRAKSH REPORT"}
+ECOPY_TITLES = {"JD": "JEWELRY REPORT", "GS": "GEMSTONE REPORT", "LD": "DIAMOND REPORT", "RD": "RUDRAKSH REPORT"}
 _LOGO = (Path(__file__).parent / "assets" / "IGI.png").read_bytes()
 
 DEFAULT_BACK_TEXT = (
@@ -34,11 +36,12 @@ DEFAULT_BACK_TEXT = (
 )
 
 
-def carat_text(v) -> str:
+def carat_text(v, short: bool = False) -> str:
+    """'1.19 Carat' on the e-copy, '1.19 Ct' on the printed card; text that already has a unit is kept."""
     s = str(v or "").strip()
     if not s:
         return "—"
-    return f"{s} Carats" if re.fullmatch(r"\d+(\.\d+)?", s) else s
+    return f"{s} {'Ct' if short else 'Carat'}" if re.fullmatch(r"\d+(\.\d+)?", s) else s
 
 
 def _dash(v) -> str:
@@ -64,10 +67,150 @@ def _label(p: Page, label: str, x, y, w):
     p.text(label, x, y + 0.4, w, font=T.sansBold, size=5.2, color=T.muted)
 
 
+# --------------------------------------------------------------- fonts
+def _gothic_fonts() -> tuple[str, str]:
+    """Century Gothic (regular, bold) for the printed sheet, when the .ttf files are available:
+    drop GOTHIC.TTF + GOTHICB.TTF into pdf/assets/fonts/ (or install them on the machine).
+    Falls back to Helvetica, so the card always renders."""
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFont
+
+    if "CenturyGothic" in pdfmetrics.getRegisteredFontNames():
+        return "CenturyGothic", "CenturyGothic-Bold"
+    for d in (Path(__file__).parent / "assets" / "fonts", Path("C:/Windows/Fonts"), Path("/usr/share/fonts/truetype/msttcorefonts")):
+        for reg, bold in (("GOTHIC.TTF", "GOTHICB.TTF"), ("gothic.ttf", "gothicb.ttf"), ("CenturyGothic.ttf", "CenturyGothic-Bold.ttf")):
+            if (d / reg).exists() and (d / bold).exists():
+                try:
+                    pdfmetrics.registerFont(TTFont("CenturyGothic", str(d / reg)))
+                    pdfmetrics.registerFont(TTFont("CenturyGothic-Bold", str(d / bold)))
+                    return "CenturyGothic", "CenturyGothic-Bold"
+                except Exception:  # noqa: BLE001 - a broken font file must not break the card
+                    pass
+    return T.sans, T.sansBold
+
+
+# Geometry in points, measured from the reference cards (85.6 x 54 mm). y values are baselines
+# from the top of the card unless noted.
+_GEO = {
+    "ecopy": dict(  # white e-copy: logo, E-COPY, title top right, footer notice, watermark
+        lx=5.6, vx=55.8, cx=4.2, right=232.0, lsize=6.1, vsize=6.4, bsize=6.0, lead=6.83,
+        rn=50.5, d1=6.1, after_desc=8.3, spec_gap=(9.8, 7.8, 7.8), comments_gap=11.7,
+        photo=(182.0, 71.8, 42.6, 38.6), shape_size=5.4, shape_lift=1.2),
+    "print": dict(  # printed on the pre-printed card stock: QR + title, no logo / footer
+        lx=5.9, vx=56.8, cx=5.9, right=233.0, lsize=6.14, vsize=6.14, bsize=6.14, lead=6.9,
+        rn=50.5, d1=8.6, after_desc=8.6, spec_gap=(8.2, 9.3, 9.1), comments_gap=10.8,
+        photo=(199.1, 67.8, 38.0, 37.7), shape_size=6.14, shape_lift=0.0),
+}
+_INK = "#1A1A1A"
+
+
+def _wrap_hanging(text: str, font: str, size: float, first_w: float, rest_w: float, max_lines: int) -> list[str]:
+    """Greedy word wrap: the first line is `first_w` wide (it starts after the label), the rest `rest_w`."""
+    from reportlab.pdfbase.pdfmetrics import stringWidth
+    lines: list[str] = []
+    cur = ""
+    for w in text.split():
+        trial = (cur + " " + w).strip()
+        lim = first_w if not lines else rest_w
+        if cur and stringWidth(trial, font, size) > lim:
+            lines.append(cur)
+            cur = w
+        else:
+            cur = trial
+    if cur:
+        lines.append(cur)
+    return lines
+
+
+def _draw_flow(c: Canvas, H: float, label: str, text: str, y: float, g: dict, font: str, bold_font: str,
+               size: float, right: float, bold: bool = False, max_lines: int = 3, min_size: float = 4.4,
+               label_x: float | None = None, photo: tuple | None = None) -> tuple[float, float]:
+    """`label` + ': text' wrapping back to the label's left edge ("hanging"). `y` is the first baseline from
+    the top. Shrinks the type until it fits `max_lines` and never runs under the photo. Returns
+    (baseline of the last line, size used)."""
+    from reportlab.pdfbase.pdfmetrics import stringWidth
+    lx = g["lx"] if label_x is None else label_x
+    vx = g["vx"]
+    body = ": " + text
+    f = bold_font if bold else font
+    sz = size
+    while True:
+        lead = g["lead"] * sz / size
+        # lines whose band touches the photo must stop before it
+        def bound(i: int) -> float:
+            if photo:
+                px, py, pw, ph = photo
+                top, bot = y + i * lead - sz * 0.75, y + i * lead + sz * 0.25
+                if bot > py and top < py + ph:
+                    return px - 3
+            return right
+        lines, cur, i = [], "", 0
+        for w in body.split():
+            trial = (cur + " " + w).strip()
+            x0 = vx if not lines else lx
+            if cur and x0 + stringWidth(trial, f, sz) > bound(len(lines)):
+                lines.append(cur)
+                cur = w
+            else:
+                cur = trial
+        if cur:
+            lines.append(cur)
+        if len(lines) <= max_lines or sz <= min_size:
+            break
+        sz = round(sz - 0.1, 2)
+    if len(lines) > max_lines:  # still too long at the smallest size: cut with an ellipsis
+        lines = lines[:max_lines]
+        last = lines[-1]
+        while last and (lx + stringWidth(last + "…", f, sz) > right):
+            last = last.rsplit(" ", 1)[0] if " " in last else last[:-1]
+        lines[-1] = last + "…"
+    lead = g["lead"] * sz / size
+    c.setFillColor(HexColor(_INK))
+    c.setFont(font, g["lsize"])
+    c.drawString(lx, H - y, label)
+    c.setFont(f, sz)
+    for n, ln in enumerate(lines):
+        c.drawString(vx if n == 0 else lx, H - (y + n * lead), ln)
+    return y + (len(lines) - 1) * lead, sz
+
+
+def _draw_watermark(c: Canvas, H: float) -> None:
+    """Faint diamond line-art behind the text, left side (same artwork as the on-screen card)."""
+    w, h = 38 * CW / 100, 28.5 * CW / 100
+    k = min(w / 200, h / 150)
+    ox, top = 2 * CW / 100, CH * 0.5 - 0.3 * h
+    def pt(x, y):
+        return ox + x * k, H - (top + y * k)
+    c.saveState()
+    c.setStrokeColor(HexColor("#A98A4A"))
+    c.setStrokeAlpha(0.16)
+    c.setLineWidth(2.2 * k)
+    c.setLineJoin(1)
+    for poly, close in ((((48, 14), (152, 14), (186, 60), (100, 148), (14, 60)), True), (((14, 60), (186, 60)), False),
+                        (((48, 14), (72, 60), (100, 14), (128, 60), (152, 14)), False),
+                        (((72, 60), (100, 148), (128, 60)), False), (((100, 14), (100, 60)), False)):
+        path = c.beginPath()
+        path.moveTo(*pt(*poly[0]))
+        for q in poly[1:]:
+            path.lineTo(*pt(*q))
+        if close:
+            path.close()
+        c.drawPath(path, stroke=1, fill=0)
+    c.restoreState()
+
+
 def draw_card_front(c: Canvas, x: float, y: float, cert: dict, lab: dict, photo: dict | None, url: str,
                     variant: str = "print", preprinted: bool = True, page_h: float | None = None) -> None:
-    """Draw the front with its top-left at (x, y) points from the top of a page `page_h` tall."""
+    """Draw the front with its top-left at (x, y) points from the top of a page `page_h` tall.
+
+    ecopy: logo, red E-COPY, title top right, rows, photo, footer notice, watermark (no QR).
+    print: QR centre-top with the title beside it, rows, photo; logo only when the stock isn't pre-printed."""
+    from reportlab.pdfbase.pdfmetrics import stringWidth
+
     page_h = page_h if page_h is not None else CH
+    ecopy = variant == "ecopy"
+    g = _GEO["ecopy" if ecopy else "print"]
+    font, bold = (T.sans, T.sansBold) if ecopy else _gothic_fonts()
     c.saveState()
     c.translate(x, page_h - y - CH)
     clip = c.beginPath()
@@ -75,55 +218,97 @@ def draw_card_front(c: Canvas, x: float, y: float, cert: dict, lab: dict, photo:
     c.clipPath(clip, stroke=0, fill=0)
     p = Page(c, CW, CH)
     p.rect(0, 0, CW, CH, fill="#FFFFFF")
+    if ecopy:
+        _draw_watermark(c, CH)
 
-    M = 7.0
-    show_logo = variant == "ecopy" or not preprinted
-    # ---- header: logo (left), QR (centre, with a quiet zone), E-COPY label (right)
-    if show_logo:
-        p.image(_LOGO, M, 6, 62, 26)
-    qr_box, qr_pad = 42.0, 6.0
-    qr_x = (CW - qr_box) / 2
-    if variant == "ecopy":
-        p.text("E-COPY", qr_x + qr_box, 14, CW - M - (qr_x + qr_box), font=T.sansBold, size=6.2, color=T.danger,
-               align="right", char_space=1.2)
-    if url:
-        try:
-            p.rect(qr_x, 3, qr_box, qr_box, fill="#FFFFFF")
-            p.qr(url, qr_x + qr_pad, 3 + qr_pad, qr_box - 2 * qr_pad, dark="#000000", light="#FFFFFF")
-        except Exception:  # noqa: BLE001 - a missing QR must never break the card
-            pass
+    rtype = cert.get("report_type")
+    # ---- header
+    if ecopy or not preprinted:
+        p.image(_LOGO, 5.4, 3.5, 77.0, 30.4)
+    if ecopy:
+        c.setFillColor(HexColor("#D0281E"))
+        c.setFont(T.sansBold, 4.8)
+        c.drawCentredString(100.3, CH - 4.6, "E-COPY")
+        title = ECOPY_TITLES.get(rtype, ECOPY_TITLES["JD"])
+        c.setFillColor(HexColor("#333333"))
+        c.setFont(T.sans, 3.8)
+        c.drawRightString(232.4, CH - 4.9, title)
+    else:
+        title = TITLES.get(rtype, TITLES["JD"]).title()
+        qr, qx, qy = 27.3, 120.9, 12.8
+        if url:
+            try:
+                p.qr(url, qx, qy, qr, dark="#333333", light="#FFFFFF")
+            except Exception:  # noqa: BLE001 - a missing QR must never break the card
+                pass
+        tx = qx + qr + 20.9
+        tw = 233.0 - tx
+        size = 7.6
+        while size > 4.5 and stringWidth(title, font, size) > tw:
+            size -= 0.1
+        c.setFillColor(HexColor(_INK))
+        c.setFont(font, size)
+        c.drawString(tx, CH - 16.9, title)
 
-    # ---- report number, description
-    LBL = 40.0
-    vx, vw = M + LBL, CW - 2 * M - LBL
-    ry = 47.0
-    _label(p, "Report No.", M, ry, LBL)
-    p.text(_dash(cert.get("cert_no")), vx, ry - 0.4, vw, font=T.sansBold, size=7.2)
-    dy = ry + 10
-    _label(p, "Description", M, dy, LBL)
-    fit_text(p, _dash(cert.get("description")), vx, dy, vw, 25, max_size=6.4, min_size=4.4)
+    px, py, pw, ph = g["photo"]
+    # ---- report number
+    rn = g["rn"]
+    c.setFillColor(HexColor(_INK))
+    c.setFont(font, g["lsize"])
+    c.drawString(g["lx"], CH - rn, "Report No.")
+    c.setFont(bold, g["bsize"])
+    c.drawString(g["vx"], CH - rn, ": " + _dash(cert.get("cert_no")))
 
-    # ---- specs (left) and photo (right)
-    mid_y = dy + 27
-    photo_w, photo_h = 46.0, 46.0
-    photo_x = CW - M - photo_w
-    sw = photo_x - 6 - (M + 50)
-    specs = [("Shape and Cut", cert.get("shape_cut"), False), ("Tot. Est. Weight", carat_text(cert.get("total_est_weight")), True),
+    # ---- description (hanging wrap, up to 3 lines), then the spec rows
+    last, _ = _draw_flow(c, CH, "Description", _dash(cert.get("description")), rn + g["d1"], g, font, bold, g["vsize"],
+                         218.0, max_lines=3, photo=(px, py, pw, ph))
+    sy = last + g["after_desc"]
+    carat = carat_text(cert.get("total_est_weight"), short=not ecopy)
+    specs = [("Shape and Cut", cert.get("shape_cut"), False), ("Tot. Est. Weight", carat, True),
              ("Color", cert.get("color"), True), ("Clarity", cert.get("clarity"), True)]
-    sy = mid_y
-    for lab_txt, val, bold in specs:
-        _label(p, lab_txt, M, sy, 50)
-        fit_text(p, f": {_dash(val)}", M + 50, sy, sw, 10.4, font=T.sansBold if bold else T.sans, max_size=6.4, min_size=4.6)
-        sy += 11.4
-    p.rect(photo_x, mid_y - 1, photo_w, photo_h, fill="#FFFFFF", stroke=T.borderStrong, line_width=0.4)
+    for n, (label, val, is_bold) in enumerate(specs):
+        if n:
+            sy += g["spec_gap"][n - 1]
+        c.setFillColor(HexColor(_INK))
+        c.setFont(font, g["lsize"])
+        c.drawString(g["lx"], CH - sy, label)
+        vs, lift = (g["shape_size"], g["shape_lift"]) if n == 0 else (g["bsize"] if is_bold else g["vsize"], 0.0)
+        vfont = bold if is_bold else font
+        text = ": " + _dash(val)
+        while vs > 4.2 and g["vx"] + stringWidth(text, vfont, vs) > px - 4:
+            vs = round(vs - 0.1, 2)
+        c.setFont(vfont, vs)
+        c.drawString(g["vx"], CH - (sy - lift), text)
+
+    # ---- photo (black or white, as supplied: no frame)
     data = read_photo(photo["storage_key"]) if photo else None
-    if not (data and p.image(data, photo_x + 0.8, mid_y - 0.2, photo_w - 1.6, photo_h - 1.6)):
-        p.text("No photo", photo_x, mid_y + photo_h / 2 - 5, photo_w, font=T.sans, size=5.2, color=T.faint, align="center")
+    if not (data and p.image(data, px, py, pw, ph)):
+        p.rect(px, py, pw, ph, fill="#FFFFFF", stroke=T.borderStrong, line_width=0.4)
+        p.text("No photo", px, py + ph / 2 - 3, pw, font=T.sans, size=4.6, color=T.faint, align="center")
 
     # ---- comments
-    cy = mid_y + photo_h + 2
-    _label(p, "Comments", M, cy, LBL)
-    fit_text(p, _dash(cert.get("comments")), vx, cy, vw, CH - cy - 4, max_size=5.8, min_size=3.9)
+    _draw_flow(c, CH, "Comments", _dash(cert.get("comments")), sy + g["comments_gap"], g, font, bold, g["vsize"],
+               g["right"], max_lines=3, label_x=g["cx"], photo=None)
+
+    # ---- footer notice (e-copy only)
+    if ecopy:
+        short = lab.get("short_name") or lab.get("name") or "the issuer"
+        poss = short + ("'" if short.endswith("s") else "'s")
+        terms = f", which can be found at {lab['terms_url']}" if lab.get("terms_url") else ""
+        fs = 3.7
+        l1b, l1r = "Important notice:", f" This report is subject to {poss} Terms and Conditions{terms}."
+        l2a, l2b, l2c = "The limitations included in our ", "Terms & Conditions", " apply to every person relying on or receiving this report."
+        while fs > 2.8 and 2.9 + stringWidth(l1b, T.sansBold, fs) + stringWidth(l1r, T.sans, fs) > 238:
+            fs -= 0.1
+        c.setFillColor(HexColor("#222222"))
+        yb1, yb2 = CH - 147.0, CH - 151.6
+        xx = 2.9
+        c.setFont(T.sansBold, fs); c.drawString(xx, yb1, l1b); xx += stringWidth(l1b, T.sansBold, fs)
+        c.setFont(T.sans, fs); c.drawString(xx, yb1, l1r)
+        xx = 2.9
+        c.setFont(T.sans, fs); c.drawString(xx, yb2, l2a); xx += stringWidth(l2a, T.sans, fs)
+        c.setFont(T.sansBold, fs); c.drawString(xx, yb2, l2b); xx += stringWidth(l2b, T.sansBold, fs)
+        c.setFont(T.sans, fs); c.drawString(xx, yb2, l2c)
     c.restoreState()
 
 

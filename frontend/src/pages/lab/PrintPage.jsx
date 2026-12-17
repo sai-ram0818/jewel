@@ -42,19 +42,29 @@ function PdfViewer({ url, title, close }) {
 }
 
 const NUM = [
-  ['cols', 'Columns', 1], ['rows', 'Rows', 1], ['left_mm', 'Left margin (mm)', 0.1], ['top_mm', 'Top margin (mm)', 0.1],
-  ['gap_x_mm', 'Gap across (mm)', 0.1], ['gap_y_mm', 'Gap down (mm)', 0.1], ['offset_x_mm', 'X offset (mm)', 0.1], ['offset_y_mm', 'Y offset (mm)', 0.1],
+  ['cols', 'Columns', 1], ['rows', 'Rows', 1], ['offset_x_mm', 'X offset (mm)', 0.1], ['offset_y_mm', 'Y offset (mm)', 0.1],
   ['back_offset_x_mm', 'Back X offset (mm)', 0.1], ['back_offset_y_mm', 'Back Y offset (mm)', 0.1],
 ];
+
+/* "Print configuration (credit card sized)": the familiar four numbers, in screen pixels (96 per inch,
+   so the 54 mm card height is 204). Stored as millimetres: margins as-is, and the two spaces are the
+   card-to-card distance, i.e. card size + the gap the printer layout uses. */
+const PX = 96 / 25.4, CARD_W = 85.6, CARD_H = 54;
+const r3 = (v) => Math.round(v * 1000) / 1000;
+const toPx = (s) => ({ top: Math.round(s.top_mm * PX), left: Math.round(s.left_mm * PX),
+  v: Math.round((CARD_H + s.gap_y_mm) * PX), h: Math.round((CARD_W + s.gap_x_mm) * PX) });
+const fromPx = (k, v) => (k === 'top' ? { top_mm: r3(v / PX) } : k === 'left' ? { left_mm: r3(v / PX) }
+  : k === 'v' ? { gap_y_mm: r3(v / PX - CARD_H) } : { gap_x_mm: r3(v / PX - CARD_W) });
 
 function SettingsModal({ close, onSaved }) {
   const uid = useId();
   const toast = useToast();
   const [st, setSt] = useState(null);
+  const [box, setBox] = useState(null);
   const [pr, setPr] = useState(loadPrinter);
   const [printers, setPrinters] = useState(null);
   const [qzErr, setQzErr] = useState('');
-  useEffect(() => { api('/api/print/settings').then(setSt); }, []);
+  useEffect(() => { api('/api/print/settings').then((s) => { setSt(s); setBox(toPx(s)); }); }, []);
   async function findPrinters() {
     setQzErr('');
     try { const qz = await qzConnect(); setPrinters(await qz.printers.find()); } catch (e) { setQzErr(qzMessage); }
@@ -66,22 +76,36 @@ function SettingsModal({ close, onSaved }) {
       toast('Print settings saved.', 'success'); onSaved(out); close();
     } catch (e) { toast(e.message, 'error'); }
   }
-  if (!st) return <ModalFrame title="Printer settings" onClose={close}><Loading /></ModalFrame>;
+  if (!st || !box) return <ModalFrame title="Printer settings" onClose={close}><Loading /></ModalFrame>;
   const n = (k) => (e) => setSt({ ...st, [k]: e.target.value });
+  const b = (k) => (e) => {
+    const raw = e.target.value;
+    setBox({ ...box, [k]: raw });
+    const v = Number(raw);
+    if (raw !== '' && Number.isFinite(v)) setSt((cur) => ({ ...cur, ...fromPx(k, v) }));
+  };
   const p = (k, v) => setPr({ ...pr, [k]: v });
   return (
     <ModalFrame title="Printer settings" onClose={close} size="wide"
       foot={<><button className="btn-mini" onClick={close}>Cancel</button><button className="btn-mini gold" onClick={save}>Save</button></>}>
-      <div className="items-head"><h4>Sheet layout</h4><span className="f-hint">Saved for everyone. Use the test sheet to tune the offsets.</span></div>
+      <div className="items-head"><h4>Print configuration (credit card sized)</h4><span className="f-hint">Pixels, 96 per inch: the card is 324 × 204.</span></div>
+      <div className="form-grid">
+        <div><label className="f-label" htmlFor={`${uid}-pc-top`}>Margin Top</label><input id={`${uid}-pc-top`} className="f-input" type="number" step="1" value={box.top} onChange={b('top')} /></div>
+        <div><label className="f-label" htmlFor={`${uid}-pc-left`}>Margin Left</label><input id={`${uid}-pc-left`} className="f-input" type="number" step="1" value={box.left} onChange={b('left')} /></div>
+        <div><label className="f-label" htmlFor={`${uid}-pc-v`}>Space Vertical</label><input id={`${uid}-pc-v`} className="f-input" type="number" step="1" value={box.v} onChange={b('v')} /></div>
+        <div><label className="f-label" htmlFor={`${uid}-pc-h`}>Space Horizontal</label><input id={`${uid}-pc-h`} className="f-input" type="number" step="1" value={box.h} onChange={b('h')} /></div>
+        <div className="full"><label className="f-label" htmlFor={`${uid}-pc-m`}>CC Print Method</label>
+          <select id={`${uid}-pc-m`} className="f-input" value={st.preprinted_stock ? 'bond' : 'logo'} onChange={(e) => setSt({ ...st, preprinted_stock: e.target.value === 'bond' })}>
+            <option value="bond">Bond Paper (QR and details, logo area left blank)</option><option value="logo">Blank card (print the logo too)</option></select></div>
+        <div className="full"><button className="btn-mini gold" type="button" onClick={save}>Save</button></div>
+      </div>
+      <div className="items-head" style={{ marginTop: 18 }}><h4>Sheet layout</h4><span className="f-hint">Saved for everyone. Use the test sheet to tune the offsets.</span></div>
       <div className="form-grid">
         {NUM.map(([k, label, step]) => (
           <div key={k}><label className="f-label" htmlFor={`${uid}-${k}`}>{label}</label><input id={`${uid}-${k}`} className="f-input" type="number" step={step} value={st[k]} onChange={n(k)} /></div>
         ))}
         <div><label className="f-label" htmlFor={`${uid}-2`}>Back flip edge</label>
           <select id={`${uid}-2`} className="f-input" value={st.flip} onChange={n('flip')}><option value="long">Long edge</option><option value="short">Short edge</option></select></div>
-        <div><label className="f-label" htmlFor={`${uid}-3`}>Card stock</label>
-          <select id={`${uid}-3`} className="f-input" value={st.preprinted_stock ? '1' : '0'} onChange={(e) => setSt({ ...st, preprinted_stock: e.target.value === '1' })}>
-            <option value="1">Pre-printed (logo area left blank)</option><option value="0">Blank (print the logo)</option></select></div>
         <div className="full"><label className="f-label" htmlFor={`${uid}-4`}>Text on the back of the card</label>
           <textarea id={`${uid}-4`} className="f-area" placeholder="Leave empty for the default rules" value={st.back_text} onChange={n('back_text')} /></div>
       </div>

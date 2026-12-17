@@ -1,29 +1,33 @@
 /* Wallet card: 85.6 x 54 mm, scaled up for screen. 1 unit (--u) = card width / 100. */
 .rc-card {
   --u: 7px;
-  --lbl: calc(var(--u) * 19);
+  --lbl: calc(var(--u) * 20.7);
   position: relative;
   width: calc(var(--u) * 100);
   aspect-ratio: 85.6 / 54;
   box-sizing: border-box;
-  padding: calc(var(--u) * 3.2) calc(var(--u) * 3.6) 0;
+  padding: calc(var(--u) * 1.4) calc(var(--u) * 2.3) 0;
   background: #ffffff;
   border-radius: calc(var(--u) * 2.4);
   box-shadow: 0 1px 2px rgba(0,0,0,.08), 0 10px 30px rgba(0,0,0,.12);
-  color: #2e3236;
-  font-family: 'Century Gothic', 'Futura', 'Avenir Next', 'Montserrat', system-ui, sans-serif;
-  font-size: calc(var(--u) * 2.35);
-  line-height: 1.18;
+  color: #1a1a1a;
+  font-family: Arial, Helvetica, 'Liberation Sans', sans-serif;
+  font-size: calc(var(--u) * 2.55);
+  line-height: 1.08;
   overflow: hidden;
 }
 @media print { .rc-card { --u: 0.856mm; box-shadow: none; } }
 
 /* Header: logo · 3-line name ...... QR (centred) ...... E-COPY */
-.rc-head { display: flex; align-items: center; gap: calc(var(--u) * 1.6); margin-bottom: calc(var(--u) * 1.6); }
-.rc-logo { margin-top: calc(var(--u) * 2.4); height: calc(var(--u) * 15); width: auto; object-fit: contain; }
-.rc-ecopy { position: absolute; top: calc(var(--u) * 4.2); right: calc(var(--u) * 3.6); text-align: right; color: #d0281e; font-family: Arial, Helvetica, sans-serif; font-weight: 700; font-size: calc(var(--u) * 2.2); line-height: 1; pointer-events: none; }
+/* Header (e-copy): IGI logo · E-COPY (red, top) · title top right. With a QR (printed card) the QR sits
+   centre-top and the title moves beside it. */
+.rc-head { display: flex; align-items: flex-start; margin-bottom: calc(var(--u) * 4.4); }
+.rc-logo { margin: 0; height: calc(var(--u) * 12.5); width: auto; object-fit: contain; }
+.rc-ecopy { position: absolute; top: calc(var(--u) * .45); left: 41.3%; transform: translateX(-50%); text-align: center; color: #d0281e; font-family: Arial, Helvetica, sans-serif; font-weight: 700; font-size: calc(var(--u) * 1.98); line-height: 1; pointer-events: none; }
 .rc-brand { display: flex; flex-direction: column; font-weight: 700; font-size: calc(var(--u) * 2.5); line-height: 1.05; color: #1f2327; }
-.rc-qr { position: absolute; top: calc(var(--u) * 3.2); left: 50%; transform: translateX(-50%); width: calc(var(--u) * 8.5); height: calc(var(--u) * 8.5); image-rendering: pixelated; }
+.rc-qr { position: absolute; top: calc(var(--u) * 5.3); left: 49.8%; width: calc(var(--u) * 11.3); height: calc(var(--u) * 11.3); image-rendering: pixelated; opacity: .82; }
+.rc-type { position: absolute; top: calc(var(--u) * .75); right: calc(var(--u) * 4.2); font-size: calc(var(--u) * 1.57); line-height: 1; color: #333; letter-spacing: 0; white-space: nowrap; }
+.rc-card.has-qr .rc-type { top: calc(var(--u) * 4.4); right: auto; left: 69.7%; font-size: calc(var(--u) * 3.13); color: #1a1a1a; text-transform: capitalize; }
 
 .rc-lbl { display: inline-block; width: var(--lbl); }
 .rc-row { margin-bottom: calc(var(--u) * .5); }
@@ -32,18 +36,18 @@
 /* Wrapped lines return to the left edge, like the original. */
 .rc-flow { margin: 0; }
 
-.rc-mid { display: flex; justify-content: space-between; align-items: flex-end; margin: calc(var(--u) * .4) 0 calc(var(--u) * 1); }
+.rc-mid { display: flex; justify-content: space-between; align-items: flex-end; margin: calc(var(--u) * .4) calc(var(--u) * 5.1) calc(var(--u) * 1) 0; }
 .rc-specs { display: grid; grid-template-columns: var(--lbl) auto; row-gap: calc(var(--u) * .9); margin: 0; }
 .rc-specs dt, .rc-specs dd { margin: 0; }
 .rc-photo {
-  width: calc(var(--u) * 18); height: calc(var(--u) * 17); object-fit: cover;
+  width: calc(var(--u) * 17.6); height: calc(var(--u) * 15.9); object-fit: cover;
   background: #0d1b2a;
 }
 
 
-.rc-foot { position: absolute; left: calc(var(--u) * 3.6); right: calc(var(--u) * 3.6); bottom: calc(var(--u) * 2.2);
+.rc-foot { position: absolute; left: calc(var(--u) * 1.2); right: calc(var(--u) * 1.2); bottom: calc(var(--u) * .7);
   display: flex; justify-content: space-between; align-items: flex-end; gap: calc(var(--u) * 2);
-  font-size: calc(var(--u) * .95); line-height: 1.35; color: #3a3d40; }
+  font-size: calc(var(--u) * 1.52); line-height: 1.25; color: #222; }
 .rc-foot p { margin: 0; }
 .rc-foot span { white-space: nowrap; }
 
