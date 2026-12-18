@@ -19,7 +19,7 @@ from reportlab.pdfgen.canvas import Canvas
 
 from . import theme as T
 from .canvas import BADGE_W, Page, draw_corner_gems, draw_gem, draw_member_badge, draw_seal
-from .certificate import TITLES, display_weight
+from .certificate import display_weight
 from ..lib.dates import format_date, format_date_time
 from ..services.photos import read_photo
 
@@ -83,10 +83,7 @@ def render_full_report_pdf(cert: dict, lab: dict, photo: dict | None, customer: 
     p.line(M, y + 3, W - M, y + 3, color=T.emerald, width=0.6)
     y += 13
 
-    title = TITLES.get(cert.get("report_type"), TITLES["JD"]).replace("REPORT", "GRADING REPORT")
-    p.rect(W / 2 - 160, y - 4, 320, 24, fill=T.goldSoft)
-    p.text(title, M, y + 1, W - 2 * M, font=T.serifBold, size=13.5, color=T.emerald, align="center", char_space=2)
-    y += 30
+    y += 6
 
     # ------------------------------------------------- 1. report identity strip
     strip = [("Report No.", cert.get("cert_no")),

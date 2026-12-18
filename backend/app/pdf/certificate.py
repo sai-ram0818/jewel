@@ -18,13 +18,6 @@ _IGI_LOGO = (Path(__file__).parent / "assets" / "IGI.png").read_bytes()
 CARD_W = 842
 CARD_H = 540
 
-TITLES = {
-    "JD": "JEWELRY REPORT",
-    "GS": "GEMSTONE REPORT",
-    "LD": "DIAMOND REPORT",
-    "RD": "RUDRAKSH REPORT",
-}
-
 
 def display_weight(v) -> str:
     """"5.7" -> "5.7 Carats"; "2.75 Carats" is left alone (section 9.1)."""
@@ -91,12 +84,7 @@ def draw_certificate(c: Canvas, cert: dict, lab: dict, photo: dict | None = None
     p.line(60, y + 3, W - 60, y + 3, color=T.emerald, width=0.6)
     y += 15
 
-    # ---- title, on a soft ribbon rather than bare text
-    band_h = 26
-    p.rect(W / 2 - 150, y - 5, 300, band_h, fill=T.goldSoft)
-    p.text(TITLES.get(cert.get("report_type"), TITLES["JD"]), 48, y + 1, W - 96, font=T.serifBold, size=15,
-           color=T.emerald, align="center", char_space=2)
-    y += band_h + 10
+    y += 6
 
     # ---- E-COPY mark
     if not print_mode:

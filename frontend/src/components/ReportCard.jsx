@@ -7,7 +7,6 @@ import '../styles/report-card.css';
 
 const SAMPLE = {
   reportNo: '48302917',
-  title: 'JEWELRY REPORT',
   description: 'One Gold Pair of Earrings, weighing in total 7.31 g., containing Sixteen (16) Natural Diamonds',
   shapeCut: '(16) Round Brilliant',
   weight: '0.85 Carat',
@@ -18,7 +17,6 @@ const SAMPLE = {
   code: 'SJ202612041112327ART',
 };
 
-const TITLES = { JD: 'JEWELRY REPORT', GS: 'GEMSTONE REPORT', LD: 'DIAMOND REPORT', RD: 'RUDRAKSH REPORT' };
 
 /** "0.85" -> "0.85 Carats"; text such as "2.75 Carats" is kept as typed (same rule as the PDF). */
 function caratText(v) {
@@ -30,7 +28,6 @@ function caratText(v) {
 export function cardData(c, extra = {}) {
   return {
     reportNo: c.cert_no,
-    title: c.report_title || TITLES[c.report_type] || TITLES.JD,
     description: c.description,
     shapeCut: c.shape_cut,
     weight: caratText(c.total_est_weight),
@@ -68,7 +65,6 @@ export default function ReportCard({ data, logo = '/img/IGI_logo_transparent.png
         <img className="rc-logo" src={logo} alt="" />
         {brand.length > 0 && <div className="rc-brand">{brand.map((l) => <span key={l}>{l}</span>)}</div>}
         {qr && !isSample && d.reportNo && <img className="rc-qr" src={apiUrl(`/api/public/certificates/${encodeURIComponent(d.reportNo)}/qr.svg`)} alt={`Scan to verify: ${verifyUrl}`} />}
-        <div className="rc-type">{d.title || TITLES.JD}</div>
       </header>
 
       <div className="rc-row">

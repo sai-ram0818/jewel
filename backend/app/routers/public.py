@@ -18,7 +18,7 @@ from ..deps import client_ip, lab_user
 from ..errors import HttpError, not_found
 from ..lib.dates import format_date
 from ..lib.util import s
-from ..pdf.certificate import TITLES, display_weight, render_certificate_pdf
+from ..pdf.certificate import display_weight, render_certificate_pdf
 from ..security import SlidingWindow
 from ..services import photos
 from ..services.labs import default_lab, get_lab, member_badge
@@ -54,7 +54,6 @@ def payload(c: dict, user: dict | None) -> dict:
     photo = _photo(c)
     out = {
         "cert_no": c["cert_no"], "long_code": c["long_code"], "report_type": c["report_type"],
-        "report_title": TITLES.get(c["report_type"]) or TITLES["JD"],
         "description": c["description"], "shape_cut": c["shape_cut"],
         "total_est_weight": display_weight(c["total_est_weight"]),
         "color": c["color"], "clarity": c["clarity"], "comments": c["comments"],

@@ -98,7 +98,6 @@ export default function CertificatePage() {
             <h2 className="title">{p.description || '—'}</h2>
             <dl>
               <Row label="Report No" value={p.cert_no} />
-              <Row label="Report" value={p.report_title} />
               <Row label="Shape and Cut" value={p.shape_cut} />
               <div className="row weight"><dt>Total Est. Wt.</dt><dd>{p.total_est_weight}</dd></div>
               <Row label="Color" value={p.color} />

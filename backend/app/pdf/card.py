@@ -24,8 +24,6 @@ MM = 72 / 25.4
 CARD_W_MM, CARD_H_MM = 85.6, 54.0
 CW, CH = CARD_W_MM * MM, CARD_H_MM * MM
 
-TITLES = {"JD": "JEWELLERY REPORT", "GS": "GEMSTONE REPORT", "LD": "DIAMOND REPORT", "RD": "RUDRAKSH REPORT"}
-ECOPY_TITLES = {"JD": "JEWELRY REPORT", "GS": "GEMSTONE REPORT", "LD": "DIAMOND REPORT", "RD": "RUDRAKSH REPORT"}
 _LOGO = (Path(__file__).parent / "assets" / "IGI.png").read_bytes()
 
 DEFAULT_BACK_TEXT = (
@@ -203,8 +201,8 @@ def draw_card_front(c: Canvas, x: float, y: float, cert: dict, lab: dict, photo:
                     variant: str = "print", preprinted: bool = True, page_h: float | None = None) -> None:
     """Draw the front with its top-left at (x, y) points from the top of a page `page_h` tall.
 
-    ecopy: logo, red E-COPY, title top right, rows, photo, footer notice, watermark (no QR).
-    print: QR centre-top with the title beside it, rows, photo; logo only when the stock isn't pre-printed."""
+    ecopy: logo, red E-COPY, rows, photo, footer notice, watermark (no QR).
+    print: QR centre-top, rows, photo; logo only when the stock isn't pre-printed."""
     from reportlab.pdfbase.pdfmetrics import stringWidth
 
     page_h = page_h if page_h is not None else CH
@@ -221,7 +219,6 @@ def draw_card_front(c: Canvas, x: float, y: float, cert: dict, lab: dict, photo:
     if ecopy:
         _draw_watermark(c, CH)
 
-    rtype = cert.get("report_type")
     # ---- header
     if ecopy or not preprinted:
         p.image(_LOGO, 5.4, 3.5, 77.0, 30.4)
@@ -229,26 +226,13 @@ def draw_card_front(c: Canvas, x: float, y: float, cert: dict, lab: dict, photo:
         c.setFillColor(HexColor("#D0281E"))
         c.setFont(T.sansBold, 4.8)
         c.drawCentredString(100.3, CH - 4.6, "E-COPY")
-        title = ECOPY_TITLES.get(rtype, ECOPY_TITLES["JD"])
-        c.setFillColor(HexColor("#333333"))
-        c.setFont(T.sans, 3.8)
-        c.drawRightString(232.4, CH - 4.9, title)
     else:
-        title = TITLES.get(rtype, TITLES["JD"]).title()
         qr, qx, qy = 27.3, 120.9, 12.8
         if url:
             try:
                 p.qr(url, qx, qy, qr, dark="#333333", light="#FFFFFF")
             except Exception:  # noqa: BLE001 - a missing QR must never break the card
                 pass
-        tx = qx + qr + 20.9
-        tw = 233.0 - tx
-        size = 7.6
-        while size > 4.5 and stringWidth(title, font, size) > tw:
-            size -= 0.1
-        c.setFillColor(HexColor(_INK))
-        c.setFont(font, size)
-        c.drawString(tx, CH - 16.9, title)
 
     px, py, pw, ph = g["photo"]
     # ---- report number
