@@ -223,20 +223,13 @@ def draw_card_front(c: Canvas, x: float, y: float, cert: dict, lab: dict, photo:
         c.drawText(t)
         c.restoreState()
     else:
-        qr, qx, qy = 27.3, 120.9, 12.8
+        qr, qy = 27.3, 12.8
+        qx = (CW - qr) / 2  # centred on the card; the title is pre-printed / not shown
         if url:
             try:
                 p.qr(url, qx, qy, qr, dark="#333333", light="#FFFFFF")
             except Exception:  # noqa: BLE001 - a missing QR must never break the card
                 pass
-        title = TITLES.get(cert.get("report_type"), TITLES["JD"])
-        tx = qx + qr + 20.9
-        size = 7.6
-        while size > 4.5 and stringWidth(title, font, size) > 233.0 - tx:
-            size -= 0.1
-        c.setFillColor(HexColor(_INK))
-        c.setFont(font, size)
-        c.drawString(tx, CH - 16.9, title)
 
     px, py, pw, ph = g["photo"]
     # ---- report number
