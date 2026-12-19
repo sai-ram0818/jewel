@@ -223,7 +223,7 @@ def draw_card_front(c: Canvas, x: float, y: float, cert: dict, lab: dict, photo:
         c.restoreState()
     else:
         qr, qy = 27.3, 12.8
-        qx = (CW - qr) / 2  # centred on the card; the title is pre-printed / not shown
+        qx = (CW - qr) / 2 - 2.0  # centred on the card, nudged 2 pt left; the title is pre-printed / not shown
         if url:
             try:
                 p.qr(url, qx, qy, qr, dark="#333333", light="#FFFFFF")

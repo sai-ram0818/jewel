@@ -13,10 +13,11 @@ A4_W, A4_H = 210 * MM, 297 * MM
 
 DEFAULTS = {
     "cols": 2, "rows": 4,
-    # 2 x 4 cards of 85.6 x 54 mm spread over the A4 sheet, measured from the reference print:
-    # 100.6 mm between columns (15 mm gap), 72.8 mm between rows (18.8 mm gap), 9.6 mm left, 14 mm top.
-    "left_mm": 9.6, "top_mm": 14.0,
-    "gap_x_mm": 15.0, "gap_y_mm": 18.8,
+    # 2 x 4 cards of 85.6 x 54 mm, placed from the crop marks of the card stock ("IGI Front.pdf"):
+    # the stock's cards are 86 x 54 mm at x = 12.5 / 111.5 mm and y = 15 / 86 / 157 / 228 mm, so the
+    # 85.6 mm card is centred in its slot (+0.2 mm), 99 mm between columns and 71 mm between rows.
+    "left_mm": 12.7, "top_mm": 15.0,
+    "gap_x_mm": 13.4, "gap_y_mm": 17.0,
     "offset_x_mm": 0.0, "offset_y_mm": 0.0,    # printer alignment, applied to every card
     "back_offset_x_mm": 0.0, "back_offset_y_mm": 0.0,
     "preprinted_stock": True,
