@@ -14,8 +14,8 @@ A4_W, A4_H = 210 * MM, 297 * MM
 DEFAULTS = {
     "cols": 2, "rows": 4,
     # 2 x 4 cards of 85.6 x 54 mm spread over the A4 sheet, measured from the reference print:
-    # 100.6 mm between columns (15 mm gap), 72.8 mm between rows (18.8 mm gap), 9.6 mm left, 8 mm top.
-    "left_mm": 9.6, "top_mm": 8.0,
+    # 100.6 mm between columns (15 mm gap), 72.8 mm between rows (18.8 mm gap), 9.6 mm left, 12 mm top.
+    "left_mm": 9.6, "top_mm": 12.0,
     "gap_x_mm": 15.0, "gap_y_mm": 18.8,
     "offset_x_mm": 0.0, "offset_y_mm": 0.0,    # printer alignment, applied to every card
     "back_offset_x_mm": 0.0, "back_offset_y_mm": 0.0,

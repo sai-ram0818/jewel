@@ -3,6 +3,19 @@ import { useNavigate } from 'react-router-dom';
 import { api } from '../../lib/api.js';
 import { useToast } from '../../components/Toasts.jsx';
 
+/* A QR scan types the card's web address (https://site/cert/09J...). Reduce it to the certificate number;
+   plain codes (certificate no, long code, alpax, short code, document number) pass through unchanged. */
+function extractCode(raw) {
+  const t = String(raw || '').trim();
+  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(t) && !/^www\./i.test(t)) return t;
+  try {
+    const u = new URL(/^www\./i.test(t) ? 'https://' + t : t);
+    const parts = u.pathname.split('/').filter(Boolean).map((p) => decodeURIComponent(p));
+    const i = parts.findIndex((p) => /^(cert|card)$/i.test(p));
+    return (i >= 0 ? parts[i + 1] : parts[parts.length - 1]) || t;
+  } catch (e) { return t; }
+}
+
 export default function Scan() {
   const [code, setCode] = useState('');
   const ref = useRef(null);
@@ -10,7 +23,7 @@ export default function Scan() {
   const toast = useToast();
   async function submit(e) {
     e.preventDefault();
-    const c = code.trim();
+    const c = extractCode(code);
     if (!c) return;
     try {
       const hit = await api('/api/scan/' + encodeURIComponent(c));
