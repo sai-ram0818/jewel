@@ -7,7 +7,7 @@ from reportlab.lib.pagesizes import A4 as _A4
 from reportlab.pdfgen.canvas import Canvas
 
 from . import theme as T
-from .canvas import Page, draw_corner_gems, draw_gem, draw_seal
+from .canvas import Page, brand_caps, draw_corner_gems, draw_logo, draw_seal
 from ..lib.dates import format_date, format_date_time
 
 A4W, A4H = _A4  # 595.28 x 841.89
@@ -30,8 +30,8 @@ def _header(p: Page, lab: dict, title: str, crest: bool = False) -> float:
     extra = 26 if crest else 0
     p.rect(0, 0, A4W, 86 + extra, fill=T.bg)
     if crest:
-        draw_gem(p, A4W / 2, 15, 20, T.gold, line_width=1.3)
-    y = p.text(str(lab.get("name") or "").upper(), 40, 24 + extra, A4W - 80, font=T.serifBold, size=16,
+        draw_logo(p, A4W / 2, 17, 26)
+    y = p.text(brand_caps(lab.get("name")), 40, 24 + extra, A4W - 80, font=T.serifBold, size=16,
                align="center", char_space=1)
     if lab.get("address"):
         phone = f" · {lab['phone']}" if lab.get("phone") else ""

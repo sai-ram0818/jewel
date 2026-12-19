@@ -182,7 +182,6 @@ function DocForm({ existing, admins, me, close, onSaved }) {
 
   const total = items.reduce((s, it) => s + (Number(it.weight_g) || 0) * (Number(it.qty) || 1), 0);
   const setItem = (i, k, v) => {
-    if (k === 'weight_g' && Number(v) > 99.999) v = '99.999';
     setItems(items.map((it, j) => (j === i ? { ...it, [k]: v } : it)));
   };
 
@@ -275,7 +274,7 @@ function DocForm({ existing, admins, me, close, onSaved }) {
                   {DESCRIPTIONS.map((d) => <option key={d} value={d}>{d}</option>)}
                   {it.name && !DESCRIPTIONS.includes(it.name) && <option value={it.name}>{it.name}</option>}
                 </select>
-                <input className="f-input num" type="number" inputMode="decimal" min="0" max="99.999" step="0.001" placeholder="0.000" value={it.weight_g} onChange={(e) => setItem(i, 'weight_g', e.target.value)} />
+                <input className="f-input num" type="number" inputMode="decimal" min="0" step="0.001" placeholder="0.000" value={it.weight_g} onChange={(e) => setItem(i, 'weight_g', e.target.value)} />
                 <input className="f-input num" type="number" inputMode="decimal" min="0" step="0.001" placeholder="0.000" value={it.ct_weight} onChange={(e) => setItem(i, 'ct_weight', e.target.value)} />
                 <input className="f-input num" type="number" min="1" step="1" value={it.qty} onChange={(e) => setItem(i, 'qty', e.target.value)} />
                 <select className="f-select" value={it.metal} onChange={(e) => setItem(i, 'metal', e.target.value)}>

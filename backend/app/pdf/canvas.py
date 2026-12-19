@@ -131,6 +131,24 @@ _GEM_W = 40.0  # bounding box of the coordinates above
 _GEM_CX, _GEM_CY = 32.0, 34.0
 
 
+_SEAL_PNG = None
+
+
+def brand_caps(name) -> str:
+    """Upper-case a lab name for headings, except the brand itself, which keeps its small l's ("lGl")."""
+    name = str(name or "")
+    return name if name.lower() == "lgl" else name.upper()
+
+
+def draw_logo(p: Page, cx: float, cy: float, size: float) -> None:
+    """The IGI seal (the brand mark), `size` points wide, centred at (cx, cy) in page (top-left) space."""
+    global _SEAL_PNG
+    if _SEAL_PNG is None:
+        from pathlib import Path
+        _SEAL_PNG = (Path(__file__).parent / "assets" / "IGI_seal.png").read_bytes()
+    p.image(_SEAL_PNG, cx - size / 2, cy - size / 2, size, size)
+
+
 def draw_gem(p: Page, cx: float, cy: float, size: float, color: str, line_width: float = 1.3) -> None:
     """The brand's diamond mark, outline only, centred at (cx, cy) in page (top-left) space."""
     s = size / _GEM_W
@@ -174,16 +192,16 @@ def draw_seal(p: Page, cx: float, cy: float, r: float, name: str, caption: str =
     p.circle(cx, cy, r, stroke=T.gold, width=1.1)
     p.circle(cx, cy, r - 7, stroke=T.gold, width=0.6)
     if r >= 42:  # only this big is there room for the gem AND a two-line caption without crowding
-        draw_gem(p, cx, cy - r * 0.18, r * 0.62, T.gold, line_width=1.1)
+        draw_logo(p, cx, cy - r * 0.18, r * 0.78)
         label = (name or "lGl")
-        label = label if label.lower() == "lgl" else label.upper()  # the brand keeps its small l's
+        label = brand_caps(label)
         box_w = (r - 16) * 2
         p.text(label, cx - box_w / 2, cy + r * 0.38, box_w, font=T.sansBold, size=6.6,
                color=T.goldInk, align="center", char_space=1.4, leading=8)
         p.text(caption, cx - box_w / 2, cy + r * 0.38 + 9, box_w, font=T.sans, size=5.6,
                color=T.goldInk, align="center", char_space=1.1, leading=7)
     else:  # too small for text to stay on one line each - keep just the rings and gem, centred
-        draw_gem(p, cx, cy, r * 0.62, T.gold, line_width=1.0)
+        draw_logo(p, cx, cy, r * 0.78)
     c.restoreState()
 
 

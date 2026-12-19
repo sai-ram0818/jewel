@@ -18,7 +18,7 @@ from reportlab.lib.pagesizes import A4 as _A4
 from reportlab.pdfgen.canvas import Canvas
 
 from . import theme as T
-from .canvas import BADGE_W, Page, draw_corner_gems, draw_gem, draw_member_badge, draw_seal
+from .canvas import BADGE_W, Page, brand_caps, draw_corner_gems, draw_logo, draw_member_badge, draw_seal
 from .certificate import TITLES, display_weight
 from ..lib.dates import format_date, format_date_time
 from ..services.photos import read_photo
@@ -73,8 +73,8 @@ def render_full_report_pdf(cert: dict, lab: dict, photo: dict | None, customer: 
 
     # ------------------------------------------------------------------ header
     name = str(lab.get("name") or "lGl")
-    draw_gem(p, W / 2, 50, 22, T.gold, line_width=1.3)
-    y = p.text(name.upper(), M, 66, W - 2 * M, font=T.serifBold, size=18, align="center", char_space=1.2)
+    draw_logo(p, W / 2, 50, 30)
+    y = p.text(brand_caps(name), M, 66, W - 2 * M, font=T.serifBold, size=18, align="center", char_space=1.2)
     contact = " · ".join(x for x in (lab.get("address"), lab.get("phone"), f"GSTIN {lab['gstin']}" if lab.get("gstin") else None) if x)
     if contact:
         y = p.text(contact, M, y + 1, W - 2 * M, font=T.sans, size=7.5, color=T.muted, align="center")

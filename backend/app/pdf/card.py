@@ -95,9 +95,9 @@ def _gothic_fonts() -> tuple[str, str]:
 # from the top of the card unless noted.
 _GEO = {
     "ecopy": dict(  # white e-copy: logo, E-COPY, title top right, footer notice, watermark
-        lx=5.6, vx=55.8, cx=4.2, right=232.0, lsize=6.1, vsize=6.4, bsize=6.0, lead=6.83,
-        rn=50.5, d1=6.1, after_desc=8.3, spec_gap=(9.8, 7.8, 7.8), comments_gap=11.7,
-        photo=(182.0, 71.8, 42.6, 38.6), shape_size=5.4, shape_lift=1.2),
+        lx=5.9, vx=55.6, cx=5.9, right=225.0, lsize=6.14, vsize=6.14, bsize=6.14, lead=7.0,
+        rn=50.5, d1=8.0, after_desc=9.2, spec_gap=(8.9, 9.1, 8.8), comments_gap=12.0,
+        photo=(177.0, 69.0, 37.0, 37.0), shape_size=6.14, shape_lift=0.0),
     "print": dict(  # printed on the pre-printed card stock: QR + title, no logo / footer
         lx=5.9, vx=56.8, cx=5.9, right=233.0, lsize=6.14, vsize=6.14, bsize=6.14, lead=6.9,
         rn=50.5, d1=8.6, after_desc=8.6, spec_gap=(8.2, 9.3, 9.1), comments_gap=10.8,
@@ -193,7 +193,7 @@ def draw_card_front(c: Canvas, x: float, y: float, cert: dict, lab: dict, photo:
     page_h = page_h if page_h is not None else CH
     ecopy = variant == "ecopy"
     g = _GEO["ecopy" if ecopy else "print"]
-    font, bold = (T.sans, T.sansBold) if ecopy else _gothic_fonts()
+    font, bold = _gothic_fonts()  # Century Gothic on both; Helvetica if the font files are not installed
     c.saveState()
     c.translate(x, page_h - y - CH)
     clip = c.beginPath()
@@ -209,11 +209,19 @@ def draw_card_front(c: Canvas, x: float, y: float, cert: dict, lab: dict, photo:
         p.image(_LOGO, 5.4, 3.5, 77.0, 30.4)
     if ecopy:
         c.setFillColor(HexColor("#D0281E"))
-        c.setFont(T.sansBold, 4.8)
+        c.setFont(bold, 5.07)
         c.drawCentredString(100.3, CH - 4.6, "E-COPY")
+        # the title is a narrow face (Arial Narrow-like): Helvetica squeezed to 82% wide
+        c.saveState()  # the horizontal squeeze must not leak into the text drawn after the title
         c.setFillColor(HexColor("#333333"))
-        c.setFont(T.sans, 4.9)
-        c.drawRightString(210.0, CH - 12.3, ECOPY_TITLES.get(cert.get("report_type"), ECOPY_TITLES["JD"]))
+        t = c.beginText(0, CH - 12.3)
+        t.setFont(T.sans, 5.3)
+        t.setHorizScale(82)
+        title = ECOPY_TITLES.get(cert.get("report_type"), ECOPY_TITLES["JD"])
+        t.setTextOrigin(210.0 - stringWidth(title, T.sans, 5.3) * 0.82, CH - 12.3)
+        t.textOut(title)
+        c.drawText(t)
+        c.restoreState()
     else:
         qr, qx, qy = 27.3, 120.9, 12.8
         if url:
@@ -280,17 +288,19 @@ def draw_card_front(c: Canvas, x: float, y: float, cert: dict, lab: dict, photo:
         fs = 3.7
         l1b, l1r = "Important notice:", f" This report is subject to {poss} Terms and Conditions{terms}."
         l2a, l2b, l2c = "The limitations included in our ", "Terms & Conditions", " apply to every person relying on or receiving this report."
-        while fs > 2.8 and 2.9 + stringWidth(l1b, T.sansBold, fs) + stringWidth(l1r, T.sans, fs) > 238:
+        while fs > 2.6 and max(2.9 + stringWidth(l1b, bold, fs) + stringWidth(l1r, font, fs),
+                               2.9 + stringWidth(l2a, font, fs) + stringWidth(l2b, bold, fs) + stringWidth(l2c, font, fs)) > 238:
             fs -= 0.1
         c.setFillColor(HexColor("#222222"))
         yb1, yb2 = CH - 147.0, CH - 151.6
+        sp = stringWidth(" ", font, fs)  # segments are drawn without edge spaces; the gap is added here
         xx = 2.9
-        c.setFont(T.sansBold, fs); c.drawString(xx, yb1, l1b); xx += stringWidth(l1b, T.sansBold, fs)
-        c.setFont(T.sans, fs); c.drawString(xx, yb1, l1r)
+        c.setFont(bold, fs); c.drawString(xx, yb1, l1b); xx += stringWidth(l1b, bold, fs) + sp
+        c.setFont(font, fs); c.drawString(xx, yb1, l1r.strip())
         xx = 2.9
-        c.setFont(T.sans, fs); c.drawString(xx, yb2, l2a); xx += stringWidth(l2a, T.sans, fs)
-        c.setFont(T.sansBold, fs); c.drawString(xx, yb2, l2b); xx += stringWidth(l2b, T.sansBold, fs)
-        c.setFont(T.sans, fs); c.drawString(xx, yb2, l2c)
+        c.setFont(font, fs); c.drawString(xx, yb2, l2a.strip()); xx += stringWidth(l2a.strip(), font, fs) + sp
+        c.setFont(bold, fs); c.drawString(xx, yb2, l2b); xx += stringWidth(l2b, bold, fs) + sp
+        c.setFont(font, fs); c.drawString(xx, yb2, l2c.strip())
     c.restoreState()
 
 

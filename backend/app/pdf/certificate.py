@@ -9,7 +9,7 @@ from pathlib import Path
 from reportlab.pdfgen.canvas import Canvas
 
 from . import theme as T
-from .canvas import BADGE_W, Page, draw_corner_gems, draw_gem, draw_member_badge, draw_seal
+from .canvas import BADGE_W, Page, brand_caps, draw_corner_gems, draw_gem, draw_member_badge, draw_seal
 from ..lib.dates import format_date
 from ..services.photos import read_photo
 
@@ -84,7 +84,7 @@ def draw_certificate(c: Canvas, cert: dict, lab: dict, photo: dict | None = None
     if _IGI_LOGO:
         p.image(_IGI_LOGO, W / 2 - 50, y - 4, 100, 42)
     y += 42
-    y = p.text(name.upper(), 48, y, W - 96, font=T.serifBold, size=21, align="center", char_space=1.2) + 2
+    y = p.text(brand_caps(name), 48, y, W - 96, font=T.serifBold, size=21, align="center", char_space=1.2) + 2
     if lab.get("address"):
         y = p.text(lab["address"], 48, y, W - 96, font=T.sans, size=8, color=T.muted, align="center")
     y += 8

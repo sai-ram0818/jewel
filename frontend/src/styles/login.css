@@ -118,7 +118,7 @@
 @keyframes rise { from { opacity: 0; transform: translateY(18px) scale(.985); } }
 
 .auth-head { display: flex; align-items: center; gap: 14px; margin-bottom: 26px; }
-.auth-logo { width: 48px; height: 48px; border-radius: 14px; flex: none; box-shadow: 0 8px 18px -8px rgba(176, 125, 31, .6); }
+.auth-logo { width: 48px; height: 48px; border-radius: 50%; flex: none; background: #fff; box-shadow: 0 6px 16px -8px rgba(0, 0, 0, .45); }
 .auth-head h2 { margin: 0; font-family: var(--font-display); font-size: 32px; font-weight: 600; line-height: 1.05; letter-spacing: .005em; }
 .auth-head p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
 

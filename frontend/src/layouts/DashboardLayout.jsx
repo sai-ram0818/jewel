@@ -209,7 +209,7 @@ export default function DashboardLayout() {
       <div className={`app${collapsed ? ' nav-collapsed' : ''}`}>
         <aside className={`sidebar${sideOpen ? ' open' : ''}`} id="sidebar">
           <Link className="brand" to="/dashboard">
-            <img src="/img/logo.svg" alt="" width="40" height="40" />
+            <img src="/img/IGI_seal.png" alt="" width="40" height="40" />
             <span><strong>lGl</strong></span>
           </Link>
           <nav className="nav" aria-label="Main">

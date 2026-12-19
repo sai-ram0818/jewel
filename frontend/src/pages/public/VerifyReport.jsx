@@ -1,12 +1,13 @@
 /* Public "Verify Your Report" page: enter a report number, see whether it is genuine. */
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../../lib/api.js';
 import { SiteHeader, SiteFooter, Story } from '../../components/PublicSite.jsx';
 import { useLightPage } from './CertificatePage.jsx';
 
 export default function VerifyReport() {
   useLightPage('cert-public', 'Verify Your Report');
+  const nav = useNavigate();
   const [lab, setLab] = useState(null);
   const [code, setCode] = useState('');
   const [state, setState] = useState(null);
@@ -15,7 +16,7 @@ export default function VerifyReport() {
   async function submit(e) {
     e.preventDefault();
     setState('loading');
-    try { setState({ hit: await api('/api/public/verify?code=' + encodeURIComponent(code.trim())) }); } catch (err) { setState({ miss: true }); }
+    try { const hit = await api('/api/public/verify?code=' + encodeURIComponent(code.trim())); setState({ hit }); nav('/cert/' + encodeURIComponent(hit.cert_no)); } catch (err) { setState({ miss: true }); }
   }
   const d = state && state.hit;
   return (

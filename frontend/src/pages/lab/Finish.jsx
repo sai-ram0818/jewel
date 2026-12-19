@@ -258,8 +258,8 @@ function FinishForm({ data }) {
     setBusy('');
   }
 
-  const certHref = '/cert/' + encodeURIComponent(c.cert_no);
   const isFinished = !!result || c.status === 'finished';
+  const certHref = '/cert/' + encodeURIComponent(c.cert_no) + (isFinished ? '' : '?preview=1');
   const cardHref = '/card/' + encodeURIComponent(c.cert_no) + '?print=1' + (isFinished ? '' : '&preview=1');
   const reportPdf = apiUrl(`/api/certificates/${c.id}/report.pdf`);
   // The card as it will print, straight from what is typed above (unsaved edits included).
@@ -383,11 +383,11 @@ function FinishForm({ data }) {
           <div className="page-actions">
             <a className="btn-mini" href={cardHref} target="_blank" rel="noopener noreferrer"
               title={isFinished ? 'Print the physical card' : 'Prints the last saved draft'}>Print card</a>
-            <a className="btn-mini" href={certHref + (isFinished ? '' : '?preview=1')} target="_blank" rel="noopener noreferrer">E-copy</a>
+            <a className="btn-mini" href={certHref} target="_blank" rel="noopener noreferrer">E-copy</a>
             <a className="btn-mini" href={reportPdf} target="_blank" rel="noopener noreferrer">Full report PDF</a>
           </div>
         </div>
-        <div className="card-preview-stage"><ReportCard data={live} /></div>
+        <div className="card-preview-stage"><ReportCard data={live} qr={false} /></div>
         <p className="f-hint">The customer gets three things with the same report number: this card (printed), its e-copy online, and the full report PDF with the invoice.</p>
       </div>
     </>
