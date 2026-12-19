@@ -1,4 +1,4 @@
-# Sairam Jewelers lab certificate backend
+# lGl lab certificate backend
 
 Built from `flow.md`. Node + Express + PostgreSQL (Neon), no ORM, no S3 — photos
 are stored in Neon (`stored_files` table) and served from `/lab-uploads/...` and `/uploads/...`.
@@ -43,7 +43,7 @@ src/
                     tools billing admin public
 ```
 
-The older Sairam store API still runs underneath at `/api/store/*`
+The older store API still runs underneath at `/api/store/*`
 (`/api/store/dashboard`, `/api/store/auth/admin`, …) with its tables in the same Neon database (`app/store_db.py`);
 the lab system owns `/api/*` and the public `/cert/*` pages.
 
@@ -109,7 +109,7 @@ Every list returns `{items, total, page, page_size}`.
 
 ## Screens
 
-There is **one app**. The lab lives inside the existing Sairam Jewelers
+There is **one app**. The lab lives inside the existing lGl
 dashboard (`views/dashboard.html`): the same sidebar, brand, gold-and-emerald
 palette on near-black, and the same hash router. The store sections are
 unchanged; a second nav group, "Certificate lab", holds the new ones.

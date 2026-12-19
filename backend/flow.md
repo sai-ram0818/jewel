@@ -1,6 +1,6 @@
-# Sairam Jewelers Lab Certificate System: Backend Build Spec
+# lGl Lab Certificate System: Backend Build Spec
 
-> **What this is:** a backend spec reverse-engineered from two screen recordings of the working system ("CertFyr Pro", set up here for **Sairam Jewelers**, lab code **SJ**).
+> **What this is:** a backend spec reverse-engineered from two screen recordings of the working system ("CertFyr Pro", set up here for **lGl**, lab code **SJ**).
 > **How to use it:** paste the whole file into Claude Code and ask it to build or finish the backend so it behaves the same way. Visual design is out of scope. Pages are described only by the data they need and the actions they trigger.
 >
 > **Confidence markers used below**
@@ -39,8 +39,8 @@ The header reads: *"Signed in as SUNNY · CertFyr Pro · Lab code SJ"*. The dash
 | field | type | notes |
 |---|---|---|
 | id | pk | |
-| name | text | "Sairam Jewelers Certification Lab" |
-| short_name | text | "Sairam Jewelers" (sidebar brand) |
+| name | text | "lGl Certification Lab" |
+| short_name | text | "lGl" (sidebar brand) |
 | lab_code | text, unique | "SJ". Used as a prefix in customer codes and long certificate codes |
 | cert_prefix | text | Kept for a future numbering rule. Not used by the random certificate number (§5.1) |
 | plan_name | text | "CertFyr Pro" |
@@ -492,7 +492,7 @@ Template "CC" (landscape card, single page) [SEEN]:
 - report title by type: **"JEWELRY REPORT"** for JD (GS → "GEMSTONE REPORT", LD → "DIAMOND REPORT", RD → "RUDRAKSH REPORT") [JD SEEN]
 - Rows: Report No (cert_no), Description, Shape and Cut, Total Est. Weight (bold, with "Carats"), Color, Clarity, Comments
 - Photo on the right, or the text **"Image Missing"** if there is none [SEEN]
-- Footer "Important notice: This report is subject to Sairam Jewelers' Terms and Conditions … found at {terms_url} …"
+- Footer "Important notice: This report is subject to lGl's Terms and Conditions … found at {terms_url} …"
 - Faint watermark/seal in the background
 - Add a **QR code linking to `/cert/{cert_no}`** for verification [INFERRED, strongly recommended]
 - Cache the rendered PDF in storage keyed by `cert_id + updated_at`, and regenerate after edits.
@@ -592,4 +592,4 @@ Conventions: JSON; errors are `{error: string, details?}` with 400 for validatio
 - **Storage:** S3-compatible bucket (or local disk in dev). Serve photos through signed or CDN URLs. Strip EXIF GPS data on upload.
 - **Security:** rate-limit the public verify/cert endpoints. Public certificate URLs reveal only finished certificates. Customer phone numbers never appear in public payloads.
 - **Backups and audit:** keep the audit log for every certificate change. Certificates are legal documents, so never hard-delete them.
-- **Seed script:** one lab (Sairam Jewelers, lab code SJ), one admin user, the lookup lists from §7, the comment templates, and counters set so the next document is 1000116 and the next certificate is 327 if you are migrating existing data.
+- **Seed script:** one lab (lGl, lab code SJ), one admin user, the lookup lists from §7, the comment templates, and counters set so the next document is 1000116 and the next certificate is 327 if you are migrating existing data.

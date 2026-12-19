@@ -161,7 +161,7 @@ export default function DashboardLayout() {
   const section = sectionOf(name);
 
   useEffect(() => {
-    document.title = `${TITLES[name][0]} · Sairam Jewelers`;
+    document.title = `${TITLES[name][0]} · lGl`;
     setSideOpen(false);
     setMenuOpen(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -210,7 +210,7 @@ export default function DashboardLayout() {
         <aside className={`sidebar${sideOpen ? ' open' : ''}`} id="sidebar">
           <Link className="brand" to="/dashboard">
             <img src="/img/logo.svg" alt="" width="40" height="40" />
-            <span><strong>Sairam</strong><em>Jewelers</em></span>
+            <span><strong>lGl</strong></span>
           </Link>
           <nav className="nav" aria-label="Main">
             {NAV.map(([group, items]) => (

@@ -27,6 +27,14 @@ def display_weight(v) -> str:
     return f"{s} Carats" if re.fullmatch(r"\d+(\.\d+)?", s) else s
 
 
+TITLES = {
+    "JD": "JEWELLERY REPORT",
+    "GS": "GEMSTONE REPORT",
+    "LD": "DIAMOND REPORT",
+    "RD": "RUDRAKSH REPORT",
+}
+
+
 def new_canvas(buf: io.BytesIO, title: str = "", author: str = "", subject: str = "") -> Canvas:
     c = Canvas(buf, pagesize=(CARD_W, CARD_H))
     c.setTitle(title)
@@ -70,7 +78,7 @@ def draw_certificate(c: Canvas, cert: dict, lab: dict, photo: dict | None = None
     draw_corner_gems(p, 26, 26, W - 52, H - 52)
 
     # ---- header: a small crest above the lab name, a two-tone rule below it
-    name = str(lab.get("name") or "Sairam Jewelers")
+    name = str(lab.get("name") or "lGl")
     y = 32.0
     # IGI logo (shown on both the E-copy and the print version) instead of the lab's gem mark
     if _IGI_LOGO:
@@ -84,7 +92,15 @@ def draw_certificate(c: Canvas, cert: dict, lab: dict, photo: dict | None = None
     p.line(60, y + 3, W - 60, y + 3, color=T.emerald, width=0.6)
     y += 15
 
-    y += 6
+    # ---- title on a soft ribbon: printed certificate only, the E-COPY carries none
+    if print_mode:
+        band_h = 26
+        p.rect(W / 2 - 150, y - 5, 300, band_h, fill=T.goldSoft)
+        p.text(TITLES.get(cert.get("report_type"), TITLES["JD"]), 48, y + 1, W - 96, font=T.serifBold, size=15,
+               color=T.emerald, align="center", char_space=2)
+        y += band_h + 10
+    else:
+        y += 6
 
     # ---- E-COPY mark
     if not print_mode:
@@ -135,7 +151,7 @@ def draw_certificate(c: Canvas, cert: dict, lab: dict, photo: dict | None = None
         sig_w = max(0, left_x + left_w - sig_x0)
         if sig_w > 90:
             sig_line_y = min(ry + gap_h - 20, foot_y - 20)
-            p.text((lab.get("short_name") or lab.get("name") or "Sairam Jewelers"), sig_x0, sig_line_y - 20,
+            p.text((lab.get("short_name") or lab.get("name") or "lGl"), sig_x0, sig_line_y - 20,
                    sig_w, font=T.serifItalic, size=13, color=T.text, align="center")
             p.line(sig_x0 + 10, sig_line_y, sig_x0 + sig_w - 10, sig_line_y, color=T.borderStrong, width=0.6)
             p.text("AUTHORISED SIGNATORY", sig_x0, sig_line_y + 5, sig_w, font=T.sansBold, size=7,

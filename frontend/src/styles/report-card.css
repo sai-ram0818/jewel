@@ -19,12 +19,14 @@
 @media print { .rc-card { --u: 0.856mm; box-shadow: none; } }
 
 /* Header: logo · 3-line name ...... QR (centred) ...... E-COPY */
-/* Header (e-copy): IGI logo · E-COPY (red, top). With a QR (printed card) the QR sits centre-top. */
+/* Header (e-copy): IGI logo · E-COPY (red, top). E-copy: title top right. With a QR (printed card) the QR sits centre-top with the title beside it. */
 .rc-head { display: flex; align-items: flex-start; margin-bottom: calc(var(--u) * 4.4); }
 .rc-logo { margin: 0; height: calc(var(--u) * 12.5); width: auto; object-fit: contain; }
 .rc-ecopy { position: absolute; top: calc(var(--u) * .45); left: 41.3%; transform: translateX(-50%); text-align: center; color: #d0281e; font-family: Arial, Helvetica, sans-serif; font-weight: 700; font-size: calc(var(--u) * 1.98); line-height: 1; pointer-events: none; }
 .rc-brand { display: flex; flex-direction: column; font-weight: 700; font-size: calc(var(--u) * 2.5); line-height: 1.05; color: #1f2327; }
 .rc-qr { position: absolute; top: calc(var(--u) * 5.3); left: 49.8%; width: calc(var(--u) * 11.3); height: calc(var(--u) * 11.3); image-rendering: pixelated; opacity: .82; }
+.rc-type { position: absolute; top: calc(var(--u) * 3.5); right: calc(var(--u) * 13.4); font-size: calc(var(--u) * 2); line-height: 1; color: #333; white-space: nowrap; }
+.rc-card.has-qr .rc-type { position: absolute; top: calc(var(--u) * 4.4); right: auto; left: 69.7%; font-size: calc(var(--u) * 3.13); line-height: 1; color: #1a1a1a; white-space: nowrap; }
 
 .rc-lbl { display: inline-block; width: var(--lbl); }
 .rc-row { margin-bottom: calc(var(--u) * .5); }
@@ -65,6 +67,8 @@
 .cp-genuine.draft { background: #f6ecd6; color: #8a5f10; }
 .cp-ecopy { position: relative; display: grid; justify-items: center; margin: 0 0 18px; }
 .cp-ecopy .rc-card { --u: min(7px, calc((100vw - 40px) / 100)); }
+.cp-card-img { display: block; width: min(700px, calc(100vw - 40px)); height: auto; aspect-ratio: 85.6 / 54; background: #fff;
+  border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,.08), 0 10px 30px rgba(0,0,0,.12); }
 .cp-ecopy-tag { position: absolute; top: -10px; right: max(0px, calc(50% - 350px)); transform: rotate(8deg);
   font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #c0392b;
   background: #fff; border: 1.5px solid currentColor; border-radius: 4px; padding: 2px 8px; }
@@ -99,11 +103,11 @@
 .cp-member img { height: 26px; width: auto; }
 @media print { .rc-ecopy { display: none; } }
 
-/* Diamond watermark, left side of the card, behind the text. */
+/* IGI seal watermark, left side of the card, behind the text (e-copy). */
 .rc-card { isolation: isolate; }
 .rc-card::before {
   content: ''; position: absolute; z-index: -1; pointer-events: none;
-  left: calc(var(--u) * 2); top: 50%; transform: translateY(-30%);
-  width: calc(var(--u) * 38); height: calc(var(--u) * 28.5);
-  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 150' fill='none' stroke='%23a98a4a' stroke-opacity='.16' stroke-width='2.2' stroke-linejoin='round'><path d='M48 14H152L186 60L100 148L14 60Z'/><path d='M14 60H186'/><path d='M48 14L72 60L100 14L128 60L152 14'/><path d='M72 60L100 148L128 60'/><path d='M100 14V60'/></svg>") center / contain no-repeat;
+  left: calc(var(--u) * 1.2); top: calc(var(--u) * 14.4);
+  width: calc(var(--u) * 41.2); height: calc(var(--u) * 41.2);
+  background: url("/img/IGI_seal_faint.png") center / contain no-repeat;
 }

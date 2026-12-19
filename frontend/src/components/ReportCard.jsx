@@ -19,6 +19,10 @@ const SAMPLE = {
 
 
 /** "0.85" -> "0.85 Carats"; text such as "2.75 Carats" is kept as typed (same rule as the PDF). */
+/* Printed card only (the QR version); the e-copy has no title. */
+const TITLES = { JD: 'Jewellery Report', GS: 'Gemstone Report', LD: 'Diamond Report', RD: 'Rudraksh Report' };
+const ECOPY_TITLES = { JD: 'JEWELRY REPORT', GS: 'GEMSTONE REPORT', LD: 'DIAMOND REPORT', RD: 'RUDRAKSH REPORT' };
+
 function caratText(v) {
   const s = String(v == null ? '' : v).trim();
   return /^\d+(\.\d+)?$/.test(s) ? `${s} Carats` : s;
@@ -28,6 +32,8 @@ function caratText(v) {
 export function cardData(c, extra = {}) {
   return {
     reportNo: c.cert_no,
+    title: TITLES[c.report_type] || TITLES.JD,
+    ecopyTitle: ECOPY_TITLES[c.report_type] || ECOPY_TITLES.JD,
     description: c.description,
     shapeCut: c.shape_cut,
     weight: caratText(c.total_est_weight),
@@ -65,6 +71,7 @@ export default function ReportCard({ data, logo = '/img/IGI_logo_transparent.png
         <img className="rc-logo" src={logo} alt="" />
         {brand.length > 0 && <div className="rc-brand">{brand.map((l) => <span key={l}>{l}</span>)}</div>}
         {qr && !isSample && d.reportNo && <img className="rc-qr" src={apiUrl(`/api/public/certificates/${encodeURIComponent(d.reportNo)}/qr.svg`)} alt={`Scan to verify: ${verifyUrl}`} />}
+        <div className="rc-type">{qr && !isSample && d.reportNo ? d.title : (d.ecopyTitle || ECOPY_TITLES.JD)}</div>
       </header>
 
       <div className="rc-row">
@@ -85,7 +92,7 @@ export default function ReportCard({ data, logo = '/img/IGI_logo_transparent.png
       <div className="rc-comments"><Flow label="Comments">{dash(d.comments)}</Flow></div>
 
       <footer className="rc-foot">
-        <p><b>Important notice:</b> This report is subject to {isSample ? "the issuer's" : "Sairam Jewelers'"} Terms and Conditions, which can be found at {terms}.<br />
+        <p><b>Important notice:</b> This report is subject to {isSample ? "the issuer's" : "lGl's"} Terms and Conditions, which can be found at {terms}.<br />
           The limitations included in our <b>Terms &amp; Conditions</b> apply to every person relying on or receiving this report.</p>
         <span className="rc-foot-right">
           {d.memberBadge && (

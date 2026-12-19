@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, apiUrl } from '../../lib/api.js';
 import { useModal } from '../../components/Modal.jsx';
 import { useToast } from '../../components/Toasts.jsx';
-import ReportCard, { cardData } from '../../components/ReportCard.jsx';
+import SiteSections, { SiteHeader, SiteFooter } from '../../components/PublicSite.jsx';
 
 /** The old page was always light; force it while mounted. */
 export function useLightPage(bodyClass, title) {
@@ -63,9 +63,10 @@ export default function CertificatePage() {
     try { await api('/api/certificates/' + p.id, null, 'DELETE'); nav('/dashboard/certs'); } catch (err) { toast(err.message, 'error'); }
   }
 
-  const labName = p.lab.short_name || p.lab.name;
+  const preview = sp.get('preview') === '1' ? '&preview=1' : '';
   return (
     <div className="cert-page">
+      <SiteHeader lab={p.lab} />
       <div className="wrap">
         {/* Scanning any QR code (card, certificate PDF, full report) lands here: the e-copy of the card. */}
         <div className="lab cp-head">
@@ -81,8 +82,17 @@ export default function CertificatePage() {
           )}
         </div>
 
+        {/* "PDF Report": the full certificate PDF. "PDF Only": just the wallet card. Print and download
+            from the browser's PDF viewer menu. */}
+        <div className="ps-pdf-bar">
+          <a className="primary" href={apiUrl(p.pdf_url)} target="_blank" rel="noopener">PDF Report</a>
+          <a href={apiUrl(`/api/public/certificates/${encodeURIComponent(p.cert_no)}/card.pdf?${preview.slice(1)}`)} target="_blank" rel="noopener">PDF Only</a>
+        </div>
+
         <section className="cp-ecopy" aria-label={`E-copy of certificate card ${p.cert_no}`}>
-          <ReportCard data={cardData(p)} qr={false} />
+          {/* A real <img>, so right-click ▸ Save image as… works (and long-press on a phone). */}
+          <img className="cp-card-img" src={apiUrl(p.card_image_url + (sp.get('preview') === '1' ? '&preview=1' : ''))}
+            alt={`Certificate ${p.cert_no}: ${p.description || ''}`} width="1011" height="638" decoding="async" />
         </section>
 
         <div className="cp-ecopy-acts">
@@ -108,12 +118,9 @@ export default function CertificatePage() {
             </dl>
           </div>
         </details>
-        <footer>
-          Important notice: this report is subject to {labName}&apos;s Terms and Conditions
-          {p.lab.terms_url && <> found at <a href={p.lab.terms_url}>{p.lab.terms_url}</a></>}.
-          {' '}It is not a valuation or an appraisal.
-        </footer>
+        <SiteSections lab={p.lab} certificate={p} photoUrl={p.photo_url ? apiUrl(p.photo_url) : null} />
       </div>
+      <SiteFooter lab={p.lab} />
     </div>
   );
 }

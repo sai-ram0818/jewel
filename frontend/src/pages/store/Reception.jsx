@@ -74,7 +74,7 @@ function printDoc(d) {
     <td class="right">${inr.format(it.amount * it.qty)}</td></tr>`).join('');
   let area = document.getElementById('printArea');
   if (!area) { area = document.createElement('div'); area.id = 'printArea'; document.body.appendChild(area); }
-  area.innerHTML = `<h1 style="font-family:Georgia,serif">Sairam Jewelers</h1>
+  area.innerHTML = `<h1 style="font-family:Georgia,serif">lGl</h1>
     <p style="color:#666;margin:4px 0 24px">Crafted in gold. Trusted for generations.</p>
     <div style="display:flex;justify-content:space-between;margin-bottom:16px">
       <div><strong>${esc(TYPE_LABEL[d.doc_type] || d.doc_type)}</strong><br>${esc(d.doc_no)}</div>

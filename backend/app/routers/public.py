@@ -7,6 +7,7 @@ from __future__ import annotations
 import re
 
 from fastapi import APIRouter, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, Response
 from reportlab.graphics import renderSVG
 from reportlab.graphics.barcode.qr import QrCodeWidget
@@ -18,6 +19,7 @@ from ..deps import client_ip, lab_user
 from ..errors import HttpError, not_found
 from ..lib.dates import format_date
 from ..lib.util import s
+from ..pdf.card import render_card_jpeg, render_card_pdf
 from ..pdf.certificate import display_weight, render_certificate_pdf
 from ..security import SlidingWindow
 from ..services import photos
@@ -60,6 +62,8 @@ def payload(c: dict, user: dict | None) -> dict:
         "issued_on": format_date(c["finished_at"]) if c["finished_at"] else None,
         "photo_url": photos.public_url(photo["storage_key"]) if photo else None,
         "pdf_url": f"/api/public/certificates/{c['cert_no']}/pdf",
+        # The e-copy card as a real picture, so it can be saved with right-click. ?v= changes on every edit.
+        "card_image_url": f"/api/public/certificates/{c['cert_no']}/card.jpg?v={int(c['updated_at'].timestamp()) if c.get('updated_at') else 0}",
         "public_url": f"{PUBLIC_BASE_URL}/cert/{c['cert_no']}",
         "lab": {**{k: lab.get(k) for k in ("name", "short_name", "logo_url", "terms_url")},
                 "member_badge": member_badge(lab)},
@@ -100,6 +104,36 @@ def public_pdf(cert_no: str, request: Request):
     disp = "attachment" if request.query_params.get("download") == "1" else "inline"
     return Response(data, media_type="application/pdf", headers={
         "Content-Disposition": f'{disp}; filename="{c["cert_no"]}.pdf"', "Cache-Control": "public, max-age=120"})
+
+
+@router.get("/certificates/{cert_no}/card.jpg")
+async def public_card_jpg(cert_no: str, request: Request):
+    """The e-copy card as a JPEG (85.6 x 54 mm at 300 dpi). Same visibility rules as the PDF."""
+    _limit(request, "card", 60)
+    user = lab_user(request)
+    c = find_public(s(cert_no), allow_draft=request.query_params.get("preview") == "1" and bool(user))
+    if not c:
+        raise not_found("Certificate not found")
+    lab = get_lab(c["lab_id"]) or {}
+    data = await run_in_threadpool(render_card_jpeg, c, lab, _photo(c), f"{PUBLIC_BASE_URL}/cert/{c['cert_no']}", "ecopy", True)
+    disp = "attachment" if request.query_params.get("download") == "1" else "inline"
+    return Response(data, media_type="image/jpeg", headers={
+        "Content-Disposition": f'{disp}; filename="{c["cert_no"]}.jpg"', "Cache-Control": "public, max-age=120"})
+
+
+@router.get("/certificates/{cert_no}/card.pdf")
+async def public_card_pdf(cert_no: str, request: Request):
+    """The e-copy card on its own, as a one-page wallet-size PDF ("PDF Only" on the certificate page)."""
+    _limit(request, "cardpdf", 60)
+    user = lab_user(request)
+    c = find_public(s(cert_no), allow_draft=request.query_params.get("preview") == "1" and bool(user))
+    if not c:
+        raise not_found("Certificate not found")
+    lab = get_lab(c["lab_id"]) or {}
+    data = await run_in_threadpool(render_card_pdf, c, lab, _photo(c), f"{PUBLIC_BASE_URL}/cert/{c['cert_no']}", "ecopy", True)
+    disp = "attachment" if request.query_params.get("download") == "1" else "inline"
+    return Response(data, media_type="application/pdf", headers={
+        "Content-Disposition": f'{disp}; filename="{c["cert_no"]}-card.pdf"', "Cache-Control": "public, max-age=120"})
 
 
 @router.get("/certificates/{cert_no}/qr.svg")

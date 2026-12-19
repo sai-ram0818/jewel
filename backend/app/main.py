@@ -1,4 +1,4 @@
-"""Sairam Jewelers API (FastAPI).
+"""lGl API (FastAPI).
 
 Run from backend/:   uvicorn app.main:app --reload
 The React frontend (frontend/) talks to it through /api, /uploads and /lab-uploads.
@@ -49,7 +49,7 @@ async def lifespan(_app: FastAPI):
     db.close_pool()
 
 
-app = FastAPI(title="Sairam Jewelers API", lifespan=lifespan, docs_url="/api/docs", openapi_url="/api/openapi.json")
+app = FastAPI(title="lGl API", lifespan=lifespan, docs_url="/api/docs", openapi_url="/api/openapi.json")
 
 origins = sorted({*ALLOWED_ORIGINS, PUBLIC_BASE_URL, "http://localhost:5173", "http://127.0.0.1:5173"})
 app.add_middleware(CORSMiddleware, allow_origins=origins, allow_credentials=True,
@@ -99,7 +99,7 @@ def health():
 
 @app.get("/")
 def root():
-    return {"name": "Sairam Jewelers API", "frontend": PUBLIC_BASE_URL, "docs": "/api/docs"}
+    return {"name": "lGl API", "frontend": PUBLIC_BASE_URL, "docs": "/api/docs"}
 
 
 # ------------------------------------------------- uploaded photos (stored in Neon)

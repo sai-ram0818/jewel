@@ -19,7 +19,7 @@ from reportlab.pdfgen.canvas import Canvas
 
 from . import theme as T
 from .canvas import BADGE_W, Page, draw_corner_gems, draw_gem, draw_member_badge, draw_seal
-from .certificate import display_weight
+from .certificate import TITLES, display_weight
 from ..lib.dates import format_date, format_date_time
 from ..services.photos import read_photo
 
@@ -72,7 +72,7 @@ def render_full_report_pdf(cert: dict, lab: dict, photo: dict | None, customer: 
     p.rect(0, 0, W, H, fill=T.bg)
 
     # ------------------------------------------------------------------ header
-    name = str(lab.get("name") or "Sairam Jewelers")
+    name = str(lab.get("name") or "lGl")
     draw_gem(p, W / 2, 50, 22, T.gold, line_width=1.3)
     y = p.text(name.upper(), M, 66, W - 2 * M, font=T.serifBold, size=18, align="center", char_space=1.2)
     contact = " · ".join(x for x in (lab.get("address"), lab.get("phone"), f"GSTIN {lab['gstin']}" if lab.get("gstin") else None) if x)
@@ -83,7 +83,10 @@ def render_full_report_pdf(cert: dict, lab: dict, photo: dict | None, customer: 
     p.line(M, y + 3, W - M, y + 3, color=T.emerald, width=0.6)
     y += 13
 
-    y += 6
+    title = TITLES.get(cert.get("report_type"), TITLES["JD"]).replace("REPORT", "GRADING REPORT")
+    p.rect(W / 2 - 160, y - 4, 320, 24, fill=T.goldSoft)
+    p.text(title, M, y + 1, W - 2 * M, font=T.serifBold, size=13.5, color=T.emerald, align="center", char_space=2)
+    y += 30
 
     # ------------------------------------------------- 1. report identity strip
     strip = [("Report No.", cert.get("cert_no")),

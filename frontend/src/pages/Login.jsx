@@ -52,7 +52,7 @@ export default function Login() {
 
   useEffect(() => {
     document.body.className = 'login-page';
-    document.title = 'Staff sign-in · Sairam Jewelers';
+    document.title = 'Staff sign-in · lGl';
     /* already signed in -> straight to the dashboard */
     let alive = true;
     api('/api/store/me').then(() => { if (alive) navigate(dest(), { replace: true }); }).catch(() => {});
@@ -199,7 +199,7 @@ export default function Login() {
               </svg>
             </div>
             <p className="eyebrow">Est. Since Generations</p>
-            <h1 className="brand-title"><span className="shimmer">Sairam</span> <em>Jewelers</em></h1>
+            <h1 className="brand-title"><span className="shimmer">lGl</span></h1>
             <p className="tagline">Crafted in gold. Trusted for generations.</p>
           </div>
         </section>
@@ -326,7 +326,7 @@ export default function Login() {
               <span className="auth-badge"><Icon name="lock" />Admin access only</span>
               <div className="auth-foot-row">
                 <a className="auth-link" href="/verify-report"><Icon name="shieldCheck" />Verify a certificate</a>
-                <span className="auth-copy">© {new Date().getFullYear()} Sairam Jewelers</span>
+                <span className="auth-copy">© {new Date().getFullYear()} lGl</span>
               </div>
             </footer>
           </div>

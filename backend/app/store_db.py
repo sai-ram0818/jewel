@@ -1,4 +1,4 @@
-"""The Sairam store's tables (admins, sessions, reception, uploads, showcase), kept
+"""The store's tables (admins, sessions, reception, uploads, showcase), kept
 in the same Neon Postgres database as the certificate lab.
 
 Routers keep the small SQLite-style API they were written against: `?`

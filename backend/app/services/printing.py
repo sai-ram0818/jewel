@@ -13,8 +13,10 @@ A4_W, A4_H = 210 * MM, 297 * MM
 
 DEFAULTS = {
     "cols": 2, "rows": 4,
-    "left_mm": 19.4, "top_mm": 40.5,          # centres a 2 x 4 grid of 85.6 x 54 mm cards on A4
-    "gap_x_mm": 0.0, "gap_y_mm": 0.0,
+    # From the card stock's old settings (px at 96 dpi): margin top 145, left 130, row pitch 228.
+    # 2 x 4 cards of 85.6 x 54 mm: the stock has a 6.3 mm gap between rows and none between columns.
+    "left_mm": 34.4, "top_mm": 38.4,
+    "gap_x_mm": 0.0, "gap_y_mm": 6.3,
     "offset_x_mm": 0.0, "offset_y_mm": 0.0,    # printer alignment, applied to every card
     "back_offset_x_mm": 0.0, "back_offset_y_mm": 0.0,
     "preprinted_stock": True,

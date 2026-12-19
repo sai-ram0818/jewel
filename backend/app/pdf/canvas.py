@@ -175,7 +175,8 @@ def draw_seal(p: Page, cx: float, cy: float, r: float, name: str, caption: str =
     p.circle(cx, cy, r - 7, stroke=T.gold, width=0.6)
     if r >= 42:  # only this big is there room for the gem AND a two-line caption without crowding
         draw_gem(p, cx, cy - r * 0.18, r * 0.62, T.gold, line_width=1.1)
-        label = (name or "SAIRAM JEWELERS").upper()
+        label = (name or "lGl")
+        label = label if label.lower() == "lgl" else label.upper()  # the brand keeps its small l's
         box_w = (r - 16) * 2
         p.text(label, cx - box_w / 2, cy + r * 0.38, box_w, font=T.sansBold, size=6.6,
                color=T.goldInk, align="center", char_space=1.4, leading=8)

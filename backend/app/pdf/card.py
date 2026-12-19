@@ -24,7 +24,11 @@ MM = 72 / 25.4
 CARD_W_MM, CARD_H_MM = 85.6, 54.0
 CW, CH = CARD_W_MM * MM, CARD_H_MM * MM
 
+# Printed card: title case beside the QR. The e-copy has the same title in capitals at the top right.
+TITLES = {"JD": "Jewellery Report", "GS": "Gemstone Report", "LD": "Diamond Report", "RD": "Rudraksh Report"}
+ECOPY_TITLES = {"JD": "JEWELRY REPORT", "GS": "GEMSTONE REPORT", "LD": "DIAMOND REPORT", "RD": "RUDRAKSH REPORT"}
 _LOGO = (Path(__file__).parent / "assets" / "IGI.png").read_bytes()
+_SEAL = (Path(__file__).parent / "assets" / "IGI_seal_faint.png").read_bytes()  # seal only, pre-faded for the watermark
 
 DEFAULT_BACK_TEXT = (
     "1. Scan the QR code on the front to verify this report online.\n"
@@ -172,37 +176,18 @@ def _draw_flow(c: Canvas, H: float, label: str, text: str, y: float, g: dict, fo
     return y + (len(lines) - 1) * lead, sz
 
 
-def _draw_watermark(c: Canvas, H: float) -> None:
-    """Faint diamond line-art behind the text, left side (same artwork as the on-screen card)."""
-    w, h = 38 * CW / 100, 28.5 * CW / 100
-    k = min(w / 200, h / 150)
-    ox, top = 2 * CW / 100, CH * 0.5 - 0.3 * h
-    def pt(x, y):
-        return ox + x * k, H - (top + y * k)
-    c.saveState()
-    c.setStrokeColor(HexColor("#A98A4A"))
-    c.setStrokeAlpha(0.16)
-    c.setLineWidth(2.2 * k)
-    c.setLineJoin(1)
-    for poly, close in ((((48, 14), (152, 14), (186, 60), (100, 148), (14, 60)), True), (((14, 60), (186, 60)), False),
-                        (((48, 14), (72, 60), (100, 14), (128, 60), (152, 14)), False),
-                        (((72, 60), (100, 148), (128, 60)), False), (((100, 14), (100, 60)), False)):
-        path = c.beginPath()
-        path.moveTo(*pt(*poly[0]))
-        for q in poly[1:]:
-            path.lineTo(*pt(*q))
-        if close:
-            path.close()
-        c.drawPath(path, stroke=1, fill=0)
-    c.restoreState()
+def _draw_watermark(p: Page) -> None:
+    """Large, faint grey IGI seal behind the rows, left of centre (the e-copy only)."""
+    size = 100.0
+    p.image(_SEAL, 3.0, 35.0, size, size)
 
 
 def draw_card_front(c: Canvas, x: float, y: float, cert: dict, lab: dict, photo: dict | None, url: str,
                     variant: str = "print", preprinted: bool = True, page_h: float | None = None) -> None:
     """Draw the front with its top-left at (x, y) points from the top of a page `page_h` tall.
 
-    ecopy: logo, red E-COPY, rows, photo, footer notice, watermark (no QR).
-    print: QR centre-top, rows, photo; logo only when the stock isn't pre-printed."""
+    ecopy: logo, red E-COPY, "JEWELRY REPORT" top right, rows, photo, footer notice, watermark (no QR).
+    print: QR centre-top with "Jewellery Report" beside it, rows, photo; logo only when the stock isn't pre-printed."""
     from reportlab.pdfbase.pdfmetrics import stringWidth
 
     page_h = page_h if page_h is not None else CH
@@ -217,7 +202,7 @@ def draw_card_front(c: Canvas, x: float, y: float, cert: dict, lab: dict, photo:
     p = Page(c, CW, CH)
     p.rect(0, 0, CW, CH, fill="#FFFFFF")
     if ecopy:
-        _draw_watermark(c, CH)
+        _draw_watermark(p)
 
     # ---- header
     if ecopy or not preprinted:
@@ -226,6 +211,9 @@ def draw_card_front(c: Canvas, x: float, y: float, cert: dict, lab: dict, photo:
         c.setFillColor(HexColor("#D0281E"))
         c.setFont(T.sansBold, 4.8)
         c.drawCentredString(100.3, CH - 4.6, "E-COPY")
+        c.setFillColor(HexColor("#333333"))
+        c.setFont(T.sans, 4.9)
+        c.drawRightString(210.0, CH - 12.3, ECOPY_TITLES.get(cert.get("report_type"), ECOPY_TITLES["JD"]))
     else:
         qr, qx, qy = 27.3, 120.9, 12.8
         if url:
@@ -233,6 +221,14 @@ def draw_card_front(c: Canvas, x: float, y: float, cert: dict, lab: dict, photo:
                 p.qr(url, qx, qy, qr, dark="#333333", light="#FFFFFF")
             except Exception:  # noqa: BLE001 - a missing QR must never break the card
                 pass
+        title = TITLES.get(cert.get("report_type"), TITLES["JD"])
+        tx = qx + qr + 20.9
+        size = 7.6
+        while size > 4.5 and stringWidth(title, font, size) > 233.0 - tx:
+            size -= 0.1
+        c.setFillColor(HexColor(_INK))
+        c.setFont(font, size)
+        c.drawString(tx, CH - 16.9, title)
 
     px, py, pw, ph = g["photo"]
     # ---- report number
@@ -271,8 +267,10 @@ def draw_card_front(c: Canvas, x: float, y: float, cert: dict, lab: dict, photo:
         p.text("No photo", px, py + ph / 2 - 3, pw, font=T.sans, size=4.6, color=T.faint, align="center")
 
     # ---- comments
-    _draw_flow(c, CH, "Comments", _dash(cert.get("comments")), sy + g["comments_gap"], g, font, bold, g["vsize"],
-               g["right"], max_lines=3, label_x=g["cx"], photo=None)
+    # ... always below the photo, even when a short description pulls the spec rows up
+    cy = max(sy + g["comments_gap"], py + ph + 6.0)
+    _draw_flow(c, CH, "Comments", _dash(cert.get("comments")), cy, g, font, bold, g["vsize"],
+               g["right"], max_lines=3, label_x=g["cx"], photo=(px, py, pw, ph))
 
     # ---- footer notice (e-copy only)
     if ecopy:
