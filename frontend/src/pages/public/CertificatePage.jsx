@@ -34,12 +34,14 @@ export default function CertificatePage() {
   const toast = useToast();
   const [p, setP] = useState(null);
   const [missing, setMissing] = useState(false);
+  const [failed, setFailed] = useState(false);
   useLightPage('cert-public', p ? `${p.description || p.cert_no} · ${p.lab.short_name || p.lab.name}` : missing ? 'Certificate not found' : 'Certificate');
 
   useEffect(() => {
-    setP(null); setMissing(false);
+    setP(null); setMissing(false); setFailed(false);
     const preview = sp.get('preview') === '1' ? '?preview=1' : '';
-    api('/api/public/certificates/' + encodeURIComponent(certNo) + preview).then(setP, () => setMissing(true));
+    // Only a real 404 means "not found"; a server or network error must not look like a missing certificate.
+    api('/api/public/certificates/' + encodeURIComponent(certNo) + preview).then(setP, (err) => (err && err.status === 404 ? setMissing(true) : setFailed(true)));
   }, [certNo, sp]);
 
   if (missing) {
@@ -48,6 +50,15 @@ export default function CertificatePage() {
         <h1>Certificate not found</h1>
         <p>No report matches <strong>{certNo}</strong>.</p>
         <p><Link to="/verify-report">Verify another code</Link></p>
+      </div>
+    );
+  }
+  if (failed) {
+    return (
+      <div className="cert-page cert-missing">
+        <h1>Could not load this certificate</h1>
+        <p>The server had a problem. The certificate <strong>{certNo}</strong> may still be valid. Please try again in a moment.</p>
+        <p><button className="btn-mini" onClick={() => window.location.reload()}>Try again</button></p>
       </div>
     );
   }

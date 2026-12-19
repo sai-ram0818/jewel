@@ -5,6 +5,7 @@ customer phone numbers never appear in a public payload. The HTML pages
 from __future__ import annotations
 
 import re
+from datetime import datetime
 
 from fastapi import APIRouter, Request
 from fastapi.concurrency import run_in_threadpool
@@ -51,6 +52,19 @@ def _photo(c: dict) -> dict | None:
     return db.one("SELECT * FROM photos WHERE id = %s", [c["primary_photo_id"]]) if c["primary_photo_id"] else None
 
 
+def _version(updated_at) -> int:
+    """Cache-busting number from updated_at. The database layer hands timestamps back as ISO strings
+    (a datetime in some setups), so accept both; never let this break the page."""
+    try:
+        if not updated_at:
+            return 0
+        if isinstance(updated_at, str):
+            updated_at = datetime.fromisoformat(updated_at.replace("Z", "+00:00"))
+        return int(updated_at.timestamp())
+    except (ValueError, AttributeError, OverflowError):
+        return 0
+
+
 def payload(c: dict, user: dict | None) -> dict:
     lab = get_lab(c["lab_id"]) or {}
     photo = _photo(c)
@@ -63,7 +77,7 @@ def payload(c: dict, user: dict | None) -> dict:
         "photo_url": photos.public_url(photo["storage_key"]) if photo else None,
         "pdf_url": f"/api/public/certificates/{c['cert_no']}/pdf",
         # The e-copy card as a real picture, so it can be saved with right-click. ?v= changes on every edit.
-        "card_image_url": f"/api/public/certificates/{c['cert_no']}/card.jpg?v={int(c['updated_at'].timestamp()) if c.get('updated_at') else 0}",
+        "card_image_url": f"/api/public/certificates/{c['cert_no']}/card.jpg?v={_version(c.get('updated_at'))}",
         "public_url": f"{PUBLIC_BASE_URL}/cert/{c['cert_no']}",
         "lab": {**{k: lab.get(k) for k in ("name", "short_name", "logo_url", "terms_url")},
                 "member_badge": member_badge(lab)},
