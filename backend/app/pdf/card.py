@@ -24,9 +24,8 @@ MM = 72 / 25.4
 CARD_W_MM, CARD_H_MM = 85.6, 54.0
 CW, CH = CARD_W_MM * MM, CARD_H_MM * MM
 
-# Printed card: title case beside the QR. The e-copy has the same title in capitals at the top right.
-TITLES = {"JD": "Jewellery Report", "GS": "Gemstone Report", "LD": "Diamond Report", "RD": "Rudraksh Report"}
-ECOPY_TITLES = {"JD": "JEWELRY REPORT", "GS": "GEMSTONE REPORT", "LD": "DIAMOND REPORT", "RD": "RUDRAKSH REPORT"}
+# The e-copy always reads "JEWELRY REPORT" (whatever the report type); the printed card has no title.
+ECOPY_TITLE = "JEWELRY REPORT"
 _LOGO = (Path(__file__).parent / "assets" / "IGI.png").read_bytes()
 _SEAL = (Path(__file__).parent / "assets" / "IGI_seal_faint.png").read_bytes()  # seal only, pre-faded for the watermark
 
@@ -217,7 +216,7 @@ def draw_card_front(c: Canvas, x: float, y: float, cert: dict, lab: dict, photo:
         t = c.beginText(0, CH - 12.3)
         t.setFont(T.sans, 5.3)
         t.setHorizScale(82)
-        title = ECOPY_TITLES.get(cert.get("report_type"), ECOPY_TITLES["JD"])
+        title = ECOPY_TITLE
         t.setTextOrigin(210.0 - stringWidth(title, T.sans, 5.3) * 0.82, CH - 12.3)
         t.textOut(title)
         c.drawText(t)
