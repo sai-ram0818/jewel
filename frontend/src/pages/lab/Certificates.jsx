@@ -8,6 +8,7 @@ import { useToast } from '../../components/Toasts.jsx';
 import { Empty, Loading, Pager, StatusPill } from '../../components/Common.jsx';
 import { useDash, useLab } from '../../layouts/DashboardLayout.jsx';
 
+const PAGE_SIZE = 8;
 const TYPES = ['GS', 'LD', 'JD', 'RD'];
 const COLUMNS = [
   { key: 'serial_no', label: 'Short code', on: true },
@@ -187,7 +188,7 @@ export default function Certificates() {
     try {
       const { page, ...rest } = cur;
       delete rest.new;
-      setData(await api('/api/certificates' + qs({ ...rest, page, page_size: 50 })));
+      setData(await api('/api/certificates' + qs({ ...rest, page, page_size: PAGE_SIZE })));
       setError(null);
     } catch (err) { setError(err); setData(null); }
   }, [key]);
@@ -206,6 +207,19 @@ export default function Certificates() {
   function clearAll() {
     setDraft({ q: '', numbers: '', issued_from: '', issued_to: '', report_format: '', color: '', clarity: '', document_number: '' });
     setSp(new URLSearchParams(), { replace: true });
+  }
+
+  // Tick every finished certificate matching the current filters, on all pages (server caps at 200 = one print job).
+  async function selectAllPages() {
+    try {
+      const { page, ...rest } = filtersFrom(sp);
+      const res = await api('/api/certificates' + qs({ ...rest, ids_only: 1 }));
+      res.items.forEach((c) => { if (!seen.current.has(c.id)) seen.current.set(c.id, { ...c, status: 'finished' }); });
+      setSelected((s) => { const n = new Set(s); res.items.forEach((c) => n.add(c.id)); return n; });
+      toast(res.total > res.items.length
+        ? `Selected the first ${res.items.length} of ${res.total} finished certificates (200 per print job).`
+        : `Selected ${res.items.length} finished certificate(s).`, 'success');
+    } catch (err) { toast('Could not select all certificates: ' + err.message, 'error'); }
   }
 
   async function bulk(action) {
@@ -288,6 +302,11 @@ export default function Certificates() {
           <button className="btn-mini gold" onClick={() => bulk('print')}>Print</button>
           <button className="btn-mini" onClick={() => bulk('jpegs')}>Download JPEGs</button>
           {me.role === 'admin' && <button className="btn-mini danger" onClick={() => bulk('delete')}>Delete</button>}
+        </div>
+      )}
+      {allOn && data.total > data.items.length && (
+        <div className="bulk-bar">All {data.items.length} on this page are selected.<span className="spacer" />
+          <button className="btn-mini" onClick={selectAllPages}>Select all finished certificates in this list ({data.total} found)</button>
         </div>
       )}
       <div className="card" style={{ paddingTop: 14 }}>

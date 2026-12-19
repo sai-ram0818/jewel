@@ -125,6 +125,12 @@ def list_certificates(request: Request, user: dict = Depends(require_auth)):
                  JOIN customers cu ON cu.id = c.customer_id
                  LEFT JOIN documents d ON d.id = c.document_id
                 WHERE {' AND '.join(where)}"""
+    if qp.get("ids_only") == "1":
+        # "Select all" across every page: only finished certificates are printable; 200 is the print-job cap.
+        fin = f"{base} AND c.status = 'finished'"
+        n = int(db.one(f"SELECT count(*) AS n {fin}", params)["n"])
+        picked = db.all_(f"SELECT c.id, c.serial_no {fin} ORDER BY {sort} LIMIT 200", params)
+        return {"items": [{"id": r["id"], "serial_no": r["serial_no"]} for r in picked], "total": n}
     total = int(db.one(f"SELECT count(*) AS n {base}", params)["n"])
     rows = db.all_(
         f"""SELECT c.*, cu.name AS customer_name, cu.phone AS customer_phone, d.number AS document_number
