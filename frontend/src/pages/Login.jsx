@@ -43,6 +43,7 @@ export default function Login() {
   const [info, setInfo] = useState('');
   const codeRefs = useRef([]);
   const [verify, setVerify] = useState('idle'); // 'idle' | 'checking' | 'ok' | 'bad'
+  const [boot, setBoot] = useState('checking'); // 'checking' | 'waking' | 'ready': is someone already signed in?
 
   useEffect(() => {
     if (cooldown <= 0) return undefined;
@@ -53,10 +54,26 @@ export default function Login() {
   useEffect(() => {
     document.body.className = 'login-page';
     document.title = 'Staff sign-in · IGI';
-    /* already signed in -> straight to the dashboard */
+    /* Already signed in -> straight to the dashboard. Only a definite 401 ("not signed in") shows the form.
+       If the server is still waking up (Render sleeps when idle) the check fails with a network error or a
+       5xx; keep waiting and retrying instead of flashing the sign-in form at someone who is signed in. */
     let alive = true;
-    api('/api/store/me').then(() => { if (alive) navigate(dest(), { replace: true }); }).catch(() => {});
-    return () => { alive = false; document.body.className = ''; };
+    let timer = null;
+    const started = Date.now();
+    const check = () => {
+      api('/api/store/me').then(
+        () => { if (alive) navigate(dest(), { replace: true }); },
+        (err) => {
+          if (!alive) return;
+          if (err && err.status === 401) { setBoot('ready'); return; }
+          if (Date.now() - started > 90000) { setBoot('ready'); return; } // give up after ~90 s
+          setBoot('waking');
+          timer = setTimeout(check, 2500);
+        },
+      );
+    };
+    check();
+    return () => { alive = false; clearTimeout(timer); document.body.className = ''; };
   }, [navigate]);
 
   function clearErr() { setError(''); setBad({ email: false, password: false }); }
@@ -166,6 +183,16 @@ export default function Login() {
   }
 
   const shakeCls = (on) => (on ? ' shake' : '');
+
+  if (boot !== 'ready') {
+    return (
+      <main className="login-boot" role="status" aria-live="polite">
+        <img src="/img/IGI_logo_transparent-logo.png" alt="" width="72" height="72" />
+        <span className="spin" aria-hidden="true" />
+        <p>{boot === 'waking' ? 'Waking up the server, one moment…' : 'Checking your session…'}</p>
+      </main>
+    );
+  }
 
   return (
     <>

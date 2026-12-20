@@ -331,3 +331,7 @@
 
 .tabs .tab { width: 100%; min-width: 0; }
 .back-link svg { transform: rotate(90deg); }
+
+/* Shown while checking whether this device is already signed in (the server may be waking up) */
+.login-boot{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;color:var(--muted,#6b6b6b)}
+.login-boot p{margin:0;font-size:14px;letter-spacing:.02em}
