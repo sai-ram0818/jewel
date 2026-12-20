@@ -38,11 +38,15 @@ DEFAULT_BACK_TEXT = (
 
 
 def carat_text(v, short: bool = False) -> str:
-    """'1.19 Carat' on the e-copy, '1.19 Ct' on the printed card; text that already has a unit is kept."""
+    """'1.19 Carat' on the e-copy; the printed card says Carat / Carats; text that already has a unit is kept."""
     s = str(v or "").strip()
     if not s:
         return "—"
-    return f"{s} {'Ct' if short else 'Carat'}" if re.fullmatch(r"\d+(\.\d+)?", s) else s
+    if not re.fullmatch(r"\d+(\.\d+)?", s):
+        return s
+    if short:  # printed card: "Carat" up to 1, "Carats" above, like the reference cards
+        return f"{s} {'Carat' if float(s) <= 1 else 'Carats'}"
+    return f"{s} Carat"
 
 
 def _dash(v) -> str:
@@ -97,10 +101,14 @@ _GEO = {
         lx=5.9, vx=55.6, cx=5.9, right=225.0, lsize=6.14, vsize=6.14, bsize=6.14, lead=7.0,
         rn=50.5, d1=8.0, after_desc=9.2, spec_gap=(8.9, 9.1, 8.8), comments_gap=12.0,
         photo=(177.0, 69.0, 37.0, 37.0), shape_size=6.14, shape_lift=0.0),
-    "print": dict(  # printed on the pre-printed card stock: QR + title, no logo / footer
-        lx=5.9, vx=56.8, cx=5.9, right=233.0, lsize=6.14, vsize=6.14, bsize=6.14, lead=6.9,
-        rn=50.5, d1=8.6, after_desc=8.6, spec_gap=(8.2, 9.3, 9.1), comments_gap=10.8,
-        photo=(199.1, 67.8, 38.0, 37.7), shape_size=6.14, shape_lift=0.0),
+    "print": dict(  # printed on the pre-printed card stock: QR only (the title is pre-printed), no logo / footer
+        # Matched to a photo of a real printed card: label column ~4.5 pt further right, values ~7 pt,
+        # bold values 6.7 pt, wider description, larger photo box, a bit more air after the description and
+        # before the comments. Vertical values are the photo's divided by 1.085 (the photo is stretched by
+        # the camera angle: the pre-printed header-to-footer distance is 8.5% longer in it than on the stock).
+        lx=10.4, vx=63.0, cx=10.4, right=237.0, desc_right=239.0, lsize=6.14, vsize=6.14, bsize=6.7, lead=6.9,
+        rn=48.8, d1=7.0, after_desc=11.0, spec_gap=(8.9, 9.2, 8.9), comments_gap=13.0,
+        photo=(193.0, 65.2, 44.5, 41.6), shape_size=6.14, shape_lift=0.0),
 }
 _INK = "#1A1A1A"
 
@@ -241,7 +249,7 @@ def draw_card_front(c: Canvas, x: float, y: float, cert: dict, lab: dict, photo:
 
     # ---- description (hanging wrap, up to 3 lines), then the spec rows
     last, _ = _draw_flow(c, CH, "Description", _dash(cert.get("description")), rn + g["d1"], g, font, bold, g["vsize"],
-                         218.0, max_lines=3, photo=(px, py, pw, ph))
+                         g.get("desc_right", 218.0), max_lines=3, photo=(px, py, pw, ph))
     sy = last + g["after_desc"]
     carat = carat_text(cert.get("total_est_weight"), short=not ecopy)
     specs = [("Shape and Cut", cert.get("shape_cut"), False), ("Tot. Est. Weight", carat, True),
