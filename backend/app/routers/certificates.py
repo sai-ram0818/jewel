@@ -13,6 +13,7 @@ from reportlab.graphics import renderSVG
 from reportlab.graphics.barcode.qr import QrCodeWidget
 from reportlab.graphics.shapes import Drawing
 
+
 from .. import db
 from ..config import PUBLIC_BASE_URL
 from ..deps import audit, body, require_admin, require_auth
