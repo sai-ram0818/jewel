@@ -83,7 +83,7 @@ export default function CertificatePage() {
   const [p, setP] = useState(null);
   const [missing, setMissing] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [kind, setKind] = useState('report');
+  const [kind, setKind] = useState('card');
   const [embed] = useState(canEmbedPdf);
   useLightPage('cert-public', p ? `${p.description || p.cert_no} · ${p.lab.short_name || p.lab.name}` : missing ? 'Certificate not found' : 'Certificate');
 
@@ -141,8 +141,6 @@ export default function CertificatePage() {
             </span>
           )}
         </div>
-
-        <PdfButtons p={p} kind={kind} setKind={setKind} embed={embed} preview={preview} />
 
         {embed
           ? <PdfViewer p={p} kind={kind} preview={preview} />
