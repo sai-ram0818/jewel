@@ -1,8 +1,7 @@
 /* The public website around a certificate: header + menu, the "story" sections, footer.
    Used by the certificate page (/cert/:no) and the Verify page (/verify, also /verify-report).
    Look: white page, slate buttons, accordion menu pushing the page down, dark footer.
-   Only "Verify Report" goes anywhere real today; the other links are placeholders ('#') until
-   those pages exist. */
+   Every menu link opens the Verify page until the other pages exist. */
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import '../styles/public-site.css';
@@ -23,17 +22,15 @@ const NAV = [
   'Gemblog', 'Investor', 'Contact',
 ];
 
-const stop = (e) => e.preventDefault();
-
-function Branch({ node, level = 0 }) {
+function Branch({ node, level = 0, onGo }) {
   const [open, setOpen] = useState(false);
-  if (typeof node === 'string') return <li><a className="ps-leaf" href="#" onClick={stop}>{node}</a></li>;
+  if (typeof node === 'string') return <li><Link className="ps-leaf" to="/verify" onClick={onGo}>{node}</Link></li>;
   return (
     <li className={open ? 'open' : ''}>
       <button type="button" className="ps-branch" aria-expanded={open} onClick={() => setOpen(!open)}>
         {node.label}<span className="ps-caret" aria-hidden="true">▾</span>
       </button>
-      {open && <ul className={`ps-sub l${level + 1}`}>{node.items.map((n, i) => <Branch key={i} node={n} level={level + 1} />)}</ul>}
+      {open && <ul className={`ps-sub l${level + 1}`}>{node.items.map((n, i) => <Branch key={i} node={n} level={level + 1} onGo={onGo} />)}</ul>}
     </li>
   );
 }
@@ -60,7 +57,7 @@ export function SiteHeader({ lab }) {
       {/* An accordion that pushes the page down; several sections can stay open at once. */}
       <nav id="ps-nav" className={`ps-nav${open ? ' open' : ''}`} aria-label="Main menu" hidden={!open}>
         <ul>
-          {NAV.map((n, i) => <Branch key={i} node={n} />)}
+          {NAV.map((n, i) => <Branch key={i} node={n} onGo={() => setOpen(false)} />)}
         </ul>
         <Link className="ps-btn ps-verify-btn" to="/verify" onClick={() => setOpen(false)}>Verify Report</Link>
       </nav>
@@ -85,7 +82,7 @@ export function SiteFooter({ lab }) {
         {FOOT.map(([h, links]) => (
           <div key={h}>
             <h4>{h}</h4>
-            <ul>{links.map((l) => <li key={l}><a href="#" onClick={stop}>{l}</a></li>)}</ul>
+            <ul>{links.map((l) => <li key={l}><Link to="/verify">{l}</Link></li>)}</ul>
           </div>
         ))}
       </div>
