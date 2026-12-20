@@ -84,9 +84,9 @@ def draw_certificate(c: Canvas, cert: dict, lab: dict, photo: dict | None = None
     if _IGI_LOGO:
         p.image(_IGI_LOGO, W / 2 - 50, y - 4, 100, 42)
     y += 42
-    y = p.text(brand_caps(name), 48, y, W - 96, font=T.serifBold, size=21, align="center", char_space=1.2) + 2
+    y = p.text(brand_caps(name), 48, y, W - 96, font=T.gothicBold, size=21, align="center", char_space=1.2) + 2
     if lab.get("address"):
-        y = p.text(lab["address"], 48, y, W - 96, font=T.sans, size=8, color=T.muted, align="center")
+        y = p.text(lab["address"], 48, y, W - 96, font=T.gothic, size=8, color=T.muted, align="center")
     y += 8
     p.line(60, y, W - 60, y, color=T.gold, width=1)
     p.line(60, y + 3, W - 60, y + 3, color=T.emerald, width=0.6)
@@ -96,7 +96,7 @@ def draw_certificate(c: Canvas, cert: dict, lab: dict, photo: dict | None = None
     if print_mode:
         band_h = 26
         p.rect(W / 2 - 150, y - 5, 300, band_h, fill=T.goldSoft)
-        p.text(TITLES.get(cert.get("report_type"), TITLES["JD"]), 48, y + 1, W - 96, font=T.serifBold, size=15,
+        p.text(TITLES.get(cert.get("report_type"), TITLES["JD"]), 48, y + 1, W - 96, font=T.gothicBold, size=15,
                color=T.emerald, align="center", char_space=2)
         y += band_h + 10
     else:
@@ -109,7 +109,7 @@ def draw_certificate(c: Canvas, cert: dict, lab: dict, photo: dict | None = None
         c.rotate(18)
         c.setFillAlpha(0.85)
         c.setFillColorRGB(0xC0 / 255, 0x39 / 255, 0x2B / 255)
-        c.setFont(T.sansBold, 26)
+        c.setFont(T.gothicBold, 26)
         c.drawCentredString(0, -9, "E-COPY")
         c.restoreState()
 
@@ -129,8 +129,8 @@ def draw_certificate(c: Canvas, cert: dict, lab: dict, photo: dict | None = None
     ]
     ry = y
     for label, value, bold in rows:
-        p.text(str(label).upper(), left_x, ry + 2, 110, font=T.sansBold, size=8.5, color=T.muted, char_space=0.6)
-        end = p.text(str(value), left_x + 118, ry, left_w - 118, font=T.serifBold if bold else T.serif,
+        p.text(str(label).upper(), left_x, ry + 2, 110, font=T.gothicBold, size=8.5, color=T.muted, char_space=0.6)
+        end = p.text(str(value), left_x + 118, ry, left_w - 118, font=T.gothicBold if bold else T.gothic,
                      size=12 if bold else 10.5)
         ry = max(end, ry + 16) + 7
         p.line(left_x, ry - 5, left_x + left_w, ry - 5, color=T.border, width=0.5)
@@ -152,9 +152,9 @@ def draw_certificate(c: Canvas, cert: dict, lab: dict, photo: dict | None = None
         if sig_w > 90:
             sig_line_y = min(ry + gap_h - 20, foot_y - 20)
             p.text((lab.get("short_name") or lab.get("name") or "lGl"), sig_x0, sig_line_y - 20,
-                   sig_w, font=T.serifItalic, size=13, color=T.text, align="center")
+                   sig_w, font=T.gothicItalic, size=13, color=T.text, align="center")
             p.line(sig_x0 + 10, sig_line_y, sig_x0 + sig_w - 10, sig_line_y, color=T.borderStrong, width=0.6)
-            p.text("AUTHORISED SIGNATORY", sig_x0, sig_line_y + 5, sig_w, font=T.sansBold, size=7,
+            p.text("AUTHORISED SIGNATORY", sig_x0, sig_line_y + 5, sig_w, font=T.gothicBold, size=7,
                    color=T.muted, align="center", char_space=1)
 
     # ---- photo
@@ -162,7 +162,7 @@ def draw_certificate(c: Canvas, cert: dict, lab: dict, photo: dict | None = None
     p.rect(photo_x, photo_top, photo_w, photo_h, fill=T.surface, stroke=T.borderStrong, line_width=0.8)
     data = read_photo(photo["storage_key"]) if photo else None
     if not (data and p.image(data, photo_x + 6, photo_top + 6, photo_w - 12, photo_h - 12)):
-        p.text("Image Missing", photo_x, photo_top + photo_h / 2 - 7, photo_w, font=T.sans, size=11,
+        p.text("Image Missing", photo_x, photo_top + photo_h / 2 - 7, photo_w, font=T.gothic, size=11,
                color=T.faint, align="center")
 
     # ---- QR + codes under the photo
@@ -173,9 +173,9 @@ def draw_certificate(c: Canvas, cert: dict, lab: dict, photo: dict | None = None
         except Exception:  # noqa: BLE001 - a missing QR must never break the certificate
             pass
     p.text(f"Verify at\n{public_url or ''}", photo_x, photo_top + photo_h + 16, photo_w - 84,
-           font=T.sans, size=7.5, color=T.muted)
+           font=T.gothic, size=7.5, color=T.muted)
     p.text(cert.get("long_code") or "", photo_x, photo_top + photo_h + 48, photo_w - 84,
-           font=T.sans, size=7, color=T.faint)
+           font=T.gothic, size=7, color=T.faint)
 
     # ---- footer
     p.line(56, foot_y, W - 56, foot_y, color=T.border, width=0.5)
@@ -184,7 +184,7 @@ def draw_certificate(c: Canvas, cert: dict, lab: dict, photo: dict | None = None
     terms = f" found at {lab['terms_url']}" if lab.get("terms_url") else ""
     p.text(f"Important notice: This report is subject to {lab_short}'s Terms and Conditions{terms}. "
            "This report is not a valuation or an appraisal and the lab accepts no liability beyond those Terms.",
-           56, foot_y + 8, W - 112 - (BADGE_W + 16 if has_badge else 0), font=T.serifItalic, size=7.5, color=T.muted)
+           56, foot_y + 8, W - 112 - (BADGE_W + 16 if has_badge else 0), font=T.gothicItalic, size=7.5, color=T.muted)
     issued = f"  ·  Issued {format_date(cert['finished_at'])}" if cert.get("finished_at") else ""
     p.text(f"{cert.get('cert_no')}  ·  Short code {cert.get('serial_no')}  ·  Alpax {cert.get('alpax_code')}{issued}",
-           56, H - 34, W - 112, font=T.sans, size=7, color=T.faint, align="center")
+           56, H - 34, W - 112, font=T.gothic, size=7, color=T.faint, align="center")

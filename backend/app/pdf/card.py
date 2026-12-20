@@ -54,7 +54,7 @@ def _dash(v) -> str:
     return s or "—"
 
 
-def fit_text(p: Page, text: str, x, y, w, h, font=T.sans, max_size=6.4, min_size=4.4, color=T.text, align="left") -> float:
+def fit_text(p: Page, text: str, x, y, w, h, font=T.gothic, max_size=6.4, min_size=4.4, color=T.text, align="left") -> float:
     """Draw `text` in the box, shrinking from max_size to min_size, then trimming with an ellipsis."""
     text = str(text or "")
     size = max_size
@@ -69,27 +69,28 @@ def fit_text(p: Page, text: str, x, y, w, h, font=T.sans, max_size=6.4, min_size
 
 
 def _label(p: Page, label: str, x, y, w):
-    p.text(label, x, y + 0.4, w, font=T.sansBold, size=5.2, color=T.muted)
+    p.text(label, x, y + 0.4, w, font=T.gothicBold, size=5.2, color=T.muted)
 
 
 # --------------------------------------------------------------- fonts
 def _gothic_fonts() -> tuple[str, str]:
-    """Century Gothic (regular, bold) for the printed sheet, when the .ttf files are available:
-    drop GOTHIC.TTF + GOTHICB.TTF into pdf/assets/fonts/ (or install them on the machine).
-    Falls back to Helvetica, so the card always renders."""
+    """URW Gothic (regular, bold) - registered by theme.py. Century Gothic if only that is installed,
+    else Helvetica, so the card always renders."""
     from reportlab.pdfbase import pdfmetrics
     from reportlab.pdfbase.ttfonts import TTFont
 
+    if T.URW:
+        return T.gothic, T.gothicBold
     if "CenturyGothic" in pdfmetrics.getRegisteredFontNames():
         return "CenturyGothic", "CenturyGothic-Bold"
-    for d in (Path(__file__).parent / "assets" / "fonts", Path("C:/Windows/Fonts"), Path("/usr/share/fonts/truetype/msttcorefonts")):
-        for reg, bold in (("GOTHIC.TTF", "GOTHICB.TTF"), ("gothic.ttf", "gothicb.ttf"), ("CenturyGothic.ttf", "CenturyGothic-Bold.ttf")):
+    for d in (Path(__file__).parent / "assets" / "fonts", Path("C:/Windows/Fonts")):
+        for reg, bold in (("GOTHIC.TTF", "GOTHICB.TTF"),):
             if (d / reg).exists() and (d / bold).exists():
                 try:
                     pdfmetrics.registerFont(TTFont("CenturyGothic", str(d / reg)))
                     pdfmetrics.registerFont(TTFont("CenturyGothic-Bold", str(d / bold)))
                     return "CenturyGothic", "CenturyGothic-Bold"
-                except Exception:  # noqa: BLE001 - a broken font file must not break the card
+                except Exception:  # noqa: BLE001
                     pass
     return T.sans, T.sansBold
 
@@ -218,14 +219,14 @@ def draw_card_front(c: Canvas, x: float, y: float, cert: dict, lab: dict, photo:
         c.setFillColor(HexColor("#D0281E"))
         c.setFont(bold, 5.07)
         c.drawCentredString(100.3, CH - 4.6, "E-COPY")
-        # the title is a narrow face (Arial Narrow-like): Helvetica squeezed to 82% wide
+        # the title is set in the same URW Gothic as the rest of the card
         c.saveState()  # the horizontal squeeze must not leak into the text drawn after the title
         c.setFillColor(HexColor("#333333"))
         t = c.beginText(0, CH - 12.3)
-        t.setFont(T.sans, 5.3)
-        t.setHorizScale(82)
+        t.setFont(T.gothic, 5.3)
+        t.setHorizScale(100)
         title = ECOPY_TITLE
-        t.setTextOrigin(210.0 - stringWidth(title, T.sans, 5.3) * 0.82, CH - 12.3)
+        t.setTextOrigin(210.0 - stringWidth(title, T.gothic, 5.3) * 1.0, CH - 12.3)
         t.textOut(title)
         c.drawText(t)
         c.restoreState()
@@ -272,7 +273,7 @@ def draw_card_front(c: Canvas, x: float, y: float, cert: dict, lab: dict, photo:
     data = read_photo(photo["storage_key"]) if photo else None
     if not (data and p.image(data, px, py, pw, ph)):
         p.rect(px, py, pw, ph, fill="#FFFFFF", stroke=T.borderStrong, line_width=0.4)
-        p.text("No photo", px, py + ph / 2 - 3, pw, font=T.sans, size=4.6, color=T.faint, align="center")
+        p.text("No photo", px, py + ph / 2 - 3, pw, font=T.gothic, size=4.6, color=T.faint, align="center")
 
     # ---- comments
     # ... always below the photo, even when a short description pulls the spec rows up
@@ -313,7 +314,7 @@ def draw_card_back(c: Canvas, x: float, y: float, text: str | None = None, page_
     c.clipPath(clip, stroke=0, fill=0)
     p = Page(c, CW, CH)
     p.rect(0, 0, CW, CH, fill="#FFFFFF")
-    p.text("TERMS & NOTES", 10, 12, CW - 20, font=T.sansBold, size=7, color=T.text, align="center", char_space=0.8)
+    p.text("TERMS & NOTES", 10, 12, CW - 20, font=T.gothicBold, size=7, color=T.text, align="center", char_space=0.8)
     p.line(20, 24, CW - 20, 24, color=T.borderStrong, width=0.5)
     fit_text(p, (text or DEFAULT_BACK_TEXT), 14, 30, CW - 28, CH - 40, max_size=6.4, min_size=4.4, color=T.muted)
     c.restoreState()
