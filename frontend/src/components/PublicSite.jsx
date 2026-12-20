@@ -1,7 +1,8 @@
 /* The public website around a certificate: header + menu, the "story" sections, footer.
    Used by the certificate page (/cert/:no) and the Verify page (/verify, also /verify-report).
    Look: white page, slate buttons, accordion menu pushing the page down, dark footer.
-   Every menu link opens the Verify page until the other pages exist. */
+   Until the other pages exist every menu/footer link leads back to where the visitor already is: the
+   certificate they scanned (so nobody has to type the report number again), or the Verify page. */
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import '../styles/public-site.css';
@@ -22,20 +23,24 @@ const NAV = [
   'Gemblog', 'Investor', 'Contact',
 ];
 
-function Branch({ node, level = 0, onGo }) {
+/* Where the placeholder links go: the scanned certificate if there is one, else the Verify page. */
+const homeFor = (certNo) => (certNo ? '/cert/' + encodeURIComponent(certNo) : '/verify');
+
+function Branch({ node, level = 0, onGo, home }) {
   const [open, setOpen] = useState(false);
-  if (typeof node === 'string') return <li><Link className="ps-leaf" to="/verify" onClick={onGo}>{node}</Link></li>;
+  if (typeof node === 'string') return <li><Link className="ps-leaf" to={home} onClick={onGo}>{node}</Link></li>;
   return (
     <li className={open ? 'open' : ''}>
       <button type="button" className="ps-branch" aria-expanded={open} onClick={() => setOpen(!open)}>
         {node.label}<span className="ps-caret" aria-hidden="true">▾</span>
       </button>
-      {open && <ul className={`ps-sub l${level + 1}`}>{node.items.map((n, i) => <Branch key={i} node={n} level={level + 1} onGo={onGo} />)}</ul>}
+      {open && <ul className={`ps-sub l${level + 1}`}>{node.items.map((n, i) => <Branch key={i} node={n} level={level + 1} onGo={onGo} home={home} />)}</ul>}
     </li>
   );
 }
 
-export function SiteHeader({ lab }) {
+export function SiteHeader({ lab, certNo }) {
+  const home = homeFor(certNo);
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (!open) return undefined;
@@ -50,14 +55,14 @@ export function SiteHeader({ lab }) {
         <button type="button" className={`ps-menu-btn${open ? ' open' : ''}`} aria-expanded={open} aria-controls="ps-nav" aria-label={open ? 'Close menu' : 'Open menu'} onClick={() => setOpen(!open)}>
           <span className="ps-burger" aria-hidden="true"><i /><i /><i /></span>
         </button>
-        <Link to="/verify" className="ps-brand" aria-label={name}>
+        <Link to={home} className="ps-brand" aria-label={name}>
           <img src="/img/IGI_logo_transparent-logo.png" alt="" width="34" height="34" /><b>{name}</b>
         </Link>
       </div>
       {/* An accordion that pushes the page down; several sections can stay open at once. */}
       <nav id="ps-nav" className={`ps-nav${open ? ' open' : ''}`} aria-label="Main menu" hidden={!open}>
         <ul>
-          {NAV.map((n, i) => <Branch key={i} node={n} onGo={() => setOpen(false)} />)}
+          {NAV.map((n, i) => <Branch key={i} node={n} onGo={() => setOpen(false)} home={home} />)}
         </ul>
         <Link className="ps-btn ps-verify-btn" to="/verify" onClick={() => setOpen(false)}>Verify Report</Link>
       </nav>
@@ -71,7 +76,7 @@ const FOOT = [
   ['School of Gemology', ['Learn Today', 'eLearning', 'Gemology Graduate Programs', 'Webinars', 'Workshops', 'School Inquiry', 'Request Help']],
 ];
 
-export function SiteFooter({ lab }) {
+export function SiteFooter({ lab, certNo }) {
   const name = (lab && lab.name) || '';
   return (
     <footer className="ps-footer">
@@ -82,7 +87,7 @@ export function SiteFooter({ lab }) {
         {FOOT.map(([h, links]) => (
           <div key={h}>
             <h4>{h}</h4>
-            <ul>{links.map((l) => <li key={l}><Link to="/verify">{l}</Link></li>)}</ul>
+            <ul>{links.map((l) => <li key={l}><Link to={homeFor(certNo)}>{l}</Link></li>)}</ul>
           </div>
         ))}
       </div>
@@ -234,11 +239,19 @@ const FOURC = {
   Clarity: { text: 'Clarity describes the small natural marks (inclusions and blemishes) seen at 10× magnification.', scale: ['IF', 'VVS', 'VS', 'SI', 'I'] },
 };
 
+/* This certificate's own values for the four Cs (empty when a value is missing). */
+const fourCValues = (c) => ({
+  Carat: c.total_est_weight || '',
+  Color: c.color || '',
+  Cut: String(c.shape_cut || '').replace(/^\(\d+\)\s*/, ''),
+  Clarity: c.clarity || '',
+});
+
 function FourCs({ current }) {
   const [tab, setTab] = useState('Carat');
   const [zoom, setZoom] = useState(false);
   const c = FOURC[tab];
-  const mine = tab === 'Color' ? current.color : tab === 'Clarity' ? current.clarity : null;
+  const mine = fourCValues(current)[tab];
   return (
     <section className={`ps-sec ps-4c${zoom ? ' zoom' : ''}`} aria-labelledby="ps-4c">
       <div className="ps-4c-head">
@@ -252,7 +265,7 @@ function FourCs({ current }) {
       </div>
       <p className="ps-4c-text">{c.text}</p>
       <ul className="ps-scale" aria-label={`${tab} scale`}>
-        {c.scale.map((s) => <li key={s} className={mine && String(mine).toUpperCase().replace(/\s/g, '').includes(s) ? 'mine' : ''}>{s}</li>)}
+        {c.scale.map((s) => <li key={s} className={mine && tab !== 'Carat' && String(mine).toUpperCase().replace(/\s/g, '').includes(s.toUpperCase().replace(/\s/g, '')) ? 'mine' : ''}>{s}</li>)}
       </ul>
       {mine && <p className="ps-4c-mine">This report: <b>{mine}</b></p>}
     </section>
@@ -271,7 +284,7 @@ function Limitations({ lab }) {
 }
 
 /* ---------------------------------------------------------- Education cards */
-function FourCArt() {
+function FourCArt({ values = {} }) {
   return (
     <svg viewBox="0 0 320 180" className="ps-art" role="img" aria-label="Carat, Color, Cut and Clarity">
       <g fill="none" stroke="#a98a4a" strokeWidth="2">
@@ -282,6 +295,9 @@ function FourCArt() {
       </g>
       <g fill="#50585d" fontSize="11" textAnchor="middle">
         {['Carat', 'Color', 'Cut', 'Clarity'].map((c, i) => <text key={c} x={45 + i * 80} y="140">{c}</text>)}
+      </g>
+      <g fill="#2e3236" fontSize="11" fontWeight="700" textAnchor="middle">
+        {['Carat', 'Color', 'Cut', 'Clarity'].map((c, i) => values[c] ? <text key={c} x={45 + i * 80} y="158">{String(values[c]).length > 13 ? String(values[c]).slice(0, 12) + '…' : values[c]}</text> : null)}
       </g>
     </svg>
   );
@@ -312,7 +328,7 @@ function EduCards({ lab, certificate, photoUrl }) {
     { key: 'story', title: 'Story of your diamond', art: slides[0].node },
     { key: 'ha', title: 'Hearts & Arrows', art: <HAArt /> },
     { key: 'video', title: 'Learn with Video', art: <span className="ps-play" aria-hidden="true">▶</span> },
-    { key: '4c', title: "The 4C's", art: <FourCArt /> },
+    { key: '4c', title: "The 4C's", art: <FourCArt values={certificate ? fourCValues(certificate) : {}} /> },
   ];
   const close = () => setOpenKey(null);
   const move = (d) => setAt((i) => (i + d + slides.length) % slides.length);

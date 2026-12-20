@@ -127,7 +127,7 @@ export default function CertificatePage() {
   const preview = sp.get('preview') === '1';
   return (
     <div className="cert-page">
-      <SiteHeader lab={p.lab} />
+      <SiteHeader lab={p.lab} certNo={p.cert_no} />
       <main className="ps-cert">
         {/* Scanning any QR code (card, certificate PDF, full report) lands here. */}
         <div className="ps-status">
@@ -180,7 +180,7 @@ export default function CertificatePage() {
 
         <SiteSections lab={p.lab} certificate={p} photoUrl={p.photo_url ? apiUrl(p.photo_url) : null} />
       </main>
-      <SiteFooter lab={p.lab} />
+      <SiteFooter lab={p.lab} certNo={p.cert_no} />
     </div>
   );
 }
