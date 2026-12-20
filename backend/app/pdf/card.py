@@ -41,7 +41,7 @@ def carat_text(v, short: bool = False) -> str:
     """'1.19 Carat' on the e-copy; the printed card says Carat / Carats; text that already has a unit is kept."""
     s = str(v or "").strip()
     if not s:
-        return ""
+        return "—"
     if not re.fullmatch(r"\d+(\.\d+)?", s):
         return s
     if short:  # printed card: "Carat" up to 1, "Carats" above, like the reference cards
@@ -50,9 +50,14 @@ def carat_text(v, short: bool = False) -> str:
 
 
 def _dash(v) -> str:
-    """Card text with no dashes: hyphens and dashes become a space ("E - F" reads "E F"); an empty value stays blank."""
+    s = str(v if v is not None else "").strip()
+    return s or "—"
+
+
+def _no_dashes(v) -> str:
+    """Description text with no dashes: hyphens and dashes become a space."""
     s = re.sub(r"\s*[-\u2010-\u2015\u2212]+\s*", " ", str(v if v is not None else ""))
-    return re.sub(r"\s+", " ", s).strip()
+    return _dash(re.sub(r"\s+", " ", s))
 
 
 def fit_text(p: Page, text: str, x, y, w, h, font=T.gothic, max_size=6.4, min_size=4.4, color=T.text, align="left") -> float:
@@ -219,7 +224,7 @@ def draw_card_front(c: Canvas, x: float, y: float, cert: dict, lab: dict, photo:
     if ecopy:
         c.setFillColor(HexColor("#D0281E"))
         c.setFont(bold, 5.07)
-        c.drawCentredString(100.3, CH - 4.6, "E COPY")
+        c.drawCentredString(100.3, CH - 4.6, "E-COPY")
         # the title is set in the same URW Gothic as the rest of the card
         c.saveState()  # the horizontal squeeze must not leak into the text drawn after the title
         c.setFillColor(HexColor("#333333"))
@@ -250,7 +255,7 @@ def draw_card_front(c: Canvas, x: float, y: float, cert: dict, lab: dict, photo:
     c.drawString(g["vx"], CH - rn, ": " + _dash(cert.get("cert_no")))
 
     # ---- description (hanging wrap, up to 3 lines), then the spec rows
-    last, _ = _draw_flow(c, CH, "Description", _dash(cert.get("description")), rn + g["d1"], g, font, bold, g["vsize"],
+    last, _ = _draw_flow(c, CH, "Description", _no_dashes(cert.get("description")), rn + g["d1"], g, font, bold, g["vsize"],
                          g.get("desc_right", 218.0), max_lines=3, photo=(px, py, pw, ph))
     sy = last + g["after_desc"]
     carat = carat_text(cert.get("total_est_weight"), short=not ecopy)
