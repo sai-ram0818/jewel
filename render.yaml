@@ -22,6 +22,6 @@ services:
       - key: RESEND_API_KEY
         sync: false          # from resend.com -> API Keys (sends sign-in codes)
       - key: RESEND_FROM
-        sync: false          # e.g. lGl <login@yourdomain.com> (domain verified in Resend)
+        sync: false          # e.g. IGI <login@yourdomain.com> (domain verified in Resend)
       - key: STORE_CONFIG_JSON
         sync: false          # contents of backend/config.json (seed admins, gold rates)

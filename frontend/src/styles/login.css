@@ -58,7 +58,7 @@
 .showcase-inner { position: relative; text-align: center; max-width: 520px; }
 .gem-wrap { width: 210px; margin: 0 auto 26px; animation: float 6s ease-in-out infinite; filter: drop-shadow(0 20px 40px rgba(212, 169, 68, .35)); }
 @keyframes float { 50% { transform: translateY(-10px); } }
-.gem-art { width: 100%; height: auto; overflow: visible; }
+.gem-art { display: block; width: 100%; height: auto; }
 .gem-art .draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 1.6s var(--ease) forwards; }
 .gem-art .d2 { animation-delay: .5s; } .gem-art .d3 { animation-delay: .8s; }
 .gem-art .d4 { animation-delay: 1.1s; } .gem-art .d5 { animation-delay: 1.35s; }
@@ -118,7 +118,7 @@
 @keyframes rise { from { opacity: 0; transform: translateY(18px) scale(.985); } }
 
 .auth-head { display: flex; align-items: center; gap: 14px; margin-bottom: 26px; }
-.auth-logo { width: 48px; height: 48px; border-radius: 50%; flex: none; background: #fff; box-shadow: 0 6px 16px -8px rgba(0, 0, 0, .45); }
+.auth-logo { width: 48px; height: 48px; border-radius: 50%; flex: none; background: none; } /* transparent logo: no white disc behind it */
 .auth-head h2 { margin: 0; font-family: var(--font-display); font-size: 32px; font-weight: 600; line-height: 1.05; letter-spacing: .005em; }
 .auth-head p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
 

@@ -1,4 +1,4 @@
-# lGl
+# IGI
 
 Store + certificate lab system.
 

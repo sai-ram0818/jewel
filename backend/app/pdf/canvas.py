@@ -135,7 +135,7 @@ _SEAL_PNG = None
 
 
 def brand_caps(name) -> str:
-    """Upper-case a lab name for headings, except the brand itself, which keeps its small l's ("lGl")."""
+    """Upper-case a lab name for headings, except the brand itself ("IGI")."""
     name = str(name or "")
     return name if name.lower() == "lgl" else name.upper()
 
@@ -193,7 +193,7 @@ def draw_seal(p: Page, cx: float, cy: float, r: float, name: str, caption: str =
     p.circle(cx, cy, r - 7, stroke=T.gold, width=0.6)
     if r >= 42:  # only this big is there room for the gem AND a two-line caption without crowding
         draw_logo(p, cx, cy - r * 0.18, r * 0.78)
-        label = (name or "lGl")
+        label = (name or "IGI")
         label = brand_caps(label)
         box_w = (r - 16) * 2
         p.text(label, cx - box_w / 2, cy + r * 0.38, box_w, font=T.sansBold, size=6.6,

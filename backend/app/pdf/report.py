@@ -72,7 +72,7 @@ def render_full_report_pdf(cert: dict, lab: dict, photo: dict | None, customer: 
     p.rect(0, 0, W, H, fill=T.bg)
 
     # ------------------------------------------------------------------ header
-    name = str(lab.get("name") or "lGl")
+    name = str(lab.get("name") or "IGI")
     draw_logo(p, W / 2, 50, 30)
     y = p.text(brand_caps(name), M, 66, W - 2 * M, font=T.serifBold, size=18, align="center", char_space=1.2)
     contact = " · ".join(x for x in (lab.get("address"), lab.get("phone"), f"GSTIN {lab['gstin']}" if lab.get("gstin") else None) if x)

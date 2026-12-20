@@ -12,7 +12,7 @@
   z-index: 40;
 }
 .brand { display: flex; align-items: center; gap: 12px; padding: 4px 8px; text-decoration: none; color: var(--text); }
-.brand img { border-radius: 50%; background: #fff; box-shadow: 0 6px 16px -8px rgba(0, 0, 0, .45); }
+.brand img { background: none; } /* transparent logo: no white disc behind it */
 .brand span { display: flex; flex-direction: column; line-height: 1; }
 .brand strong { font-family: var(--font-display); font-size: 25px; font-weight: 700; letter-spacing: .01em; }
 .brand em { font-family: var(--font-display); font-size: 16px; font-style: italic; color: var(--gold-ink); margin-top: 2px; }

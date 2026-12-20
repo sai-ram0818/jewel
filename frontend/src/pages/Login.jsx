@@ -52,7 +52,7 @@ export default function Login() {
 
   useEffect(() => {
     document.body.className = 'login-page';
-    document.title = 'Staff sign-in · lGl';
+    document.title = 'Staff sign-in · IGI';
     /* already signed in -> straight to the dashboard */
     let alive = true;
     api('/api/store/me').then(() => { if (alive) navigate(dest(), { replace: true }); }).catch(() => {});
@@ -178,28 +178,10 @@ export default function Login() {
           </div>
           <div className="showcase-inner">
             <div className="gem-wrap">
-              <svg className="gem-art" viewBox="0 0 200 170">
-                <defs>
-                  <linearGradient id="gemGold" x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0" stopColor="#FBEFC4" /><stop offset=".45" stopColor="#E2BC5C" /><stop offset="1" stopColor="#9A6B15" />
-                  </linearGradient>
-                  <linearGradient id="gemFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0" stopColor="#F6E2A6" stopOpacity=".18" /><stop offset="1" stopColor="#D4A944" stopOpacity="0" />
-                  </linearGradient>
-                </defs>
-                <path className="gem-fill" d="M50 20H150L190 65L100 160L10 65Z" fill="url(#gemFill)" />
-                <g fill="none" stroke="url(#gemGold)" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round">
-                  <path className="draw d1" pathLength="1" d="M50 20H150L190 65L100 160L10 65Z" />
-                  <path className="draw d2" pathLength="1" d="M10 65H190" />
-                  <path className="draw d3" pathLength="1" d="M50 20L70 65L100 20L130 65L150 20" />
-                  <path className="draw d4" pathLength="1" d="M70 65L100 160L130 65" />
-                  <path className="draw d5" pathLength="1" d="M30 42.5L70 65M170 42.5L130 65" />
-                </g>
-                <g className="glint"><path d="M150 14l2.2 6 6 2.2-6 2.2-2.2 6-2.2-6-6-2.2 6-2.2z" fill="#FFF5D6" /></g>
-              </svg>
+              <img className="gem-art" src="/img/IGI_logo_transparent-logo.png" alt="" width="210" height="209" />
             </div>
             <p className="eyebrow">Est. Since Generations</p>
-            <h1 className="brand-title"><span className="shimmer">lGl</span></h1>
+            <h1 className="brand-title"><span className="shimmer">IGI</span></h1>
             <p className="tagline">Crafted in gold. Trusted for generations.</p>
           </div>
         </section>
@@ -326,7 +308,7 @@ export default function Login() {
               <span className="auth-badge"><Icon name="lock" />Admin access only</span>
               <div className="auth-foot-row">
                 <a className="auth-link" href="/verify-report"><Icon name="shieldCheck" />Verify a certificate</a>
-                <span className="auth-copy">© {new Date().getFullYear()} lGl</span>
+                <span className="auth-copy">© {new Date().getFullYear()} IGI</span>
               </div>
             </footer>
           </div>

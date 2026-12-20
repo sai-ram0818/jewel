@@ -1,4 +1,4 @@
--- lGl lab certificate system - PostgreSQL schema (Neon).
+-- IGI lab certificate system - PostgreSQL schema (Neon).
 -- Safe to run repeatedly: everything is IF NOT EXISTS / idempotent.
 
 CREATE EXTENSION IF NOT EXISTS pg_trgm;

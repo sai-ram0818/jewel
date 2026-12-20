@@ -74,4 +74,4 @@ SEED_ADMINS = _seed_admins()
 # Email codes (OTP) are sent with Resend. RESEND_FROM must be on a domain verified in Resend;
 # the default sandbox sender only delivers to the Resend account owner's own address.
 RESEND_API_KEY = os.getenv("RESEND_API_KEY", "").strip()
-RESEND_FROM = os.getenv("RESEND_FROM", "lGl <onboarding@resend.dev>").strip()
+RESEND_FROM = os.getenv("RESEND_FROM", "IGI <onboarding@resend.dev>").strip()

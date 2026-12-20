@@ -78,7 +78,7 @@ def draw_certificate(c: Canvas, cert: dict, lab: dict, photo: dict | None = None
     draw_corner_gems(p, 26, 26, W - 52, H - 52)
 
     # ---- header: a small crest above the lab name, a two-tone rule below it
-    name = str(lab.get("name") or "lGl")
+    name = str(lab.get("name") or "IGI")
     y = 32.0
     # IGI logo (shown on both the E-copy and the print version) instead of the lab's gem mark
     if _IGI_LOGO:
@@ -151,7 +151,7 @@ def draw_certificate(c: Canvas, cert: dict, lab: dict, photo: dict | None = None
         sig_w = max(0, left_x + left_w - sig_x0)
         if sig_w > 90:
             sig_line_y = min(ry + gap_h - 20, foot_y - 20)
-            p.text((lab.get("short_name") or lab.get("name") or "lGl"), sig_x0, sig_line_y - 20,
+            p.text((lab.get("short_name") or lab.get("name") or "IGI"), sig_x0, sig_line_y - 20,
                    sig_w, font=T.gothicItalic, size=13, color=T.text, align="center")
             p.line(sig_x0 + 10, sig_line_y, sig_x0 + sig_w - 10, sig_line_y, color=T.borderStrong, width=0.6)
             p.text("AUTHORISED SIGNATORY", sig_x0, sig_line_y + 5, sig_w, font=T.gothicBold, size=7,

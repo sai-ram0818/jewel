@@ -1,4 +1,4 @@
-# lGl lab certificate backend
+# IGI lab certificate backend
 
 Built from `flow.md`. Node + Express + PostgreSQL (Neon), no ORM, no S3 — photos
 are stored in Neon (`stored_files` table) and served from `/lab-uploads/...` and `/uploads/...`.
@@ -109,7 +109,7 @@ Every list returns `{items, total, page, page_size}`.
 
 ## Screens
 
-There is **one app**. The lab lives inside the existing lGl
+There is **one app**. The lab lives inside the existing IGI
 dashboard (`views/dashboard.html`): the same sidebar, brand, gold-and-emerald
 palette on near-black, and the same hash router. The store sections are
 unchanged; a second nav group, "Certificate lab", holds the new ones.

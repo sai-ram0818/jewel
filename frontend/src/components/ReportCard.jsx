@@ -92,7 +92,7 @@ export default function ReportCard({ data, logo = '/img/IGI_logo_transparent.png
       <div className="rc-comments"><Flow label="Comments">{dash(d.comments)}</Flow></div>
 
       <footer className="rc-foot">
-        <p><b>Important notice:</b> This report is subject to {isSample ? "the issuer's" : "lGl's"} Terms and Conditions, which can be found at {terms}.<br />
+        <p><b>Important notice:</b> This report is subject to {isSample ? "the issuer's" : "IGI's"} Terms and Conditions, which can be found at {terms}.<br />
           The limitations included in our <b>Terms &amp; Conditions</b> apply to every person relying on or receiving this report.</p>
         <span className="rc-foot-right">
           {d.memberBadge && (
