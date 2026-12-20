@@ -112,6 +112,6 @@
   background: url("/img/IGI_seal_faint.png") center / contain no-repeat;
 }
 
-/* /view/:no - the certificate PDF and nothing else. */
-body.cert-only-page { margin: 0; }
-.cert-only-frame { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: #fff; }
+/* /view/:no - the certificate card under the menu bar, and nothing else. */
+.cert-only-img { display: grid; place-items: center; padding: 20px 16px 40px; background: #fff; }
+.cert-only-img img { width: 100%; max-width: 1011px; height: auto; }

@@ -1,13 +1,11 @@
-/* /view/:certNo - just the certificate, nothing else: the full report PDF filling the window.
+/* /view/:certNo - just the e-copy (the certificate card) under the site's menu bar, nothing else.
    Staff "View certificate" links come here; /cert/:no stays the page a QR-code scan lands on.
-   ?preview=1 lets staff see a draft. Phones that cannot show a PDF inline open the file directly. */
+   The card is a plain image, so right-click > Save image works. ?preview=1 lets staff see a draft. */
 import { useEffect, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { api, apiUrl } from '../../lib/api.js';
+import { SiteHeader } from '../../components/PublicSite.jsx';
 import { useLightPage } from './CertificatePage.jsx';
-
-const canEmbedPdf = () => typeof navigator !== 'undefined' && navigator.pdfViewerEnabled !== false
-  && !/Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
 
 export default function ViewCertificate() {
   const { certNo } = useParams();
@@ -15,7 +13,7 @@ export default function ViewCertificate() {
   const preview = sp.get('preview') === '1';
   const [p, setP] = useState(null);
   const [err, setErr] = useState(null); // 'missing' | 'failed'
-  useLightPage('cert-only-page', p ? `Certificate ${p.cert_no}` : 'Certificate');
+  useLightPage('cert-public', p ? `Certificate ${p.cert_no}` : 'Certificate');
 
   useEffect(() => {
     setP(null); setErr(null);
@@ -23,13 +21,14 @@ export default function ViewCertificate() {
       .then(setP, (e) => setErr(e && e.status === 404 ? 'missing' : 'failed'));
   }, [certNo, preview]);
 
-  const src = p ? apiUrl(p.pdf_url + (preview ? (p.pdf_url.includes('?') ? '&' : '?') + 'preview=1' : '')) : null;
-  const embed = canEmbedPdf();
-
-  // No inline PDF viewer here: go straight to the file.
-  useEffect(() => { if (src && !embed) window.location.replace(src); }, [src, embed]);
-
   if (err) return <div className="card-print-msg">{err === 'missing' ? <>No certificate matches <strong>{certNo}</strong>.</> : 'Could not load this certificate. Please try again.'}</div>;
-  if (!p || !embed) return <div className="card-print-msg"><span className="spin" /> Loading…</div>;
-  return <iframe className="cert-only-frame" title={`Certificate ${p.cert_no}`} src={src + '#view=FitH&navpanes=0'} />;
+  if (!p) return <div className="card-print-msg"><span className="spin" /> Loading…</div>;
+  return (
+    <div className="cert-page">
+      <SiteHeader lab={p.lab} certNo={p.cert_no} photoUrl={p.photo_url ? apiUrl(p.photo_url) : null} />
+      <div className="cert-only-img">
+        <img src={apiUrl(p.card_image_url + (preview ? '&preview=1' : ''))} alt={`Certificate ${p.cert_no}`} width="1011" height="638" decoding="async" />
+      </div>
+    </div>
+  );
 }
