@@ -22,31 +22,31 @@ export default function VerifyReport() {
   return (
     <div className="cert-page">
       <SiteHeader lab={lab} />
-      <main className="ps-main">
-        <section className="ps-verify" aria-labelledby="ps-verify-h">
-          <h1 id="ps-verify-h">Verify Your Report</h1>
-          <p className="f-hint">{lab ? lab.name : 'Check that a report is genuine'}</p>
-          <form onSubmit={submit}>
-            <input className="f-input" aria-label="Report number" placeholder="Enter Your Report No." required value={code} onChange={(e) => setCode(e.target.value)} />
-            <button className="btn-mini gold" type="submit" disabled={state === 'loading'}>Verify</button>
-          </form>
-          <div style={{ marginTop: 18, textAlign: 'left' }}>
-            {state === 'loading' && 'Checking…'}
-            {state && state.miss && (
-              <div className="warn-box" style={{ background: 'var(--danger-soft)', borderColor: 'var(--danger)', color: 'var(--danger)' }}>No report matches that number.</div>
-            )}
-            {d && (
-              <>
-                <div className="warn-box" style={{ background: 'var(--success-soft)', borderColor: 'var(--success)', color: 'var(--success)' }}>Genuine report</div>
-                <dl className="notes-list" style={{ marginTop: 12 }}>
-                  <dt>Report no</dt><dd>{d.cert_no}</dd>
-                  <dt>Description</dt><dd>{d.description || '-'}</dd>
-                  <dt>Total est. wt.</dt><dd>{d.total_est_weight}</dd>
-                  <dt>Issued</dt><dd>{d.issued_on || '-'}</dd>
-                </dl>
-                <p style={{ marginTop: 14 }}><Link className="btn-mini" to={'/cert/' + encodeURIComponent(d.cert_no)}>Open the full report</Link></p>
-              </>
-            )}
+      <main>
+        <section className="ps-hero"><h1>Verify Your Report</h1></section>
+        <section className="ps-formwrap" aria-label="Verify a report">
+          <div className="ps-verify-card">
+            <form onSubmit={submit}>
+              <label htmlFor="ps-reportno">Report Number</label>
+              <input id="ps-reportno" className="ps-input" placeholder="Enter Your Report No." required autoComplete="off" value={code} onChange={(e) => setCode(e.target.value)} />
+              <button className="ps-btn" type="submit" disabled={state === 'loading'}>Verify</button>
+            </form>
+            <div className="ps-verify-out" aria-live="polite">
+              {state === 'loading' && 'Checking…'}
+              {state && state.miss && <div className="ps-note bad">No report matches that number.</div>}
+              {d && (
+                <>
+                  <div className="ps-note good">Genuine report</div>
+                  <dl className="ps-facts">
+                    <dt>Report no</dt><dd>{d.cert_no}</dd>
+                    <dt>Description</dt><dd>{d.description || '-'}</dd>
+                    <dt>Total est. wt.</dt><dd>{d.total_est_weight}</dd>
+                    <dt>Issued</dt><dd>{d.issued_on || '-'}</dd>
+                  </dl>
+                  <Link className="ps-btn ps-btn-outline" to={'/cert/' + encodeURIComponent(d.cert_no)}>Open the full report</Link>
+                </>
+              )}
+            </div>
           </div>
         </section>
         <SiteSections lab={lab} />

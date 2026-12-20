@@ -1,5 +1,6 @@
 /* The public website around a certificate: header + menu, the "story" sections, footer.
    Used by the certificate page (/cert/:no) and the Verify page (/verify, also /verify-report).
+   Look: white page, slate buttons, accordion menu pushing the page down, dark footer.
    Only "Verify Report" goes anywhere real today; the other links are placeholders ('#') until
    those pages exist. */
 import { useEffect, useState } from 'react';
@@ -48,17 +49,20 @@ export function SiteHeader({ lab }) {
   const name = (lab && (lab.short_name || lab.name)) || 'Certificate verification';
   return (
     <header className="ps-header">
-      <Link to="/verify-report" className="ps-brand">{name}</Link>
-      <button type="button" className="ps-menu-btn" aria-expanded={open} aria-controls="ps-nav" onClick={() => setOpen(!open)}>
-        <span className="ps-burger" aria-hidden="true" />Menu
-      </button>
-      {open && <div className="ps-scrim" onClick={() => setOpen(false)} />}
-      <nav id="ps-nav" className={`ps-nav${open ? ' open' : ''}`} aria-label="Main menu" aria-hidden={!open}>
-        <button type="button" className="ps-nav-close" aria-label="Close menu" onClick={() => setOpen(false)}>×</button>
+      <div className="ps-bar">
+        <button type="button" className={`ps-menu-btn${open ? ' open' : ''}`} aria-expanded={open} aria-controls="ps-nav" aria-label={open ? 'Close menu' : 'Open menu'} onClick={() => setOpen(!open)}>
+          <span className="ps-burger" aria-hidden="true"><i /><i /><i /></span>
+        </button>
+        <Link to="/verify" className="ps-brand" aria-label={name}>
+          <img src="/img/IGI_seal.png" alt="" width="34" height="34" /><b>{name}</b>
+        </Link>
+      </div>
+      {/* An accordion that pushes the page down; several sections can stay open at once. */}
+      <nav id="ps-nav" className={`ps-nav${open ? ' open' : ''}`} aria-label="Main menu" hidden={!open}>
         <ul>
           {NAV.map((n, i) => <Branch key={i} node={n} />)}
         </ul>
-        <Link className="ps-verify-btn" to="/verify-report" onClick={() => setOpen(false)}>Verify Report</Link>
+        <Link className="ps-btn ps-verify-btn" to="/verify" onClick={() => setOpen(false)}>Verify Report</Link>
       </nav>
     </header>
   );
@@ -74,7 +78,9 @@ export function SiteFooter({ lab }) {
   const name = (lab && lab.name) || '';
   return (
     <footer className="ps-footer">
-      <p className="ps-tag">{name ? `Independent grading and certification by ${name}` : 'Independent grading and certification'}</p>
+      <img className="ps-foot-seal" src="/img/IGI_seal.png" alt="" width="84" height="84" />
+      <h3 className="ps-foot-head">{name ? `Independent grading and certification by ${name}` : 'Independent grading and certification'}</h3>
+      <p className="ps-foot-sub">For diamond, gemstone and jewellery professionals and enthusiasts</p>
       <div className="ps-cols">
         {FOOT.map(([h, links]) => (
           <div key={h}>
@@ -83,6 +89,7 @@ export function SiteFooter({ lab }) {
           </div>
         ))}
       </div>
+      <p className="ps-foot-end">© {new Date().getFullYear()} {name || 'All rights reserved'}</p>
     </footer>
   );
 }
@@ -154,13 +161,17 @@ function Lightbox({ slides, index, onClose, onMove }) {
   );
 }
 
-export function Story({ photoUrl }) {
-  const slides = [
+function storySlides(photoUrl) {
+  return [
     ...(photoUrl ? [{ title: 'Your piece', text: 'The photograph recorded on your report.', node: <img src={photoUrl} alt="Your piece" className="ps-slide-img" /> }] : []),
     { title: 'Anatomy', text: 'A polished diamond has a table, crown, girdle, pavilion and culet.', node: <Anatomy /> },
     { title: 'Proportions', text: 'Cut is the balance of table width, crown height and depth.', node: <Proportions /> },
     { title: 'Brilliance', text: 'A well-cut stone returns the light that enters it through the crown.', node: <Brilliance /> },
   ];
+}
+
+export function Story({ photoUrl }) {
+  const slides = storySlides(photoUrl);
   const [at, setAt] = useState(null);
   const move = (d) => setAt((i) => (i + d + slides.length) % slides.length);
   return (
@@ -179,19 +190,25 @@ export function Story({ photoUrl }) {
 }
 
 /* --------------------------------------------------------- Hearts & Arrows */
-function HeartsArrows() {
+function HAArt() {
   const arms = Array.from({ length: 8 }, (_, i) => i * 45);
   return (
+    <svg viewBox="-110 -110 220 220" className="ps-ha-art" role="img" aria-label="Eight arrows seen from the crown">
+      <circle r="100" fill="none" stroke="#c9b98f" strokeWidth="2" />
+      {arms.map((a) => (
+        <g key={a} transform={`rotate(${a})`} stroke="#a98a4a" strokeWidth="2.4" fill="none" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M0 -22V-88M-12 -76L0 -90L12 -76" />
+        </g>
+      ))}
+      <circle r="18" fill="#f3e8cf" stroke="#a98a4a" strokeWidth="2" />
+    </svg>
+  );
+}
+
+function HeartsArrows() {
+  return (
     <section className="ps-sec ps-split" aria-labelledby="ps-ha">
-      <svg viewBox="-110 -110 220 220" className="ps-ha-art" role="img" aria-label="Eight arrows seen from the crown">
-        <circle r="100" fill="none" stroke="#c9b98f" strokeWidth="2" />
-        {arms.map((a) => (
-          <g key={a} transform={`rotate(${a})`} stroke="#a98a4a" strokeWidth="2.4" fill="none" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M0 -22V-88M-12 -76L0 -90L12 -76" />
-          </g>
-        ))}
-        <circle r="18" fill="#f3e8cf" stroke="#a98a4a" strokeWidth="2" />
-      </svg>
+      <HAArt />
       <div>
         <h2 id="ps-ha">Hearts &amp; Arrows</h2>
         <p>In a very precisely cut round brilliant, eight arrows show when the stone is viewed from the top (crown) and eight hearts when it is viewed from below (pavilion). The pattern is a sign of careful symmetry and optical precision.</p>
@@ -249,26 +266,97 @@ function FourCs({ current }) {
 function Limitations({ lab }) {
   const name = (lab && lab.name) || 'the laboratory';
   return (
-    <section className="ps-sec ps-limits" aria-labelledby="ps-lim">
+    <section className="ps-limits" aria-labelledby="ps-lim">
       <h2 id="ps-lim">Important Limitations</h2>
-      <ol>
-        <li>This report is the opinion of {name} at the time of examination. It is not a guarantee, an appraisal or a warranty.</li>
-        <li>Results can differ between laboratories, because grading is a matter of professional opinion.</li>
-        <li>{name} is not liable for any difference of opinion between this report and the results of another laboratory.</li>
-        <li>{name}&apos;s Terms &amp; Conditions{lab && lab.terms_url ? <> (<a href={lab.terms_url}>{lab.terms_url}</a>)</> : null} apply to every person reading or relying on this report.</li>
-      </ol>
+      <p>This report is the opinion of {name} at the time of examination. It is not a guarantee, an appraisal or a warranty. Results can differ between laboratories, because grading is a matter of professional opinion, and {name} is not liable for any difference of opinion between this report and the results of another laboratory. {name}&apos;s Terms &amp; Conditions{lab && lab.terms_url ? <> (<a href={lab.terms_url}>{lab.terms_url}</a>)</> : null} apply to every person reading or relying on this report.</p>
     </section>
   );
 }
 
-/** Everything under the card on the certificate page, and under the form on the Verify page. */
+/* ---------------------------------------------------------- Education cards */
+function FourCArt() {
+  return (
+    <svg viewBox="0 0 320 180" className="ps-art" role="img" aria-label="Carat, Color, Cut and Clarity">
+      <g fill="none" stroke="#a98a4a" strokeWidth="2">
+        {[50, 130, 210, 290].map((x) => <circle key={x} cx={x - 5} cy="80" r="30" />)}
+      </g>
+      <g fill="#2e3236" fontSize="30" fontWeight="600" textAnchor="middle">
+        {['C', 'C', 'C', 'C'].map((c, i) => <text key={i} x={45 + i * 80} y="91">{c}</text>)}
+      </g>
+      <g fill="#50585d" fontSize="11" textAnchor="middle">
+        {['Carat', 'Color', 'Cut', 'Clarity'].map((c, i) => <text key={c} x={45 + i * 80} y="140">{c}</text>)}
+      </g>
+    </svg>
+  );
+}
+
+function Dialog({ title, onClose, children }) {
+  useEffect(() => {
+    const k = (e) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', k);
+    return () => document.removeEventListener('keydown', k);
+  }, [onClose]);
+  return (
+    <div className="ps-lightbox" role="dialog" aria-modal="true" aria-label={title} onClick={onClose}>
+      <div className="ps-lb-inner ps-dialog" onClick={(e) => e.stopPropagation()}>
+        <button type="button" className="ps-lb-close" aria-label="Close" onClick={onClose}>×</button>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/* Four picture cards (one column on a phone). Tapping one opens its content. */
+function EduCards({ lab, certificate, photoUrl }) {
+  const slides = storySlides(photoUrl);
+  const [openKey, setOpenKey] = useState(null);
+  const [at, setAt] = useState(0);
+  const cards = [
+    { key: 'story', title: 'Story of your diamond', art: slides[0].node },
+    { key: 'ha', title: 'Hearts & Arrows', art: <HAArt /> },
+    { key: 'video', title: 'Learn with Video', art: <span className="ps-play" aria-hidden="true">▶</span> },
+    { key: '4c', title: "The 4C's", art: <FourCArt /> },
+  ];
+  const close = () => setOpenKey(null);
+  const move = (d) => setAt((i) => (i + d + slides.length) % slides.length);
+  const current = cards.find((c) => c.key === openKey);
+  return (
+    <section className="ps-cards" aria-label="Learn more">
+      {cards.map((c) => (
+        <button key={c.key} type="button" className="ps-card" onClick={() => { setAt(0); setOpenKey(c.key); }} aria-label={`Open: ${c.title}`}>
+          <span className={`ps-card-img${c.key === 'video' ? ' dark' : ''}`}>{c.art}<span className="ps-zoomdot" aria-hidden="true">🔍</span></span>
+          <span className="ps-card-title">{c.title}</span>
+        </button>
+      ))}
+      {openKey === 'story' && <Lightbox slides={slides} index={at} onClose={close} onMove={move} />}
+      {current && openKey !== 'story' && (
+        <Dialog title={current.title} onClose={close}>
+          {openKey === 'ha' && <HeartsArrows />}
+          {openKey === 'video' && <LearnVideo url={lab && lab.learn_video_url} />}
+          {openKey === '4c' && <FourCs current={certificate || {}} />}
+        </Dialog>
+      )}
+    </section>
+  );
+}
+
+/* Large logo block above the limitations. */
+function BigLogo({ lab }) {
+  const name = (lab && (lab.short_name || lab.name)) || '';
+  return (
+    <div className="ps-biglogo">
+      <img src="/img/IGI_seal.png" alt="" width="150" height="150" />
+      <b>{name}</b>
+    </div>
+  );
+}
+
+/** Everything under the PDF on the certificate page, and under the form on the Verify page. */
 export default function SiteSections({ lab, certificate, photoUrl }) {
   return (
     <>
-      <Story photoUrl={photoUrl} />
-      <HeartsArrows />
-      <LearnVideo url={lab && lab.learn_video_url} />
-      <FourCs current={certificate || {}} />
+      <EduCards lab={lab} certificate={certificate} photoUrl={photoUrl} />
+      {certificate && <BigLogo lab={lab} />}
       {certificate && <Limitations lab={lab} />}
     </>
   );
