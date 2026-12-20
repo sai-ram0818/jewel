@@ -25,6 +25,7 @@ import CertificatePage from './pages/public/CertificatePage.jsx';
 import VerifyReport from './pages/public/VerifyReport.jsx';
 import ReportCard from './components/ReportCard.jsx';
 import CardPage from './pages/public/CardPage.jsx';
+import ViewCertificate from './pages/public/ViewCertificate.jsx';
 
 /* Old server paths (bookmarks, printed QR codes) keep working. */
 function Legacy({ to }) {
@@ -54,6 +55,7 @@ export default function App() {
       <Route path="/" element={<Login />} />
       <Route path="/cert/:certNo" element={<CertificatePage />} />
       <Route path="/card/:certNo" element={<CardPage />} />
+      <Route path="/view/:certNo" element={<ViewCertificate />} />
       <Route path="/verify" element={<VerifyReport />} />
       <Route path="/verify-report" element={<VerifyReport />} />
       <Route path="/sample-card" element={<div className="rc-page"><ReportCard /></div>} />

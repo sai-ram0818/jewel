@@ -327,7 +327,7 @@ export default function Certificates() {
                     <td><input type="checkbox" aria-label="Select certificate" checked={selected.has(c.id)} onChange={(e) => pick(c.id, e.target.checked)} /></td>
                     {visible.map((col) => <FragmentCell key={col.key}>{cell(c, col.key)}</FragmentCell>)}
                     <td className="actions">
-                      {c.status === 'finished' && <><a className="linkish" href={'/cert/' + encodeURIComponent(c.cert_no)} target="_blank" rel="noopener noreferrer">View</a> · </>}
+                      {c.status === 'finished' && <><a className="linkish" href={'/view/' + encodeURIComponent(c.cert_no)} target="_blank" rel="noopener noreferrer">View</a> · </>}
                       <Link className="linkish" to={'/dashboard/certs/finish/' + c.id}>Edit</Link>
                     </td>
                   </tr>

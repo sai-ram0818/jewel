@@ -259,7 +259,7 @@ function FinishForm({ data }) {
   }
 
   const isFinished = !!result || c.status === 'finished';
-  const certHref = '/cert/' + encodeURIComponent(c.cert_no) + (isFinished ? '' : '?preview=1');
+  const certHref = '/view/' + encodeURIComponent(c.cert_no) + (isFinished ? '' : '?preview=1');
   const cardHref = '/card/' + encodeURIComponent(c.cert_no) + '?print=1' + (isFinished ? '' : '&preview=1');
   const reportPdf = apiUrl(`/api/certificates/${c.id}/report.pdf`);
   // The card as it will print, straight from what is typed above (unsaved edits included).

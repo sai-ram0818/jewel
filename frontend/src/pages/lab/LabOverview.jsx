@@ -27,7 +27,7 @@ function CertBox({ act, placeholder, gold }) {
     if (!q.trim()) return;
     try {
       const hit = await api('/api/certificates/resolve?q=' + encodeURIComponent(q.trim()));
-      if (act === 'view') window.open('/cert/' + encodeURIComponent(hit.cert_no), '_blank');
+      if (act === 'view') window.open('/view/' + encodeURIComponent(hit.cert_no), '_blank');
       else nav('/dashboard/certs/finish/' + hit.id);
     } catch (err) { toast(err.message || 'No certificate matches that id', 'error'); }
   }
