@@ -8,6 +8,7 @@ import './styles/reception.css';
 import './styles/cms.css';
 import './styles/lab.css';
 import './styles/app.css';
+import './styles/dashboard-premium.css';
 import App from './App.jsx';
 import { ToastProvider } from './components/Toasts.jsx';
 import { ModalProvider } from './components/Modal.jsx';

@@ -1,0 +1,208 @@
+/* ==========================================================================
+   Staff app - premium polish (loaded last, scoped to the app shell `.app`).
+   Calmer neutral surfaces, hairline borders, a quiet antique-gold accent, tighter radii,
+   flatter buttons and clearer tables. Same layout, same features, same fonts.
+   The login page and the public certificate pages do not use `.app`, so they are untouched.
+   ========================================================================== */
+.app {
+  --bg: #F5F4F1;
+  --bg-2: #EEECE7;
+  --surface: #FFFFFF;
+  --surface-2: #FAF9F7;
+  --surface-3: #F1EFEA;
+  --text: #1C1B19;
+  --muted: #66625A;
+  --faint: #98938A;
+  --border: #E7E4DD;
+  --border-strong: #D4D0C6;
+
+  --gold: #9A7B3C;
+  --gold-2: #B09154;
+  --gold-3: #D6C08E;
+  --gold-ink: #7B6128;
+  --gold-soft: rgba(154, 123, 60, .10);
+  --on-gold: #FFFFFF;
+
+  --emerald: #2F6F62;
+  --emerald-2: #3A8473;
+  --emerald-soft: rgba(47, 111, 98, .09);
+  --success: #2E7D5B;
+  --success-soft: rgba(46, 125, 91, .10);
+  --danger: #B54738;
+  --danger-soft: rgba(181, 71, 56, .09);
+
+  --shadow-sm: 0 1px 2px rgba(28, 27, 25, .05);
+  --shadow-md: 0 6px 20px -10px rgba(28, 27, 25, .18);
+  --shadow-lg: 0 24px 48px -24px rgba(28, 27, 25, .28);
+  --ring: 0 0 0 3px rgba(154, 123, 60, .18);
+
+  --radius-sm: 8px;
+  --radius: 10px;
+  --radius-lg: 12px;
+  background: var(--bg);
+  color: var(--text);
+}
+[data-theme="dark"] .app {
+  --bg: #0F0F10;
+  --bg-2: #141415;
+  --surface: #161617;
+  --surface-2: #1B1B1D;
+  --surface-3: #232325;
+  --text: #ECEAE5;
+  --muted: #A7A399;
+  --faint: #77746C;
+  --border: #272729;
+  --border-strong: #36363A;
+
+  --gold: #C2A465;
+  --gold-2: #CDB478;
+  --gold-3: #E2D1A4;
+  --gold-ink: #D6BC80;
+  --gold-soft: rgba(194, 164, 101, .11);
+  --on-gold: #17130A;
+
+  --emerald: #5FB3A0;
+  --emerald-2: #7BC6B5;
+  --emerald-soft: rgba(95, 179, 160, .11);
+  --success: #5BBE90;
+  --success-soft: rgba(91, 190, 144, .11);
+  --danger: #E7786B;
+  --danger-soft: rgba(231, 120, 107, .11);
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, .35);
+  --shadow-md: 0 8px 24px -12px rgba(0, 0, 0, .6);
+  --shadow-lg: 0 28px 56px -24px rgba(0, 0, 0, .75);
+  --ring: 0 0 0 3px rgba(194, 164, 101, .22);
+}
+
+/* ---------- Sidebar ---------- */
+.app .sidebar { padding: 18px 14px; gap: 14px; background: var(--surface); border-right: 1px solid var(--border); }
+.app .brand { padding: 2px 8px 6px; }
+.app .brand strong { font-size: 22px; font-weight: 600; letter-spacing: .02em; }
+.app .nav { gap: 1px; }
+.app .nav-label { margin: 10px 12px 6px; font-size: 10.5px; font-weight: 600; letter-spacing: .16em; color: var(--faint); }
+.app .nav a { height: 36px; border-radius: 8px; font-size: 13.5px; font-weight: 500; color: var(--muted); }
+.app .nav a svg { width: 18px; height: 18px; stroke-width: 1.7; opacity: .85; }
+.app .nav a:hover { background: var(--surface-3); color: var(--text); }
+.app .nav a.active { background: var(--surface-3); color: var(--text); font-weight: 600; }
+.app .nav a.active svg { color: var(--gold); opacity: 1; }
+.app .nav a.active::before { left: -14px; top: 9px; bottom: 9px; width: 2px; background: var(--gold); }
+.app .nav-count { border-radius: 6px; font-size: 11px; padding: 1px 7px; background: var(--surface-3); }
+.app .sidebar-card {
+  padding: 14px 16px; border-radius: 10px; color: var(--text);
+  background: var(--surface-2); border: 1px solid var(--border);
+}
+.app .sidebar-card::after { display: none; }
+.app .sc-eyebrow { color: var(--faint); font-size: 10.5px; letter-spacing: .14em; }
+.app .sc-rate { font-family: var(--font); font-size: 24px; font-weight: 600; letter-spacing: -.01em; color: var(--text); }
+.app .sc-note { color: var(--muted); }
+
+/* ---------- Top bar ---------- */
+.app .topbar { padding: 14px 32px; background: color-mix(in srgb, var(--bg) 88%, transparent); border-bottom: 1px solid var(--border); }
+.app .topbar-title h1 { font-size: 26px; font-weight: 600; letter-spacing: .005em; }
+.app .topbar-title p { font-size: 12.5px; color: var(--muted); }
+.app .user-chip { height: 40px; box-shadow: none; border-color: var(--border); background: var(--surface); }
+.app .user-chip:hover, .app .user-chip[aria-expanded="true"] { border-color: var(--border-strong); }
+.app .avatar { width: 30px; height: 30px; font-size: 12px; background: var(--surface-3); color: var(--gold-ink); border: 1px solid var(--border); }
+.app .who .avatar.cust { background: var(--surface-3); color: var(--muted); }
+.app .menu { border-radius: 10px; box-shadow: var(--shadow-md); }
+.app .menu button { border-radius: 8px; }
+.app .theme-toggle { width: 38px; height: 38px; box-shadow: none; }
+
+.app .content { padding: 24px 32px 48px; }
+
+/* ---------- Hero banners: quiet graphite instead of saturated gradients ---------- */
+.app .hero, .app .rc-hero {
+  border-radius: 12px; padding: 26px 30px; box-shadow: var(--shadow-sm);
+  background: linear-gradient(135deg, #24262A 0%, #1A1B1E 100%);
+  border: 1px solid #2D2F34; color: #F0EEE9;
+}
+.app .rc-hero::before { opacity: .5; }
+[data-theme="dark"] .app .hero, [data-theme="dark"] .app .rc-hero { background: linear-gradient(135deg, #1D1F22 0%, #151618 100%); border-color: var(--border); }
+.app .hero-eyebrow, .app .rc-eyebrow { color: var(--gold-3); letter-spacing: .16em; }
+.app .hero h2 { font-size: clamp(26px, 3vw, 34px); font-weight: 600; }
+.app .hero h2 em { color: var(--gold-3); }
+.app .hero-art { color: rgba(214, 192, 142, .35); animation: none; }
+
+/* ---------- Cards, KPIs ---------- */
+.app .card, .app .kpi, .app .rate, .app .rc-kpi { border-radius: 12px; box-shadow: var(--shadow-sm); border-color: var(--border); }
+.app .card { padding: 20px 22px; }
+.app .card-head h3 { font-size: 15px; font-weight: 600; letter-spacing: .005em; }
+.app .kpi { padding: 16px 18px; min-height: 0; }
+.app .kpi:hover { transform: none; box-shadow: var(--shadow-sm); border-color: var(--border-strong); }
+.app .kpi-label { font-size: 12.5px; }
+.app .kpi-icon { width: 32px; height: 32px; border-radius: 8px; background: var(--surface-3); color: var(--gold-ink); }
+.app .kpi-icon.em { background: var(--surface-3); color: var(--emerald); }
+.app .kpi-value { font-size: 28px; font-weight: 600; letter-spacing: -.02em; }
+.app .rate { padding: 14px; background: var(--surface-2); }
+.app .rate::before { height: 2px; opacity: .8; }
+.app .rate-k i { box-shadow: none; width: 8px; height: 8px; }
+.app .rate-v { font-size: 20px; font-weight: 600; }
+.app .meter { height: 4px; }
+.app .meter > span, .app .bar-fill { background: var(--gold-2); }
+.app .bar-fill { border-radius: 5px 5px 2px 2px; opacity: .9; }
+.app .link-btn { border-radius: 6px; }
+
+/* ---------- Buttons: flat, confident ---------- */
+.app .btn { height: 40px; padding: 0 18px; border-radius: 8px; font-size: 14px; font-weight: 600; letter-spacing: .005em; }
+.app .btn-primary {
+  background: var(--gold); color: var(--on-gold);
+  box-shadow: 0 1px 2px rgba(28, 27, 25, .12);
+}
+.app .btn-primary:hover:not(:disabled) { background: var(--gold-ink); box-shadow: 0 2px 6px rgba(28, 27, 25, .16); }
+[data-theme="dark"] .app .btn-primary:hover:not(:disabled) { background: var(--gold-2); }
+.app .btn-primary::after { display: none; }
+.app .btn-ghost { background: var(--surface); border-color: var(--border-strong); color: var(--text); }
+.app .btn-ghost:hover { background: var(--surface-3); border-color: var(--border-strong); }
+.app .btn-mini { border-radius: 7px; }
+.app .btn-mini.gold, .app .rc-hero-actions .btn-mini.gold { background: var(--gold); color: var(--on-gold); border-color: transparent; }
+.app .wand { background: var(--emerald); }
+.app .icon-btn { border-radius: 8px; }
+
+/* ---------- Fields ---------- */
+.app .field { height: 42px; border-width: 1px; border-radius: 8px; background: var(--surface); }
+.app .field:focus-within { border-color: var(--gold-2); box-shadow: var(--ring); background: var(--surface); }
+.app .field input { font-size: 14px; }
+.app .search { height: 38px; border-radius: 8px; background: var(--surface); }
+.app .search:focus-within { box-shadow: var(--ring); }
+.app .f-input, .app .f-area, .app select, .app .combo input {
+  border-radius: 8px; border-color: var(--border-strong); background: var(--surface);
+}
+.app .f-input:focus, .app .f-area:focus, .app select:focus { border-color: var(--gold-2); box-shadow: var(--ring); outline: 0; }
+.app .f-label, .app .label { font-size: 12.5px; font-weight: 600; color: var(--muted); letter-spacing: .01em; }
+
+/* ---------- Tables ---------- */
+.app .table th, .app .rc-table th {
+  font-size: 10.5px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--faint);
+  padding-bottom: 10px; border-bottom: 1px solid var(--border-strong);
+}
+.app .table td, .app .rc-table td { padding: 12px 10px; border-bottom: 1px solid var(--border); font-size: 13.5px; }
+.app .table tbody tr:hover, .app .rc-table tbody tr:hover { background: var(--surface-2); }
+.app .table .mono, .app .mono-code { font-weight: 600; }
+
+/* ---------- Pills, chips, tabs ---------- */
+.app .pill { border-radius: 6px; padding: 3px 9px; font-size: 11.5px; font-weight: 600; letter-spacing: .01em; }
+.app .pill-gold { background: var(--gold-soft); color: var(--gold-ink); }
+.app .chip { height: 34px; border-radius: 8px; font-size: 13px; font-weight: 500; background: var(--surface); }
+.app .chip:hover { border-color: var(--border-strong); background: var(--surface-3); }
+.app .chip[aria-selected="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
+.app .subnav { margin-bottom: 18px; }
+.app .subnav a { padding: 10px 14px; font-size: 13.5px; font-weight: 500; }
+.app .subnav a.active { font-weight: 600; border-bottom-color: var(--gold); }
+
+/* ---------- Lists, modals, toasts ---------- */
+.app .admin-list li, .app .device-list { border-radius: 10px; }
+.app .feed .ev-icon { border-radius: 8px; }
+.app .modal-card, .app .modal { border-radius: 12px; box-shadow: var(--shadow-lg); }
+.app .modal-scrim { backdrop-filter: blur(2px); }
+.app .toast { border-radius: 10px; box-shadow: var(--shadow-md); }
+.app .empty svg { stroke: var(--border-strong); }
+
+/* ---------- Scrollbars (quiet) ---------- */
+.app * { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+
+@media (max-width: 900px) {
+  .app .topbar { padding: 12px 16px; }
+  .app .topbar-title h1 { font-size: 22px; }
+  .app .content { padding: 16px 16px 40px; }
+}
