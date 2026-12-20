@@ -207,7 +207,7 @@ export default function Login() {
         <section className="auth">
           <div className="auth-card">
             <header className="auth-head">
-              <img className="auth-logo" src="/img/IGI_seal.png" alt="" width="48" height="48" />
+              <img className="auth-logo" src="/img/IGI_logo_transparent-logo.png" alt="" width="48" height="48" />
               <div>
                 <h2>Staff sign-in</h2>
                 <p>Sign in to the staff console.</p>

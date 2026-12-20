@@ -54,7 +54,7 @@ export function SiteHeader({ lab }) {
           <span className="ps-burger" aria-hidden="true"><i /><i /><i /></span>
         </button>
         <Link to="/verify" className="ps-brand" aria-label={name}>
-          <img src="/img/IGI_seal.png" alt="" width="34" height="34" /><b>{name}</b>
+          <img src="/img/IGI_logo_transparent-logo.png" alt="" width="34" height="34" /><b>{name}</b>
         </Link>
       </div>
       {/* An accordion that pushes the page down; several sections can stay open at once. */}
@@ -78,7 +78,7 @@ export function SiteFooter({ lab }) {
   const name = (lab && lab.name) || '';
   return (
     <footer className="ps-footer">
-      <img className="ps-foot-seal" src="/img/IGI_seal.png" alt="" width="84" height="84" />
+      <img className="ps-foot-seal" src="/img/IGI_logo_transparent-logo.png" alt="" width="84" height="84" />
       <h3 className="ps-foot-head">{name ? `Independent grading and certification by ${name}` : 'Independent grading and certification'}</h3>
       <p className="ps-foot-sub">For diamond, gemstone and jewellery professionals and enthusiasts</p>
       <div className="ps-cols">
@@ -345,7 +345,7 @@ function BigLogo({ lab }) {
   const name = (lab && (lab.short_name || lab.name)) || '';
   return (
     <div className="ps-biglogo">
-      <img src="/img/IGI_seal.png" alt="" width="150" height="150" />
+      <img src="/img/IGI_logo_transparent-logo.png" alt="" width="150" height="150" />
       <b>{name}</b>
     </div>
   );
