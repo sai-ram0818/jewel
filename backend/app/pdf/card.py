@@ -186,8 +186,8 @@ def _draw_flow(c: Canvas, H: float, label: str, text: str, y: float, g: dict, fo
 
 def _draw_watermark(p: Page) -> None:
     """Large, faint grey IGI seal behind the rows, left of centre (the e-copy only)."""
-    size = 100.0
-    p.image(_SEAL, 3.0, 35.0, size, size)
+    size = 156.0
+    p.image(_SEAL, -26.0, 36.0, size, size)  # bleeds off the left and bottom edges like the reference card
 
 
 def draw_card_front(c: Canvas, x: float, y: float, cert: dict, lab: dict, photo: dict | None, url: str,
