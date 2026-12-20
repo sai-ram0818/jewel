@@ -170,7 +170,13 @@ html body.cert-public { background: #fff; color: #222; }
 .ps-tile-art .ps-art, .ps-tile-art .ps-slide-img { width: 100%; height: 100%; object-fit: cover; }
 .ps-tile-t { font-weight: 600; color: #222; }
 
-/* Certificate data (details block, verify result facts) in Century Gothic */
+/* Certificate data (details block, verify result facts) in URW Gothic, the Avant Garde look of the printed card */
+@font-face { font-family: "URW Gothic"; src: url("/fonts/URWGothic-Book.otf") format("opentype"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "URW Gothic"; src: url("/fonts/URWGothic-Demi.otf") format("opentype"); font-weight: 700; font-display: swap; }
 .cert-page .cp-details .body,
-.cert-page .ps-facts { font-family: "Century Gothic", CenturyGothic, "Apple Gothic", "URW Gothic L", Questrial, sans-serif; }
+.cert-page .ps-facts { font-family: "URW Gothic", "Century Gothic", CenturyGothic, sans-serif; }
 .cert-page .cp-details .title { font-family: inherit; }
+.cert-page .cp-details .row:first-child dd,
+.cert-page .cp-details .row.weight dd,
+.cert-page .ps-facts dd:nth-of-type(1),
+.cert-page .ps-facts dd:nth-of-type(3) { font-weight: 700; }
