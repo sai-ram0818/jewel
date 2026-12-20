@@ -69,6 +69,36 @@ function PdfViewer({ p, kind, preview }) {
   );
 }
 
+/* "Tick to continue" shown once per browser session before a scanned certificate opens. */
+const HUMAN_KEY = 'igi-human-ok';
+const alreadyHuman = () => { try { return sessionStorage.getItem(HUMAN_KEY) === '1'; } catch (e) { return false; } };
+
+function HumanGate({ onDone }) {
+  const [state, setState] = useState('idle'); // idle -> checking -> ok
+  const tick = () => {
+    if (state !== 'idle') return;
+    setState('checking');
+    setTimeout(() => {
+      setState('ok');
+      try { sessionStorage.setItem(HUMAN_KEY, '1'); } catch (e) { /* private mode: just ask again next time */ }
+      setTimeout(onDone, 450);
+    }, 900);
+  };
+  return (
+    <div className="cert-page ps-gate-page">
+      <div className="ps-gate" role="group" aria-labelledby="ps-gate-t">
+        <img src="/img/IGI_logo_transparent-logo.png" alt="" width="64" height="64" />
+        <h1 id="ps-gate-t">Verify you are human</h1>
+        <p>Tick the box to open the certificate.</p>
+        <button type="button" className={`ps-gate-box ${state}`} role="checkbox" aria-checked={state === 'ok'} onClick={tick}>
+          <span className="ps-gate-tick" aria-hidden="true">{state === 'ok' ? '✓' : ''}{state === 'checking' && <i className="ps-gate-spin" />}</span>
+          <span>I am not a robot</span>
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function Row({ label, value }) {
   if (!value) return null;
   return <div className="row"><dt>{label}</dt><dd>{value}</dd></div>;
@@ -85,6 +115,8 @@ export default function CertificatePage() {
   const [failed, setFailed] = useState(false);
   const [kind, setKind] = useState('card');
   const [embed] = useState(canEmbedPdf);
+  // Staff opening a draft preview from the dashboard skip the check.
+  const [human, setHuman] = useState(() => sp.get('preview') === '1' || alreadyHuman());
   useLightPage('cert-public', p ? `${p.description || p.cert_no} · ${p.lab.short_name || p.lab.name}` : missing ? 'Certificate not found' : 'Certificate');
 
   useEffect(() => {
@@ -94,6 +126,7 @@ export default function CertificatePage() {
     api('/api/public/certificates/' + encodeURIComponent(certNo) + preview).then(setP, (err) => (err && err.status === 404 ? setMissing(true) : setFailed(true)));
   }, [certNo, sp]);
 
+  if (!human) return <HumanGate onDone={() => setHuman(true)} />;
   if (missing) {
     return (
       <div className="cert-page cert-missing">
@@ -127,7 +160,7 @@ export default function CertificatePage() {
   const preview = sp.get('preview') === '1';
   return (
     <div className="cert-page">
-      <SiteHeader lab={p.lab} certNo={p.cert_no} />
+      <SiteHeader lab={p.lab} certNo={p.cert_no} photoUrl={p.photo_url ? apiUrl(p.photo_url) : null} />
       <main className="ps-cert">
         {/* Scanning any QR code (card, certificate PDF, full report) lands here. */}
         <div className="ps-status">
@@ -164,6 +197,7 @@ export default function CertificatePage() {
         <details className="cp-card cp-details">
           <summary>Read the details as text</summary>
           <div className="body">
+            {p.photo_url && <img className="ps-piece ps-piece-lg" src={apiUrl(p.photo_url)} alt="Your piece" />}
             <h2 className="title">{p.description || '—'}</h2>
             <dl>
               <Row label="Report No" value={p.cert_no} />

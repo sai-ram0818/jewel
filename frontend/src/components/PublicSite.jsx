@@ -3,8 +3,8 @@
    Look: white page, slate buttons, accordion menu pushing the page down, dark footer.
    Until the other pages exist every menu/footer link leads back to where the visitor already is: the
    certificate they scanned (so nobody has to type the report number again), or the Verify page. */
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import '../styles/public-site.css';
 
 /* ------------------------------------------------------------------ menu */
@@ -26,6 +26,35 @@ const NAV = [
 /* Where the placeholder links go: the scanned certificate if there is one, else the Verify page. */
 const homeFor = (certNo) => (certNo ? '/cert/' + encodeURIComponent(certNo) : '/verify');
 
+/* Clicking a menu or footer link shows a short loading screen, then opens the page. */
+function PageLoader() {
+  return (
+    <div className="ps-loader" role="status" aria-live="polite" aria-label="Loading">
+      <img src="/img/IGI_logo_transparent-logo.png" alt="" width="72" height="72" />
+      <span className="ps-loader-bar" aria-hidden="true"><i /></span>
+      <p>Loading…</p>
+    </div>
+  );
+}
+
+function usePageLoad(home) {
+  const navigate = useNavigate();
+  const [loading, setLoading] = useState(false);
+  const timer = useRef(null);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const go = (e) => {
+    if (e) e.preventDefault();
+    if (loading) return;
+    setLoading(true);
+    timer.current = setTimeout(() => {
+      navigate(home);
+      window.scrollTo(0, 0);
+      setLoading(false);
+    }, 900);
+  };
+  return [go, loading];
+}
+
 function Branch({ node, level = 0, onGo, home }) {
   const [open, setOpen] = useState(false);
   if (typeof node === 'string') return <li><Link className="ps-leaf" to={home} onClick={onGo}>{node}</Link></li>;
@@ -39,9 +68,10 @@ function Branch({ node, level = 0, onGo, home }) {
   );
 }
 
-export function SiteHeader({ lab, certNo }) {
+export function SiteHeader({ lab, certNo, photoUrl }) {
   const home = homeFor(certNo);
   const [open, setOpen] = useState(false);
+  const [load, loading] = usePageLoad(home);
   useEffect(() => {
     if (!open) return undefined;
     const onKey = (e) => { if (e.key === 'Escape') setOpen(false); };
@@ -61,11 +91,18 @@ export function SiteHeader({ lab, certNo }) {
       </div>
       {/* An accordion that pushes the page down; several sections can stay open at once. */}
       <nav id="ps-nav" className={`ps-nav${open ? ' open' : ''}`} aria-label="Main menu" hidden={!open}>
+        {photoUrl && (
+          <Link className="ps-nav-piece" to={home} onClick={(e) => { setOpen(false); load(e); }}>
+            <img src={photoUrl} alt="" width="56" height="56" />
+            <span><b>Your report</b>{certNo ? <small>{certNo}</small> : null}</span>
+          </Link>
+        )}
         <ul>
-          {NAV.map((n, i) => <Branch key={i} node={n} onGo={() => setOpen(false)} home={home} />)}
+          {NAV.map((n, i) => <Branch key={i} node={n} onGo={(e) => { setOpen(false); load(e); }} home={home} />)}
         </ul>
         <Link className="ps-btn ps-verify-btn" to="/verify" onClick={() => setOpen(false)}>Verify Report</Link>
       </nav>
+      {loading && <PageLoader />}
     </header>
   );
 }
@@ -78,6 +115,7 @@ const FOOT = [
 
 export function SiteFooter({ lab, certNo }) {
   const name = (lab && lab.name) || '';
+  const [load, loading] = usePageLoad(homeFor(certNo));
   return (
     <footer className="ps-footer">
       <img className="ps-foot-seal" src="/img/IGI_logo_transparent-logo.png" alt="" width="84" height="84" />
@@ -87,11 +125,12 @@ export function SiteFooter({ lab, certNo }) {
         {FOOT.map(([h, links]) => (
           <div key={h}>
             <h4>{h}</h4>
-            <ul>{links.map((l) => <li key={l}><Link to={homeFor(certNo)}>{l}</Link></li>)}</ul>
+            <ul>{links.map((l) => <li key={l}><Link to={homeFor(certNo)} onClick={load}>{l}</Link></li>)}</ul>
           </div>
         ))}
       </div>
       <p className="ps-foot-end">© {new Date().getFullYear()} {name || 'All rights reserved'}</p>
+      {loading && <PageLoader />}
     </footer>
   );
 }
@@ -207,10 +246,13 @@ function HAArt() {
   );
 }
 
-function HeartsArrows() {
+/* The photo recorded on the report, shown beside the teaching art when there is one. */
+const PiecePhoto = ({ url }) => (url ? <img className="ps-piece" src={url} alt="Your piece" /> : null);
+
+function HeartsArrows({ photoUrl }) {
   return (
     <section className="ps-sec ps-split" aria-labelledby="ps-ha">
-      <HAArt />
+      <div className="ps-split-art"><HAArt /><PiecePhoto url={photoUrl} /></div>
       <div>
         <h2 id="ps-ha">Hearts &amp; Arrows</h2>
         <p>In a very precisely cut round brilliant, eight arrows show when the stone is viewed from the top (crown) and eight hearts when it is viewed from below (pavilion). The pattern is a sign of careful symmetry and optical precision.</p>
@@ -247,7 +289,7 @@ const fourCValues = (c) => ({
   Clarity: c.clarity || '',
 });
 
-function FourCs({ current }) {
+function FourCs({ current, photoUrl }) {
   const [tab, setTab] = useState('Carat');
   const [zoom, setZoom] = useState(false);
   const c = FOURC[tab];
@@ -263,6 +305,7 @@ function FourCs({ current }) {
           <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{k}</button>
         ))}
       </div>
+      <PiecePhoto url={photoUrl} />
       <p className="ps-4c-text">{c.text}</p>
       <ul className="ps-scale" aria-label={`${tab} scale`}>
         {c.scale.map((s) => <li key={s} className={mine && tab !== 'Carat' && String(mine).toUpperCase().replace(/\s/g, '').includes(s.toUpperCase().replace(/\s/g, '')) ? 'mine' : ''}>{s}</li>)}
@@ -344,9 +387,9 @@ function EduCards({ lab, certificate, photoUrl }) {
       {openKey === 'story' && <Lightbox slides={slides} index={at} onClose={close} onMove={move} />}
       {current && openKey !== 'story' && (
         <Dialog title={current.title} onClose={close}>
-          {openKey === 'ha' && <HeartsArrows />}
+          {openKey === 'ha' && <HeartsArrows photoUrl={photoUrl} />}
           {openKey === 'video' && <LearnVideo url={lab && lab.learn_video_url} />}
-          {openKey === '4c' && <FourCs current={certificate || {}} />}
+          {openKey === '4c' && <FourCs current={certificate || {}} photoUrl={photoUrl} />}
         </Dialog>
       )}
     </section>
