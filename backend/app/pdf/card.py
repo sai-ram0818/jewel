@@ -41,7 +41,7 @@ def carat_text(v, short: bool = False) -> str:
     """'1.19 Carat' on the e-copy; the printed card says Carat / Carats; text that already has a unit is kept."""
     s = str(v or "").strip()
     if not s:
-        return "—"
+        return ""
     if not re.fullmatch(r"\d+(\.\d+)?", s):
         return s
     if short:  # printed card: "Carat" up to 1, "Carats" above, like the reference cards
@@ -50,8 +50,9 @@ def carat_text(v, short: bool = False) -> str:
 
 
 def _dash(v) -> str:
-    s = str(v if v is not None else "").strip()
-    return s or "—"
+    """Card text with no dashes: hyphens and dashes become a space ("E - F" reads "E F"); an empty value stays blank."""
+    s = re.sub(r"\s*[-\u2010-\u2015\u2212]+\s*", " ", str(v if v is not None else ""))
+    return re.sub(r"\s+", " ", s).strip()
 
 
 def fit_text(p: Page, text: str, x, y, w, h, font=T.gothic, max_size=6.4, min_size=4.4, color=T.text, align="left") -> float:
@@ -218,7 +219,7 @@ def draw_card_front(c: Canvas, x: float, y: float, cert: dict, lab: dict, photo:
     if ecopy:
         c.setFillColor(HexColor("#D0281E"))
         c.setFont(bold, 5.07)
-        c.drawCentredString(100.3, CH - 4.6, "E-COPY")
+        c.drawCentredString(100.3, CH - 4.6, "E COPY")
         # the title is set in the same URW Gothic as the rest of the card
         c.saveState()  # the horizontal squeeze must not leak into the text drawn after the title
         c.setFillColor(HexColor("#333333"))
