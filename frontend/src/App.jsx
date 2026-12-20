@@ -43,7 +43,7 @@ function LegacyPrint() {
 }
 
 const LEGACY = {
-  '/lab': 'lab', '/all': 'certs', '/receipts': 'intake', '/dumpusers': 'clients', '/verify': 'verify',
+  '/lab': 'lab', '/all': 'certs', '/receipts': 'intake', '/dumpusers': 'clients',
   '/scan': 'scan', '/tools': 'estimator', '/reports': 'reports', '/billing': 'billing',
   '/administration': 'administration', '/photos': 'photo-inbox', '/account': 'account',
 };
@@ -54,6 +54,7 @@ export default function App() {
       <Route path="/" element={<Login />} />
       <Route path="/cert/:certNo" element={<CertificatePage />} />
       <Route path="/card/:certNo" element={<CardPage />} />
+      <Route path="/verify" element={<VerifyReport />} />
       <Route path="/verify-report" element={<VerifyReport />} />
       <Route path="/sample-card" element={<div className="rc-page"><ReportCard /></div>} />
       {Object.entries(LEGACY).map(([from, to]) => (

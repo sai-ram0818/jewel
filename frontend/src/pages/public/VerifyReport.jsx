@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../../lib/api.js';
-import { SiteHeader, SiteFooter, Story } from '../../components/PublicSite.jsx';
+import SiteSections, { SiteHeader, SiteFooter } from '../../components/PublicSite.jsx';
 import { useLightPage } from './CertificatePage.jsx';
 
 export default function VerifyReport() {
@@ -49,7 +49,7 @@ export default function VerifyReport() {
             )}
           </div>
         </section>
-        <Story />
+        <SiteSections lab={lab} />
       </main>
       <SiteFooter lab={lab} />
     </div>

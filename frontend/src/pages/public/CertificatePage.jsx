@@ -1,5 +1,5 @@
 /* Public certificate page (was rendered server-side by certificatePage()). */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, apiUrl } from '../../lib/api.js';
 import { useModal } from '../../components/Modal.jsx';
@@ -19,6 +19,41 @@ export function useLightPage(bodyClass, title) {
     };
   }, [bodyClass]);
   useEffect(() => { if (title) document.title = title; }, [title]);
+}
+
+/* The e-copy as an embedded PDF: "PDF Only" is the wallet-size card, "PDF Report" the full certificate.
+   Print goes through the embedded viewer; where a phone can't show a PDF inline, Open / Download still work. */
+function PdfViewer({ p, preview }) {
+  const toast = useToast();
+  const frame = useRef(null);
+  const [kind, setKind] = useState('card');
+  const q = (extra) => [preview && 'preview=1', extra].filter(Boolean).join('&');
+  const path = kind === 'card'
+    ? `/api/public/certificates/${encodeURIComponent(p.cert_no)}/card.pdf`
+    : p.pdf_url;
+  const url = (extra) => apiUrl(path + (q(extra) ? '?' + q(extra) : ''));
+  function print() {
+    try { frame.current.contentWindow.focus(); frame.current.contentWindow.print(); }
+    catch (e) {
+      const w = window.open(url(), '_blank');
+      if (!w) toast('Open the PDF and print it from the viewer.', 'info');
+    }
+  }
+  return (
+    <section className="ps-pdf" aria-label="PDF e-copy">
+      <div className="ps-pdf-tabs" role="tablist" aria-label="PDF version">
+        <button type="button" role="tab" aria-selected={kind === 'card'} className={kind === 'card' ? 'on' : ''} onClick={() => setKind('card')}>PDF Only</button>
+        <button type="button" role="tab" aria-selected={kind === 'report'} className={kind === 'report' ? 'on' : ''} onClick={() => setKind('report')}>PDF Report</button>
+      </div>
+      <iframe key={kind} ref={frame} className="ps-pdf-frame" title={`PDF of certificate ${p.cert_no}`} src={url() + '#view=FitH&navpanes=0'} />
+      <div className="ps-pdf-acts">
+        <button type="button" className="primary" onClick={print}>Print</button>
+        <a href={url('download=1')} download>Download</a>
+        <a href={url()} target="_blank" rel="noopener noreferrer">Open in new tab</a>
+      </div>
+      <p className="ps-pdf-note">If the PDF does not show on your phone, use Open in new tab or Download.</p>
+    </section>
+  );
 }
 
 function Row({ label, value }) {
@@ -93,18 +128,13 @@ export default function CertificatePage() {
           )}
         </div>
 
-        {/* "PDF Report": the full certificate PDF. "PDF Only": just the wallet card. Print and download
-            from the browser's PDF viewer menu. */}
-        <div className="ps-pdf-bar">
-          <a className="primary" href={apiUrl(p.pdf_url)} target="_blank" rel="noopener">PDF Report</a>
-          <a href={apiUrl(`/api/public/certificates/${encodeURIComponent(p.cert_no)}/card.pdf?${preview.slice(1)}`)} target="_blank" rel="noopener">PDF Only</a>
-        </div>
-
         <section className="cp-ecopy" aria-label={`E-copy of certificate card ${p.cert_no}`}>
           {/* A real <img>, so right-click ▸ Save image as… works (and long-press on a phone). */}
           <img className="cp-card-img" src={apiUrl(p.card_image_url + (sp.get('preview') === '1' ? '&preview=1' : ''))}
             alt={`Certificate ${p.cert_no}: ${p.description || ''}`} width="1011" height="638" decoding="async" />
         </section>
+
+        <PdfViewer p={p} preview={sp.get('preview') === '1'} />
 
         <div className="cp-ecopy-acts">
           {p.can_edit && <Link className="btn btn-ghost" to={'/dashboard/certs/finish/' + p.id}>Edit</Link>}

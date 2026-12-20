@@ -1,5 +1,5 @@
 /* The public website around a certificate: header + menu, the "story" sections, footer.
-   Used by the certificate page (/cert/:no) and the Verify page (/verify-report).
+   Used by the certificate page (/cert/:no) and the Verify page (/verify, also /verify-report).
    Only "Verify Report" goes anywhere real today; the other links are placeholders ('#') until
    those pages exist. */
 import { useEffect, useState } from 'react';
@@ -251,8 +251,12 @@ function Limitations({ lab }) {
   return (
     <section className="ps-sec ps-limits" aria-labelledby="ps-lim">
       <h2 id="ps-lim">Important Limitations</h2>
-      <p>This report is the opinion of {name} at the time of examination. It is not a guarantee, an appraisal or a warranty. {name} and its staff are not liable for differences between this report and the results of any other laboratory.</p>
-      <p>{name}&apos;s Terms &amp; Conditions{lab && lab.terms_url ? <> (<a href={lab.terms_url}>{lab.terms_url}</a>)</> : null} apply to every person reading or relying on this report.</p>
+      <ol>
+        <li>This report is the opinion of {name} at the time of examination. It is not a guarantee, an appraisal or a warranty.</li>
+        <li>Results can differ between laboratories, because grading is a matter of professional opinion.</li>
+        <li>{name} is not liable for any difference of opinion between this report and the results of another laboratory.</li>
+        <li>{name}&apos;s Terms &amp; Conditions{lab && lab.terms_url ? <> (<a href={lab.terms_url}>{lab.terms_url}</a>)</> : null} apply to every person reading or relying on this report.</li>
+      </ol>
     </section>
   );
 }
