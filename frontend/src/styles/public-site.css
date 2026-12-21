@@ -51,6 +51,31 @@ html body.cert-public { background: #fff; color: #222; }
 .cert-page .ps-sub .ps-sub { width: 92%; }
 .cert-page .ps-verify-btn { display: flex; width: min(300px, 100%); margin: 20px auto 0; }
 
+/* ---- wide screens: the menu runs along the bar with drop-downs, no hamburger */
+.cert-page .ps-dnav { display: none; }
+@media (min-width: 960px) {
+  .cert-page .ps-header { overflow: visible; max-height: none; }
+  .cert-page .ps-menu-btn, .cert-page .ps-nav { display: none !important; }
+  .cert-page .ps-bar { padding: 0 28px; gap: 24px; }
+  .cert-page .ps-brand { order: -1; flex: none; }
+  .cert-page .ps-dnav { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+  .cert-page .ps-dnav > ul { display: flex; align-items: center; gap: 2px; list-style: none; margin: 0; padding: 0; }
+  .cert-page .ps-dnav li { position: relative; }
+  .cert-page .ps-dn-top { display: inline-flex; align-items: center; gap: 7px; padding: 10px 14px; border: 0; background: none; font: inherit; font-size: 15px;
+    color: var(--ps-text); text-decoration: none; cursor: pointer; white-space: nowrap; }
+  .cert-page .ps-dn-top:hover, .cert-page .ps-dnav li.open > .ps-dn-top { color: #000; background: var(--ps-grey2, #f2f2f2); }
+  .cert-page .ps-dnav .ps-caret { font-size: 11px; }
+  .cert-page .ps-dnav li.open > .ps-dn-top .ps-caret { transform: rotate(180deg); }
+  .cert-page .ps-verify-top { margin-left: 16px; padding: 11px 22px; white-space: nowrap; }
+  .cert-page .ps-dd { position: absolute; top: 100%; left: 0; z-index: 40; min-width: 250px; margin: 0; padding: 8px 0; list-style: none; background: #fff;
+    border: 1px solid var(--ps-line); box-shadow: 0 10px 24px rgba(0, 0, 0, .12); max-height: 75vh; overflow-y: auto; }
+  .cert-page .ps-dd ul { list-style: none; margin: 0; padding: 0; }
+  .cert-page .ps-dd-leaf { display: block; padding: 9px 20px; font-size: 14.5px; color: var(--ps-text); text-decoration: none; white-space: nowrap; }
+  .cert-page .ps-dd-leaf:hover { background: var(--ps-grey2, #f2f2f2); }
+  .cert-page .ps-dd-head { display: block; padding: 10px 20px 4px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--ps-muted); }
+  .cert-page .ps-dd-group .ps-dd-leaf { padding-left: 32px; }
+}
+
 /* ---- certificate page */
 .cert-page .ps-cert { max-width: 1100px; width: 100%; margin: 0 auto; padding: 0 0 8px; box-sizing: border-box; }
 .cert-page .ps-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 16px 20px 0; }

@@ -68,6 +68,46 @@ function Branch({ node, level = 0, onGo, home }) {
   );
 }
 
+/* Wide screens: the menu runs along the top bar with drop-downs (the hamburger accordion stays for phones). */
+function DropItems({ items, onGo, home }) {
+  return items.map((n, i) => (typeof n === 'string'
+    ? <li key={i}><Link className="ps-dd-leaf" to={home} onClick={onGo}>{n}</Link></li>
+    : (
+      <li key={i} className="ps-dd-group"><span className="ps-dd-head">{n.label}</span>
+        <ul>{<DropItems items={n.items} onGo={onGo} home={home} />}</ul></li>
+    )));
+}
+
+function DesktopNav({ home, onGo }) {
+  const [openIdx, setOpenIdx] = useState(-1);
+  const box = useRef(null);
+  useEffect(() => {
+    if (openIdx < 0) return undefined;
+    const away = (e) => { if (box.current && !box.current.contains(e.target)) setOpenIdx(-1); };
+    const key = (e) => { if (e.key === 'Escape') setOpenIdx(-1); };
+    document.addEventListener('mousedown', away);
+    document.addEventListener('keydown', key);
+    return () => { document.removeEventListener('mousedown', away); document.removeEventListener('keydown', key); };
+  }, [openIdx]);
+  return (
+    <nav className="ps-dnav" aria-label="Main menu" ref={box}>
+      <ul>
+        {NAV.map((n, i) => (typeof n === 'string'
+          ? <li key={i}><Link className="ps-dn-top" to={home} onClick={onGo}>{n}</Link></li>
+          : (
+            <li key={i} className={openIdx === i ? 'open' : ''}>
+              <button type="button" className="ps-dn-top" aria-expanded={openIdx === i} onClick={() => setOpenIdx(openIdx === i ? -1 : i)}>
+                {n.label}<span className="ps-caret" aria-hidden="true">▾</span>
+              </button>
+              {openIdx === i && <ul className="ps-dd"><DropItems items={n.items} home={home} onGo={(e) => { setOpenIdx(-1); onGo(e); }} /></ul>}
+            </li>
+          )))}
+      </ul>
+      <Link className="ps-btn ps-verify-top" to="/verify">Verify Report</Link>
+    </nav>
+  );
+}
+
 export function SiteHeader({ lab, certNo, photoUrl }) {
   const home = homeFor(certNo);
   const [open, setOpen] = useState(false);
@@ -88,6 +128,7 @@ export function SiteHeader({ lab, certNo, photoUrl }) {
         <Link to={home} className="ps-brand" aria-label={name}>
           <img src="/img/IGI_logo_transparent-logo.png" alt="" width="34" height="34" /><b>{name}</b>
         </Link>
+        <DesktopNav home={home} onGo={load} />
       </div>
       {/* An accordion that pushes the page down; several sections can stay open at once. */}
       <nav id="ps-nav" className={`ps-nav${open ? ' open' : ''}`} aria-label="Main menu" hidden={!open}>
