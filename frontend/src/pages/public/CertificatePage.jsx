@@ -61,7 +61,7 @@ function PdfViewer({ p, kind, preview }) {
   return (
     <section className="ps-viewer" aria-label="PDF e-copy">
       <iframe key={kind} ref={frame} className="ps-viewer-frame" title={`PDF of certificate ${p.cert_no}`}
-        src={pdfUrl(p, kind, preview) + '#view=FitH&navpanes=0'} />
+        src={pdfUrl(p, kind, preview) + '#zoom=200&navpanes=0'} />
       <p className="ps-viewer-acts">
         <button type="button" onClick={print}>Print</button> · <a href={pdfUrl(p, kind, preview, 'download=1')} download>Download</a>
       </p>
