@@ -105,6 +105,24 @@ class Page:
         self.c.drawImage(img, x + (w - dw) / 2, self.yy(y + (h - dh) / 2 + dh), dw, dh, mask="auto")
         return True
 
+    def image_cover(self, data: bytes, x, y, w, h) -> bool:
+        """Fill the box exactly, cropping the overflow (like CSS object-fit: cover), so every photo is the same size."""
+        try:
+            img = ImageReader(io.BytesIO(data))
+            iw, ih = img.getSize()
+        except Exception:  # noqa: BLE001
+            return False
+        scale = max(w / iw, h / ih)
+        dw, dh = iw * scale, ih * scale
+        c = self.c
+        c.saveState()
+        clip = c.beginPath()
+        clip.rect(x, self.yy(y + h), w, h)
+        c.clipPath(clip, stroke=0, fill=0)
+        c.drawImage(img, x + (w - dw) / 2, self.yy(y + (h - dh) / 2 + dh), dw, dh, mask="auto")
+        c.restoreState()
+        return True
+
     def qr(self, value: str, x, y, size, dark="#1F1A14", light=None) -> None:
         widget = QrCodeWidget(value, barBorder=0, barFillColor=_c(dark), barStrokeColor=_c(dark))
         b = widget.getBounds()

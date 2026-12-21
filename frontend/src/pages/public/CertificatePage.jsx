@@ -77,6 +77,8 @@ function PdfViewer({ p, kind, preview }) {
 const SEEN_KEY = 'igi-human-ok';
 const alreadySeen = () => { try { return sessionStorage.getItem(SEEN_KEY) === '1'; } catch (e) { return false; } };
 
+const CLOUD = 'M16 38a11 11 0 0 1-1-21.9A15 15 0 0 1 43 14a11 11 0 0 1 6 24z';
+
 function ScanLoader({ onDone }) {
   useEffect(() => {
     const t = setTimeout(() => {
@@ -87,9 +89,10 @@ function ScanLoader({ onDone }) {
   }, [onDone]);
   return (
     <div className="ps-cloudscreen" role="status" aria-live="polite" aria-label="Loading">
-      <svg className="ps-cloud c1" viewBox="0 0 64 40" aria-hidden="true"><path d="M16 38a12 12 0 0 1-1.5-23.9A15 15 0 0 1 43.6 11 13 13 0 0 1 50 38z" /></svg>
-      <svg className="ps-cloud c2" viewBox="0 0 64 40" aria-hidden="true"><path d="M16 38a12 12 0 0 1-1.5-23.9A15 15 0 0 1 43.6 11 13 13 0 0 1 50 38z" /></svg>
-      <svg className="ps-cloud c3" viewBox="0 0 64 40" aria-hidden="true"><path d="M16 38a12 12 0 0 1-1.5-23.9A15 15 0 0 1 43.6 11 13 13 0 0 1 50 38z" /></svg>
+      <svg viewBox="0 0 64 44" width="120" height="82" aria-hidden="true">
+        <path className="ps-cloud-track" pathLength="100" d={CLOUD} />
+        <path className="ps-cloud-run" pathLength="100" d={CLOUD} />
+      </svg>
     </div>
   );
 }

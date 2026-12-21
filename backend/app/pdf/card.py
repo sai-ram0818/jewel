@@ -277,7 +277,7 @@ def draw_card_front(c: Canvas, x: float, y: float, cert: dict, lab: dict, photo:
 
     # ---- photo (black or white, as supplied: no frame)
     data = read_photo(photo["storage_key"]) if photo else None
-    if not (data and p.image(data, px, py, pw, ph)):
+    if not (data and p.image_cover(data, px, py, pw, ph)):
         p.rect(px, py, pw, ph, fill="#FFFFFF", stroke=T.borderStrong, line_width=0.4)
         p.text("No photo", px, py + ph / 2 - 3, pw, font=T.gothic, size=4.6, color=T.faint, align="center")
 
