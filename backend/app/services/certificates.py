@@ -19,12 +19,14 @@ def _unique_alpax(conn: Connection, lab_id: int) -> str:
 
 
 def _unique_cert_no(conn: Connection, lab_id: int, created_at=None) -> str:
-    # Global check (every lab): public lookup resolves cert_no without a lab.
-    for _ in range(200):
-        code = cert_no(created_at)
-        if not conn.execute("SELECT 1 FROM certificates WHERE upper(cert_no) = %s", [code]).fetchone():
-            return code
-    raise RuntimeError("Could not allocate a unique certificate number")
+    # Global (every lab): public lookup resolves cert_no without a lab. The 5 digit middle part counts up by one
+    # across all 90J numbers (older 09J numbers are left alone); the lock stops two creations taking the same one.
+    conn.execute("SELECT pg_advisory_xact_lock(90100)")
+    row = conn.execute(
+        r"""SELECT COALESCE(MAX(substring(cert_no FROM 4 FOR 5)::int), 0) + 1 AS n
+              FROM certificates WHERE cert_no ~ '^90J[0-9]{5}[0-9]{4}$'""").fetchone()
+    n = row["n"] if isinstance(row, dict) else row[0]
+    return cert_no(created_at, n)
 
 
 def _unique_long_code(conn: Connection, lab: dict, serial_no: int, suffix: str, created_at) -> str:
