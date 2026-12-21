@@ -20,7 +20,28 @@ ATTRIBUTES = {
     "heated": ("Heated", "ht"),
 }
 
-_BASE_OK = re.compile(r"^[A-Za-z0-9_-]{1,12}$")
+_BASE_OK = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 _-]{0,19}$")
+
+# The codes the lab starts with besides the four main ones (the admin can edit them in Administration -> Codes).
+DEFAULT_SAVED_CODES = [
+    "AMY", "BlueZap", "CAT", "CRISO", "CHAL", "CIT", "Colorless App", "CZ", "EME", "Glass", "GOMD", "IOLite", "Mac", "Mojo",
+    "Mono", "Moon", "Opal", "Pearl", "Periodot", "QZ", "R1", "R10", "R11", "R12", "R13", "R14", "R15", "R16", "R17", "R18",
+    "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "Red Coral", "RG", "RGG", "RGS", "Ruby", "Ruby Glassfill", "SAPP", "Final",
+    "Topaz", "Tourmaline", "Turk", "White Coral", "Yellow Sap", "ZIR",
+]
+
+
+def default_report_type(base: str) -> str:
+    """The report type a code usually means: R1..R18 are Rudraksh faces, the main codes have their own, the rest are gemstones."""
+    b = str(base or "").strip()
+    if b.upper() in MAIN_CODES:
+        return MAIN_CODES[b.upper()]
+    return "RD" if re.fullmatch(r"R\d{1,2}", b, re.I) else "GS"
+
+
+def long_code_suffix(base: str) -> str:
+    """Letters and digits only, upper case, for the long certificate code (no spaces or dashes)."""
+    return re.sub(r"[^A-Za-z0-9]", "", str(base or "")).upper()
 
 
 def is_valid_base(v) -> bool:

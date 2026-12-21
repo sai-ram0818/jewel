@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { api, apiUrl, qs } from '../../lib/api.js';
-import { Empty, Loading } from '../../components/Common.jsx';
+import { Empty, Loading, StatusPill } from '../../components/Common.jsx';
 import { useToast } from '../../components/Toasts.jsx';
 import { useLab } from '../../layouts/DashboardLayout.jsx';
 import Devices from '../../components/Devices.jsx';
@@ -77,38 +78,68 @@ function Authenticator() {
   );
 }
 
-const MY_PAGE = 8;
+const PAGE = 8;
 
-function MyCertificates({ userId }) {
+/* What was issued: certificates and reception documents. Staff see their own; admins can look at everyone or one person. */
+function IssuedWork({ me }) {
+  const isAdmin = me.role === 'admin';
+  const [who, setWho] = useState(isAdmin ? 'all' : String(me.id));
+  const [users, setUsers] = useState([]);
+  useEffect(() => { if (isAdmin) api('/api/admin/users').then((r) => setUsers(r.items), () => {}); }, [isAdmin]);
+  const filter = who === 'all' ? {} : { created_by: who };
+  return (
+    <>
+      {isAdmin && (
+        <div className="card" style={{ marginBottom: 16 }}>
+          <label className="f-label" htmlFor="ac-who">Show work issued by</label>
+          <select id="ac-who" className="f-select" value={who} onChange={(e) => setWho(e.target.value)}>
+            <option value="all">Everyone</option>
+            <option value={String(me.id)}>Me ({me.display_name || me.username})</option>
+            {users.filter((u) => u.id !== me.id).map((u) => <option key={u.id} value={String(u.id)}>{u.display_name || u.username} ({u.role})</option>)}
+          </select>
+        </div>
+      )}
+      <Pages key={'c' + who} title="Certificates" url="/api/certificates" filter={filter} showWho={who === 'all'}
+        empty="No certificates issued yet." head={['Certificate', 'Code', 'Customer', 'Status']}
+        row={(c, showWho) => (<>
+          <td className="mono">{c.cert_no}</td><td className="mono">{c.item_code || '—'}</td><td>{c.customer.name}</td>
+          <td><StatusPill status={c.status} /></td>
+          {showWho && <td>{c.created_by_name || '—'}</td>}
+          <td className="actions">{c.status === 'finished' ? <a className="linkish" href={apiUrl(`/api/certificates/${c.id}/card.pdf?download=1`)}>PDF</a> : '—'}</td></>)} />
+      <Pages key={'d' + who} title="Reception documents" url="/api/documents" filter={{ ...filter, status: 'all' }} showWho={who === 'all'}
+        empty="No reception documents yet." head={['No.', 'Customer', 'Items', 'Delivery']}
+        row={(d, showWho) => (<>
+          <td className="mono">{d.number}</td><td>{d.customer_name}</td><td className="mono">{d.items}</td><td className="mono">{d.delivery_date_display || '—'}</td>
+          {showWho && <td>{d.created_by_name || '—'}</td>}
+          <td className="actions"><a className="linkish" href={apiUrl(`/api/documents/${d.id}/receipt.pdf`)} target="_blank" rel="noopener noreferrer">Receipt</a></td></>)} />
+    </>
+  );
+}
+
+function Pages({ title, url, filter, head, row, empty, showWho }) {
   const [page, setPage] = useState(1);
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
+  const key = JSON.stringify(filter);
   const load = useCallback(async (p) => {
     setData(null); setError(null);
-    try { setData(await api('/api/certificates' + qs({ created_by: userId, page: p, page_size: MY_PAGE }))); } catch (e) { setError(e); }
-  }, [userId]);
+    try { setData(await api(url + qs({ ...JSON.parse(key), page: p, page_size: PAGE }))); } catch (e) { setError(e); }
+  }, [url, key]);
   useEffect(() => { load(page); }, [page, load]);
-  const pages = data ? Math.max(1, Math.ceil(data.total / MY_PAGE)) : 1;
+  const pages = data ? Math.max(1, Math.ceil(data.total / PAGE)) : 1;
   return (
     <div className="card" style={{ marginTop: 16 }}>
-      <div className="card-head"><h3>Your certificates</h3><span className="count">{data ? data.total + ' created by you' : '…'}</span></div>
-      {error ? <Empty title="Could not load your certificates" note={error.message} />
+      <div className="card-head"><h3>{title}</h3><span className="count">{data ? data.total : '…'}</span></div>
+      {error ? <Empty title={`Could not load ${title.toLowerCase()}`} note={error.message} />
         : !data ? <Loading />
-        : !data.items.length ? <Empty title="Nothing yet" note="Certificates you create will be listed here." />
+        : !data.items.length ? <Empty title="Nothing yet" note={empty} />
         : (
           <div className="table-scroll"><table className="table">
-            <thead><tr><th>Certificate</th><th>Code</th><th>Customer</th><th>Status</th><th /></tr></thead>
-            <tbody>{data.items.map((c) => (
-              <tr key={c.id}>
-                <td className="mono">{c.cert_no}</td><td className="mono">{c.item_code || '—'}</td><td>{c.customer.name}</td>
-                <td>{c.status === 'finished' ? 'Finished' : 'Not finished'}</td>
-                <td className="actions">{c.status === 'finished'
-                  ? <a className="linkish" href={apiUrl(`/api/certificates/${c.id}/pdf`)} target="_blank" rel="noopener noreferrer">PDF</a> : '—'}</td>
-              </tr>
-            ))}</tbody>
+            <thead><tr>{head.map((h) => <th key={h}>{h}</th>)}{showWho && <th>Issued by</th>}<th /></tr></thead>
+            <tbody>{data.items.map((x) => <tr key={x.id}>{row(x, showWho)}</tr>)}</tbody>
           </table></div>
         )}
-      <div className="pager" style={{ marginTop: 12, display: 'flex', gap: 8, alignItems: 'center' }}>
+      <div style={{ marginTop: 12, display: 'flex', gap: 8, alignItems: 'center' }}>
         <button className="btn-mini" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</button>
         <span className="f-hint">Page {page} of {pages}</span>
         <button className="btn-mini" disabled={page >= pages} onClick={() => setPage(page + 1)}>Next</button>
@@ -117,13 +148,12 @@ function MyCertificates({ userId }) {
   );
 }
 
-export default function Account() {
+function ProfileTab() {
   const toast = useToast();
   const { me, setMe } = useLab();
   const [name, setName] = useState(me.display_name || '');
-  const [cur, setCur] = useState('');
-  const [pw, setPw] = useState('');
-
+  const [email, setEmail] = useState('');
+  useEffect(() => { api('/api/store/me').then((r) => setEmail((r.me && r.me.email) || ''), () => {}); }, []);
   async function saveName() {
     try {
       const res = await api('/api/me', { display_name: name }, 'PATCH');
@@ -131,39 +161,104 @@ export default function Account() {
       toast('Name saved.', 'success');
     } catch (e) { toast(e.message, 'error'); }
   }
-  async function savePw() {
+  return (
+    <>
+      <div className="card"><div className="card-head"><h3>Your profile</h3><span className="pill pill-gold">{me.role}</span></div>
+        <div className="form-grid">
+          <div><label className="f-label" htmlFor="acName">Display name</label>
+            <input className="f-input" id="acName" value={name} onChange={(e) => setName(e.target.value)} /></div>
+          <div><label className="f-label">Username</label><input className="f-input" value={me.username} readOnly /></div>
+          {email && <div className="full"><label className="f-label">Sign-in email</label><input className="f-input" value={email} readOnly /></div>}
+        </div>
+        <button className="btn-mini gold" style={{ marginTop: 12 }} onClick={saveName}>Save name</button>
+      </div>
+      <div className="page-head" style={{ marginTop: 24 }}><h2>{me.role === 'admin' ? 'Everything issued' : 'Issued by you'}</h2></div>
+      <IssuedWork me={me} />
+    </>
+  );
+}
+
+function PasswordCard() {
+  const toast = useToast();
+  const [st, setSt] = useState(null);
+  const [cur, setCur] = useState('');
+  const [pw, setPw] = useState('');
+  const [again, setAgain] = useState('');
+  useEffect(() => { api('/api/store/auth/password').then(setSt, () => setSt({ hasPassword: false, error: true })); }, []);
+  async function save() {
+    if (pw !== again) { toast('The two new passwords do not match.', 'error'); return; }
     try {
-      await api('/api/me', { current_password: cur, password: pw }, 'PATCH');
-      setCur(''); setPw('');
-      toast('Password changed.', 'success');
+      await api('/api/store/auth/password', { current_password: cur, new_password: pw });
+      setCur(''); setPw(''); setAgain('');
+      toast('Password changed. Your other devices were signed out.', 'success');
     } catch (e) { toast(e.message, 'error'); }
   }
   return (
-    <>
-    <div className="grid-2">
-      <div className="card"><div className="card-head"><h3>Your details</h3></div>
-        <label className="f-label" htmlFor="acName">Display name</label>
-        <input className="f-input" id="acName" value={name} onChange={(e) => setName(e.target.value)} />
-        <p className="f-hint">Username <strong>{me.username}</strong> · role {me.role}</p>
-        <button className="btn-mini gold" style={{ marginTop: 12 }} onClick={saveName}>Save name</button>
-      </div>
-      <div className="card"><div className="card-head"><h3>Change password</h3></div>
-        <form autoComplete="off" onSubmit={(e) => { e.preventDefault(); savePw(); }}>
+    <div className="card"><div className="card-head"><h3>Password</h3></div>
+      {!st ? <Loading /> : !st.hasPassword ? (
+        <p className="f-hint">Your account signs in with a code sent to your email, so there is no password to change.</p>
+      ) : (
+        <form autoComplete="off" onSubmit={(e) => { e.preventDefault(); save(); }}>
           <label className="f-label" htmlFor="acCur">Current password</label>
           <input className="f-input" type="password" id="acCur" autoComplete="current-password" value={cur} onChange={(e) => setCur(e.target.value)} />
           <label className="f-label" htmlFor="acNew" style={{ marginTop: 12 }}>New password</label>
           <input className="f-input" type="password" id="acNew" autoComplete="new-password" placeholder="At least 8 characters" value={pw} onChange={(e) => setPw(e.target.value)} />
-          <button className="btn-mini gold" type="submit" style={{ marginTop: 12 }}>Change password</button>
+          <label className="f-label" htmlFor="acAgain" style={{ marginTop: 12 }}>New password again</label>
+          <input className="f-input" type="password" id="acAgain" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} />
+          <button className="btn-mini gold" type="submit" style={{ marginTop: 12 }} disabled={!cur || !pw || !again}>Change password</button>
         </form>
+      )}
+    </div>
+  );
+}
+
+function SecurityTab() {
+  const [email, setEmail] = useState('');
+  useEffect(() => { api('/api/store/me').then((r) => setEmail((r.me && r.me.email) || ''), () => {}); }, []);
+  return (
+    <>
+      <div className="card"><div className="card-head"><h3>Email</h3></div>
+        <p style={{ margin: 0 }}><strong>{email || '—'}</strong></p>
+        <p className="f-hint">This is the address your sign-in codes are sent to. To change it, ask another administrator to update your staff account.</p>
       </div>
-    </div>
-    <div className="card" style={{ marginTop: 16 }}>
-      <div className="card-head"><h3>Signed-in devices</h3>
+      <div style={{ height: 16 }} />
+      <PasswordCard />
+      <Authenticator />
+    </>
+  );
+}
+
+function DevicesTab({ me }) {
+  return (
+    <>
+      <div className="card"><div className="card-head"><h3>Your logged-in devices</h3>
         <span className="muted">Each device stays signed in until you sign it out</span></div>
-      <Devices />
-    </div>
-    <Authenticator />
-    <MyCertificates userId={me.id} />
+        <Devices />
+      </div>
+      {me.role === 'admin' && (
+        <div className="card" style={{ marginTop: 16 }}><div className="card-head"><h3>Every staff member's devices</h3>
+          <span className="muted">Remove a device to sign it out straight away</span></div>
+          <Devices everyone />
+        </div>
+      )}
+    </>
+  );
+}
+
+const TABS = [['profile', 'Profile'], ['security', 'Security'], ['devices', 'Logged devices']];
+
+export default function Account() {
+  const { me } = useLab();
+  const [sp, setSp] = useSearchParams();
+  const tab = TABS.some((x) => x[0] === sp.get('tab')) ? sp.get('tab') : 'profile';
+  return (
+    <>
+      <div className="tabs">
+        {TABS.map(([k, label]) => <button key={k} aria-selected={String(tab === k)} onClick={() => setSp(k === 'profile' ? {} : { tab: k }, { replace: true })}>{label}</button>)}
+      </div>
+      {tab === 'profile' && <ProfileTab />}
+      {tab === 'security' && <SecurityTab />}
+      {tab === 'devices' && <DevicesTab me={me} />}
     </>
   );
 }

@@ -9,6 +9,7 @@ import { Empty, Loading, Pager, StatusPill } from '../../components/Common.jsx';
 import { useDash, useLab } from '../../layouts/DashboardLayout.jsx';
 import { priceMap } from '../../lib/prices.js';
 import CertificateWindow from './CertificateWindow.jsx';
+import VerifyTab from './VerifyTab.jsx';
 
 const PAGE_SIZE = 8;
 const TYPES = ['GS', 'LD', 'JD', 'RD'];
@@ -55,12 +56,50 @@ function cell(c, key, open) {
   }
 }
 
+/* Customer dropdown: opens on click with the latest customers, narrows as you type, and shows an arrow. */
+function CustomerPicker({ picked, onPick }) {
+  const [q, setQ] = useState('');
+  const [items, setItems] = useState(null);
+  const [open, setOpen] = useState(false);
+  const boxRef = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const t = setTimeout(async () => {
+      try { setItems((await api('/api/customers?page_size=40&q=' + encodeURIComponent(q.trim()))).items); } catch (e) { setItems([]); }
+    }, q ? 200 : 0);
+    return () => clearTimeout(t);
+  }, [q, open]);
+  useEffect(() => {
+    const off = (e) => { if (boxRef.current && !boxRef.current.contains(e.target)) setOpen(false); };
+    document.addEventListener('mousedown', off);
+    return () => document.removeEventListener('mousedown', off);
+  }, []);
+  return (
+    <div className="combo" ref={boxRef}>
+      <input className="f-input" aria-label="Customer" role="combobox" aria-expanded={String(open)} placeholder="Choose a customer, or type a name or phone"
+        autoComplete="off" autoFocus value={picked && !open ? `${picked.name} · ${picked.phone}` : q}
+        onFocus={() => { setOpen(true); if (picked) setQ(''); }} onClick={() => setOpen(true)}
+        onChange={(e) => { setQ(e.target.value); onPick(null); setOpen(true); }} />
+      <span className="combo-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></svg></span>
+      {open && (
+        <div className="combo-pop cust-pop" role="listbox">
+          {!items ? <div className="empty">Loading customers…</div>
+            : !items.length ? <div className="empty">No customer found. Add one from Customers first.</div>
+            : items.map((c) => (
+              <button type="button" role="option" key={c.id} onMouseDown={(e) => { e.preventDefault(); onPick(c); setQ(''); setOpen(false); }}>
+                <span className="ava">{initials(c.name)}</span><span><strong>{c.name}</strong><small style={{ display: 'block' }}>{c.phone}</small></span>
+              </button>
+            ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function NewCertificate({ close }) {
   const toast = useToast();
   const nav = useNavigate();
   const { refreshLabCounts } = useDash();
-  const [q, setQ] = useState('');
-  const [hits, setHits] = useState(null);
   const [picked, setPicked] = useState(null);
   const [type, setType] = useState('JD');
   const [weight, setWeight] = useState('');
@@ -81,8 +120,8 @@ function NewCertificate({ close }) {
   const picks = (k) => (e) => setAttrs((a) => (e.target.checked ? [...a, k] : a.filter((x) => x !== k)));
   function chooseBase(code) {
     setBase(code);
-    const m = codes && codes.main.find((x) => x.code === code);
-    if (m) setType(m.report_type);
+    const m = codes && [...codes.main, ...codes.saved].find((x) => x.code === code);
+    if (m) setType(m.report_type);   // main codes fix the type; the others suggest one you can change
   }
   // Same rule as the server: BASE@COLOUR@attrs, empty parts dropped from the right.
   const preview = (() => {
@@ -92,16 +131,8 @@ function NewCertificate({ close }) {
     return ab ? `${base}@${col}@${ab}` : col ? `${base}@${col}` : base;
   })();
 
-  useEffect(() => {
-    if (!q.trim() || (picked && q === picked.name)) { setHits(null); return undefined; }
-    const t = setTimeout(async () => {
-      try { setHits((await api('/api/customers/lookup?q=' + encodeURIComponent(q.trim()))).items); } catch (e) { setHits([]); }
-    }, 220);
-    return () => clearTimeout(t);
-  }, [q, picked]);
-
   async function save() {
-    if (!picked) return;
+    if (!picked || !base) return;
     setBusy(true);
     try {
       const res = await api('/api/certificates', { customer_id: picked.id, report_type: type, weight_g: weight, amount, description: desc, base_code: base, colour, attributes: attrs });
@@ -118,29 +149,23 @@ function NewCertificate({ close }) {
         <button className="btn-mini gold" disabled={!picked || !base || busy} onClick={save}>Create certificate</button></>}>
       <div className="form-grid">
         <div className="full"><label className="f-label">Customer</label>
-          <input className="f-input" aria-label="Customer" placeholder="Search name or phone" autoComplete="off" autoFocus value={q} onChange={(e) => setQ(e.target.value)} />
-          {hits && (
-            <div className="cust-list">
-              {hits.length ? hits.map((c) => (
-                <button type="button" key={c.id} onClick={() => { setPicked(c); setQ(c.name); setHits(null); }}>
-                  <span className="ava">{initials(c.name)}</span><span><strong>{c.name}</strong><small>{c.phone}</small></span>
-                </button>
-              )) : <div className="empty">No customer found. Add one from Customers first.</div>}
-            </div>
-          )}
-          <p className="f-hint">{picked ? 'Chosen: ' + picked.name : 'No customer chosen yet.'}</p>
+          <CustomerPicker picked={picked} onPick={setPicked} />
+          {!picked && <p className="f-hint">Required. Open the list and choose one.</p>}
         </div>
-        <div className="full"><label className="f-label">Code</label>
-          <div className="chips" role="group" aria-label="Code">
-            {codes && [...codes.main.map((m) => m.code), ...codes.saved].map((c) => (
-              <button type="button" key={c} className="chip sm" aria-selected={String(base === c)} onClick={() => chooseBase(c)}>{c}</button>
-            ))}
-          </div>
-          {!codes && <p className="f-hint">Loading codes…</p>}
-        </div>
+        <div><label className="f-label" htmlFor="nc-code">Code</label>
+          <select id="nc-code" className="f-select" value={base} onChange={(e) => chooseBase(e.target.value)} disabled={!codes}>
+            <option value="">{codes ? 'Choose a code' : 'Loading codes…'}</option>
+            {codes && <optgroup label="Main codes">{codes.main.map((m) => <option key={m.code} value={m.code}>{m.code}</option>)}</optgroup>}
+            {codes && codes.saved.length > 0 && <optgroup label="Other codes">{codes.saved.map((m) => <option key={m.code} value={m.code}>{m.code}</option>)}</optgroup>}
+          </select></div>
+        <div><label className="f-label">Report type</label>
+          <select className="f-select" value={type} onChange={(e) => setType(e.target.value)}>
+            <option value="JD">Jewellery (JD)</option><option value="GS">Gemstone (GS)</option>
+            <option value="LD">Loose Diamond (LD)</option><option value="RD">Rudraksh (RD)</option>
+          </select></div>
         <div><label className="f-label">Colour <span className="f-hint">(optional)</span></label>
           <input className="f-input" placeholder="e.g. E-F" value={colour} onChange={(e) => setColour(e.target.value)} maxLength={20} /></div>
-        <div className="full"><label className="f-label">Attributes</label>
+        <div className="full"><label className="f-label">Attributes <span className="f-hint">(optional)</span></label>
           <div className="chips" role="group" aria-label="Attributes">
             {codes && codes.attributes.map((a) => (
               <label key={a.key} className="f-hint" style={{ display: 'inline-flex', gap: 6, alignItems: 'center', marginRight: 14 }}>
@@ -151,15 +176,10 @@ function NewCertificate({ close }) {
         </div>
         <div className="full"><label className="f-label">Certificate code</label>
           <div className="mono-code" aria-live="polite">{preview || 'Choose a code'}</div></div>
-        <div><label className="f-label">Report type</label>
-          <select className="f-select" value={type} onChange={(e) => setType(e.target.value)}>
-            <option value="JD">Jewellery (JD)</option><option value="GS">Gemstone (GS)</option>
-            <option value="LD">Loose Diamond (LD)</option><option value="RD">Rudraksh (RD)</option>
-          </select></div>
         <div><label className="f-label">Weight (g)</label><input className="f-input" inputMode="decimal" value={weight} onChange={(e) => setWeight(e.target.value)} /></div>
         <div><label className="f-label">Amount (Rs.)</label><input className="f-input" inputMode="decimal" placeholder="0.00" value={amount} onChange={(e) => { setAmount(e.target.value.replace(/[^0-9.]/g, '')); setTouched(true); }} />
           <p className="f-hint">Starts at the price list. Type over it to charge something else.</p></div>
-        <div className="full"><label className="f-label">Item description</label>
+        <div className="full"><label className="f-label">Item description <span className="f-hint">(optional)</span></label>
           <input className="f-input" placeholder="e.g. Necklace" value={desc} onChange={(e) => setDesc(e.target.value)} /></div>
       </div>
     </ModalFrame>
@@ -189,7 +209,7 @@ function ColCheck({ c, cols, toggle }) {
   return <input type="checkbox" checked={on} disabled={c.always} onChange={(e) => { setOn(e.target.checked); toggle(c.key, e.target.checked); }} />;
 }
 
-export default function Certificates() {
+function CertificateList() {
   const nav = useNavigate();
   const [sp, setSp] = useSearchParams();
   const f = filtersFrom(sp);
@@ -392,3 +412,17 @@ export default function Certificates() {
 }
 
 function FragmentCell({ children }) { return children; }
+
+export default function Certificates() {
+  const [sp, setSp] = useSearchParams();
+  const verify = sp.get('tab') === 'verify';
+  return (
+    <>
+      <div className="tabs">
+        <button aria-selected={String(!verify)} onClick={() => setSp({}, { replace: true })}>All certificates</button>
+        <button aria-selected={String(verify)} onClick={() => setSp({ tab: 'verify' }, { replace: true })}>Verify</button>
+      </div>
+      {verify ? <VerifyTab /> : <CertificateList />}
+    </>
+  );
+}

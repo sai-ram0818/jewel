@@ -21,7 +21,7 @@ from .config import ALLOWED_ORIGINS, PUBLIC_BASE_URL
 from .errors import HttpError
 from .routers import (admin, billing, certificates, customers, documents, lab, maintenance, photos, public, reception,
                       printing, showcase, store, tools)
-from .services.labs import ensure_lab_columns
+from .services.labs import ensure_lab_columns, seed_saved_codes
 from .services.printing import ensure_tables as ensure_print_tables
 from .services.reception_certs import ensure_columns as ensure_reception_cert_columns
 from .store_db import init_store
@@ -41,6 +41,7 @@ async def _cleanup_sessions() -> None:
 async def lifespan(_app: FastAPI):
     await asyncio.to_thread(init_store, store_db)  # create store tables in Neon, seed admins
     await asyncio.to_thread(ensure_lab_columns)
+    await asyncio.to_thread(seed_saved_codes)
     await asyncio.to_thread(ensure_reception_cert_columns)
     await asyncio.to_thread(ensure_print_tables)
     task = asyncio.create_task(_cleanup_sessions())

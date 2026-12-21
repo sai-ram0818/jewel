@@ -5,7 +5,7 @@ import { useToast } from '../../components/Toasts.jsx';
 
 /* A QR scan types the card's web address (https://site/cert/09J...). Reduce it to the certificate number;
    plain codes (certificate no, long code, alpax, short code, document number) pass through unchanged. */
-function extractCode(raw) {
+export function extractCode(raw) {
   const t = String(raw || '').trim();
   if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(t) && !/^www\./i.test(t)) return t;
   try {

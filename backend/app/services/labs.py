@@ -89,3 +89,17 @@ def member_badge_image(lab: dict | None) -> bytes | None:
     b = member_badge(lab)
     found = filestore.get(b["key"]) if b and b["key"] else None
     return found[0] if found else None
+
+
+def seed_saved_codes() -> None:  # noqa: C901
+    """Give each lab the starting list of certificate codes once. A marker row stops it coming back
+    after an admin edits or empties the list."""
+    from ..lib.item_codes import DEFAULT_SAVED_CODES
+    for lab in db.all_("SELECT id FROM labs"):
+        if db.one("SELECT 1 FROM lookup_values WHERE lab_id = %s AND kind = 'saved_code_seeded'", [lab["id"]]):
+            continue
+        with db.tx() as conn:
+            for i, code in enumerate(DEFAULT_SAVED_CODES, start=1):
+                conn.execute("INSERT INTO lookup_values (lab_id, kind, value, sort_order) VALUES (%s,'saved_code',%s,%s) ON CONFLICT (lab_id, kind, value) DO NOTHING",
+                             [lab["id"], code, i])
+            conn.execute("INSERT INTO lookup_values (lab_id, kind, value, sort_order) VALUES (%s,'saved_code_seeded','1',0) ON CONFLICT (lab_id, kind, value) DO NOTHING", [lab["id"]])

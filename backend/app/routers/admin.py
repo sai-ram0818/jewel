@@ -149,7 +149,7 @@ def remove_member_badge(user: dict = Depends(require_admin)):
 @router.get("/lookups")
 def lookups(user: dict = Depends(require_admin)):
     by_kind: dict[str, list] = {}
-    for r in db.all_("SELECT * FROM lookup_values WHERE lab_id = %s ORDER BY kind, sort_order, value", [user["lab_id"]]):
+    for r in db.all_("SELECT * FROM lookup_values WHERE lab_id = %s AND kind <> 'saved_code_seeded' ORDER BY kind, sort_order, value", [user["lab_id"]]):
         by_kind.setdefault(r["kind"], []).append(r)
     by_kind.setdefault("saved_code", [])  # so admins can add saved certificate codes before any exist
     return {"kinds": by_kind}
@@ -163,7 +163,7 @@ def put_lookups(kind: str, b: dict = Depends(body), user: dict = Depends(require
         from ..lib.item_codes import MAIN_CODES, is_valid_base
         bad = [v for v in values if not is_valid_base(v) or v.upper() in MAIN_CODES]
         if bad:
-            raise bad_request(f"Saved codes use 1-12 letters, digits, - or _, and cannot repeat ART, DIA, GEM or RDR: {', '.join(bad[:3])}")
+            raise bad_request(f"Saved codes use 1-20 letters, digits, spaces, - or _, and cannot repeat ART, DIA, GEM or RDR: {', '.join(bad[:3])}")
     with db.tx() as conn:
         conn.execute("DELETE FROM lookup_values WHERE lab_id = %s AND kind = %s", [user["lab_id"], kind])
         for i, v in enumerate(values, start=1):

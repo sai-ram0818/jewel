@@ -24,7 +24,7 @@ from ..errors import bad_request, conflict, not_found
 from ..lib.dates import format_date_time, ist_to_utc
 from ..lib.description import DEFAULT_COMMENT, BuildError, build_description
 from ..lib.billing import to_money
-from ..lib.item_codes import ATTRIBUTES, MAIN_CODES, ItemCodeError, build_item_code, clean_colour, normalize_base
+from ..lib.item_codes import ATTRIBUTES, MAIN_CODES, ItemCodeError, build_item_code, clean_colour, default_report_type, long_code_suffix, normalize_base
 from ..lib.numbers import FilterError, parse_numbers_filter
 from ..lib.util import nil_if_empty, num_or_null, pagination, s, truthy
 from ..pdf.certificate import render_certificate_pdf, render_many
@@ -169,7 +169,7 @@ def saved_codes(lab_id: int) -> list[str]:
 def certificate_codes(user: dict = Depends(require_auth)):
     return {
         "main": [{"code": c, "report_type": rt} for c, rt in MAIN_CODES.items()],
-        "saved": saved_codes(user["lab_id"]),
+        "saved": [{"code": c, "report_type": default_report_type(c)} for c in saved_codes(user["lab_id"])],
         "attributes": [{"key": k, "label": lbl, "abbr": ab} for k, (lbl, ab) in ATTRIBUTES.items()],
     }
 
@@ -211,7 +211,7 @@ def create_standalone(b: dict = Depends(body), user: dict = Depends(require_auth
             item_code = build_item_code(base, colour, attributes)
         except ItemCodeError as e:
             raise bad_request(str(e))
-        code_suffix = base.upper()
+        code_suffix = long_code_suffix(base)
     [serial_no] = next_counter_block(lab["id"], "certificate_serial", 1)
     with db.tx() as conn:
         cert = create_certificate(conn, lab, {

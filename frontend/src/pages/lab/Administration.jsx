@@ -387,7 +387,7 @@ function CodesTab() {
           <tbody>{data.attributes.map((a) => <tr key={a.key}><td>{a.label}</td><td className="mono">{a.abbr}</td></tr>)}</tbody></table>
       </div>
       <div className="card" style={{ marginTop: 16 }}><div className="card-head"><h3>Saved codes</h3></div>
-        <p className="f-hint">Extra codes staff can pick when creating a certificate. One per line, 1 to 12 letters, digits, - or _.</p>
+        <p className="f-hint">Extra codes staff can pick when creating a certificate. One per line, 1 to 20 letters, digits, spaces, - or _.</p>
         <ListBox kind="saved_code" initial={(lk.data.kinds.saved_code || []).map((r) => r.value).join('\n')} />
       </div>
     </>
