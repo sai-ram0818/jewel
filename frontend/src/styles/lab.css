@@ -92,9 +92,11 @@ a.btn-mini, a.side-link, .lab .brand { text-decoration: none; }
 .spark .bar strong { font-size: 11px; font-weight: 700; color: var(--muted); }
 
 .quick-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 22px; }
-.cert-box { display: grid; gap: 10px; }
-.cert-box form { display: flex; gap: 8px; }
-.cert-box .f-input { flex: 1; }
+.cert-box { display: grid; gap: 14px; }
+.cert-box form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 8px; align-items: center; }
+.cert-box form .f-label { grid-column: 1 / -1; margin: 0; }
+.cert-box .f-input { width: 100%; min-width: 0; }
+.cert-box .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* ---------- certificate / customer detail cards ---------- */
 .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }

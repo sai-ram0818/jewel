@@ -142,14 +142,18 @@ export default function LabOverview() {
           <div className="cert-box">
             <CertBox act="print" gold label="Print certificate" placeholder="Certificate ID, short code or alpax" />
             <CertBox act="last" label="Print last n" placeholder="How many recent certificates, e.g. 10" />
-            <button className="btn-mini" type="button" onClick={() => modal.open(({ close }) => <SettingsModal close={close} onSaved={() => {}} />, { size: 'wide' })}>Print configuration</button>
+            <div className="btn-row">
+              <button className="btn-mini" type="button" onClick={() => modal.open(({ close }) => <SettingsModal close={close} onSaved={() => {}} />, { size: 'wide' })}>Print configuration</button>
+            </div>
           </div>
         </div>
         <div className="card"><div className="card-head"><h3>Customers</h3></div>
           <div className="cert-box">
-            <button className="btn-mini gold" type="button" onClick={() => newCustomer('', null)}>Add customer</button>
-            <Link className="btn-mini" to="/dashboard/clients">All customers</Link>
-            <Link className="btn-mini" to="/dashboard/account">User profile</Link>
+            <div className="btn-row">
+              <button className="btn-mini gold" type="button" onClick={() => newCustomer('', null)}>Add customer</button>
+              <Link className="btn-mini" to="/dashboard/clients">All customers</Link>
+              <Link className="btn-mini" to="/dashboard/account">User profile</Link>
+            </div>
           </div>
         </div>
         <div className="card"><div className="card-head"><h3>Plan</h3></div>
