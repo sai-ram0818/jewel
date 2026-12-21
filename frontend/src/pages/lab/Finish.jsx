@@ -196,6 +196,8 @@ function FinishForm({ data }) {
   });
   const [busy, setBusy] = useState('');
   const [warnings, setWarnings] = useState(null);
+  const [finishError, setFinishError] = useState('');
+  const feedbackRef = useRef(null);
   const [result, setResult] = useState(null);
   const fileRef = useRef(null);
   const setPhoto = (p) => { setPhotoState(p); setPhotoV(Date.now()); };
@@ -228,14 +230,27 @@ function FinishForm({ data }) {
     try { await api('/api/certificates/' + c.id, fields(), 'PATCH'); toast('Draft saved.', 'success'); } catch (e) { toast(e.message, 'error'); }
     setBusy('');
   }
+  const showFeedback = () => setTimeout(() => feedbackRef.current && feedbackRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60);
   async function finish(force) {
+    setFinishError('');
+    if (String(f.description || '').trim().length < 10) {
+      setWarnings(null);
+      setFinishError('The description needs at least 10 characters. Type it, or use the description builder below and press its wand button.');
+      showFeedback();
+      return;
+    }
     setBusy('finish');
     try {
       const res = await api(`/api/certificates/${c.id}/finish`, force ? { ...fields(), force: true } : fields());
-      if (res.needs_confirmation) { setWarnings(res.warnings); }
-      else { setWarnings(null); setResult(res); refreshLabCounts(); }
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    } catch (e) { toast(e.message, 'error'); }
+      if (res.needs_confirmation) { setWarnings(res.warnings); showFeedback(); }
+      else if (res.ok) { setWarnings(null); setResult(res); refreshLabCounts(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+      else { setFinishError('The certificate could not be finished. Please try again.'); showFeedback(); }
+    } catch (e) {
+      const msg = e && e.message ? e.message : 'Something went wrong.';
+      setFinishError(/failed to fetch|networkerror|load failed/i.test(msg) ? 'Could not reach the server. Check the internet connection and try again.' : msg);
+      toast(msg, 'error');
+      showFeedback();
+    }
     setBusy('');
   }
   async function whatsapp() {
@@ -273,14 +288,6 @@ function FinishForm({ data }) {
         <div className="page-actions"><StatusPill status={c.status} /><Link className="btn-mini" to="/dashboard/certs">Back to list</Link></div>
       </div>
 
-      {warnings && (
-        <div className="warn-box">Some fields are empty:<ul>{warnings.map((w) => <li key={w}>{w}</li>)}</ul>
-          <div style={{ marginTop: 10, display: 'flex', gap: 8 }}>
-            <button className="btn-mini" onClick={() => setWarnings(null)}>Go back and fill them</button>
-            <button className="btn-mini gold" disabled={busy === 'finish'} onClick={() => finish(true)}>Finish anyway</button>
-          </div>
-        </div>
-      )}
       {result && (
         <div className="finish-result">
           <h3>Certificate Finished!</h3>
@@ -350,11 +357,22 @@ function FinishForm({ data }) {
               </div>
               <div><label className="f-label">Report format</label><Combo values={sug.report_format || ['CC', 'A4']} value={f.report_format} onChange={sf('report_format')} /></div>
             </div>
+            <div ref={feedbackRef}>
+              {finishError && <div className="warn-box" role="alert" style={{ marginTop: 14 }}><strong>Could not finish.</strong> {finishError}</div>}
+              {warnings && (
+                <div className="warn-box" role="alert" style={{ marginTop: 14 }}>Some fields are empty:<ul>{warnings.map((w) => <li key={w}>{w}</li>)}</ul>
+                  <div style={{ marginTop: 10, display: 'flex', gap: 8 }}>
+                    <button className="btn-mini" onClick={() => setWarnings(null)}>Go back and fill them</button>
+                    <button className="btn-mini gold" disabled={busy === 'finish'} onClick={() => finish(true)}>Finish anyway</button>
+                  </div>
+                </div>
+              )}
+            </div>
             <div style={{ display: 'flex', gap: 8, marginTop: 18, flexWrap: 'wrap' }}>
               <button className="btn-mini" disabled={busy === 'draft'} onClick={draft}>Save draft</button>
               <span style={{ flex: 1 }} />
               {me.role === 'admin' && <button className="btn-mini danger" onClick={remove}>Delete</button>}
-              <button className="btn-mini gold" disabled={busy === 'finish'} onClick={() => finish(false)}>Finish certificate</button>
+              <button className="btn-mini gold" disabled={busy === 'finish'} onClick={() => finish(false)}>{busy === 'finish' ? 'Finishing…' : 'Finish certificate'}</button>
             </div>
           </div>
 
