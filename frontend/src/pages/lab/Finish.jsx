@@ -195,6 +195,9 @@ function FinishForm({ data }) {
     metal: b0.metal || '', item: b0.item || '', polish: b0.polish || '', weight_g: wt3(b0.weight_g), pcs: b0.pcs != null ? String(b0.pcs) : '',
     stone: b0.stone || '', gem_count: b0.gem_count != null ? String(b0.gem_count) : '', colored_count: b0.colored_count != null ? String(b0.colored_count) : '', ct_wt: num(b0.ct_wt),
   });
+  // Values typed when the certificate was created are shown as plain text, not asked for again; "Change" reopens the box.
+  const had = useRef({ amount: c.amount != null && c.amount !== '', weight: b0.weight_g != null && b0.weight_g !== '' }).current;
+  const [reopen, setReopen] = useState({ amount: false, weight: false });
   const [busy, setBusy] = useState('');
   const [warnings, setWarnings] = useState(null);
   const [finishError, setFinishError] = useState('');
@@ -356,7 +359,10 @@ function FinishForm({ data }) {
                 <input className="f-input" placeholder="https://… (blank = this certificate's e-copy page)" value={f.qr_url} onChange={inF('qr_url')} />
                 <p className="f-hint">The QR code on the printed card and PDFs opens this link. Save the draft to see it update.</p>
               </div>
-              <div><label className="f-label">Amount (Rs.)</label><input className="f-input" inputMode="decimal" placeholder="0.00" value={f.amount} onChange={(e) => sf('amount')(e.target.value.replace(/[^0-9.]/g, ''))} /></div>
+              <div><label className="f-label">Amount (Rs.)</label>
+                {had.amount && !reopen.amount
+                  ? <p className="entered">Rs. {f.amount} <button type="button" className="linkish" onClick={() => setReopen((r) => ({ ...r, amount: true }))}>Change</button></p>
+                  : <input className="f-input" inputMode="decimal" placeholder="0.00" value={f.amount} onChange={(e) => sf('amount')(e.target.value.replace(/[^0-9.]/g, ''))} />}</div>
               <div><label className="f-label">Report format</label><Combo values={sug.report_format || ['CC', 'A4']} value={f.report_format} onChange={sf('report_format')} /></div>
             </div>
             <div ref={feedbackRef}>
@@ -383,7 +389,10 @@ function FinishForm({ data }) {
               <div><label className="f-label">Metal</label><select className="f-select" value={b.metal} onChange={inB('metal')}><Opts values={['', ...METALS]} /></select></div>
               <div><label className="f-label">Item</label><Combo values={sug.item_description || []} value={b.item} onChange={(v) => setB((s) => ({ ...s, item: v }))} /></div>
               <div><label className="f-label">Polish (if)</label><select className="f-select" value={b.polish} onChange={inB('polish')}><Opts values={POLISH} /></select></div>
-              <div><label className="f-label">Gross weight (g)</label><input className="f-input" inputMode="decimal" value={b.weight_g} onChange={inB('weight_g')} onBlur={() => setB((s) => ({ ...s, weight_g: wt3(s.weight_g) }))} /></div>
+              <div><label className="f-label">Gross weight (g)</label>
+                {had.weight && !reopen.weight
+                  ? <p className="entered">{b.weight_g} g <button type="button" className="linkish" onClick={() => setReopen((r) => ({ ...r, weight: true }))}>Change</button></p>
+                  : <input className="f-input" inputMode="decimal" value={b.weight_g} onChange={inB('weight_g')} onBlur={() => setB((s) => ({ ...s, weight_g: wt3(s.weight_g) }))} />}</div>
               <div><label className="f-label">Stone pieces count</label><input className="f-input" inputMode="numeric" value={b.pcs} onChange={inB('pcs')} /></div>
               <div><label className="f-label">Stone *</label><select className="f-select" value={b.stone} onChange={inB('stone')}><Opts values={['', ...STONES]} /></select></div>
               <div><label className="f-label">Gemstones count</label><input className="f-input" inputMode="numeric" value={b.gem_count} onChange={inB('gem_count')} /></div>

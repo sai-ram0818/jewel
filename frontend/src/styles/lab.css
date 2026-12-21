@@ -198,3 +198,4 @@ body.lab-auth { min-height: 100dvh; display: grid; place-items: center; padding:
 
 /* The certificate number is a button; strip the browser's grey box so only the text shows. */
 .table button.row-link { background: none !important; border: 0 !important; box-shadow: none !important; padding: 0; margin: 0; font: inherit; cursor: pointer; text-align: left; }
+.entered { margin: 6px 0 0; font-weight: 600; min-height: 40px; display: flex; align-items: center; gap: 10px; }
