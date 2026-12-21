@@ -65,7 +65,6 @@ export default function CertificateWindow({ id, close, onChanged }) {
                 <dt>Status</dt><dd><StatusPill status={c.status} /></dd>
                 <dt>Customer</dt><dd>{c.customer.name} · {c.customer.phone}</dd>
                 <dt>Weight</dt><dd>{c.weight_g !== null && c.weight_g !== undefined ? num(c.weight_g) + ' g' : '—'}</dd>
-                <dt>Amount</dt><dd>{c.amount != null ? 'Rs. ' + Number(c.amount).toFixed(2) : 'Not set (price list applies)'}</dd>
                 {c.item_code && (<><dt>Code</dt><dd className="mono">{c.item_code}</dd></>)}
                 {c.shape_cut && (<><dt>Shape / cut</dt><dd>{c.shape_cut}</dd></>)}
                 {c.color && (<><dt>Colour</dt><dd>{c.color}</dd></>)}

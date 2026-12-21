@@ -110,14 +110,13 @@ export default function Overview() {
         <div className="card-head"><h3>Latest documents</h3><button className="link-btn" type="button" onClick={() => navigate('/dashboard/reception')}>Open reception &rarr;</button></div>
         {data.recentDocs.length ? (
           <div className="table-wrap"><table className="table">
-            <thead><tr><th>No.</th><th>Customer</th><th>Type</th><th>Status</th><th>Amount</th><th>Opened</th></tr></thead>
+            <thead><tr><th>No.</th><th>Customer</th><th>Type</th><th>Status</th><th>Opened</th></tr></thead>
             <tbody>{data.recentDocs.map((d) => (
               <tr key={d.id}>
                 <td className="mono">#{d.doc_no}</td>
                 <td>{d.customer_name}<span className="sub">{fmtPhone(d.customer_phone) || '-'}</span></td>
                 <td>{DOC_LABEL[d.doc_type] || d.doc_type}</td>
                 <td><StatusPill d={d} /></td>
-                <td className="mono">{inr.format(d.total_amount || 0)}</td>
                 <td>{ago(d.created_at)}<span className="sub">{d.delivery_date ? 'Due ' + fmtDay(d.delivery_date) : 'No date set'}</span></td>
               </tr>
             ))}</tbody>

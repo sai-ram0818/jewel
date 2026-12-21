@@ -364,10 +364,6 @@ function FinishForm({ data }) {
                 <input className="f-input" placeholder="https://… (blank = this certificate's e-copy page)" value={f.qr_url} onChange={inF('qr_url')} />
                 <p className="f-hint">The QR code on the printed card and PDFs opens this link. Save the draft to see it update.</p>
               </div>
-              <div><label className="f-label">Amount (Rs.)</label>
-                {had.amount && !reopen.amount
-                  ? <p className="entered">Rs. {f.amount} <button type="button" className="linkish" onClick={() => setReopen((r) => ({ ...r, amount: true }))}>Change</button></p>
-                  : <input className="f-input" inputMode="decimal" placeholder="0.00" value={f.amount} onChange={(e) => sf('amount')(e.target.value.replace(/[^0-9.]/g, ''))} />}</div>
               <div><label className="f-label">Report format</label><Combo values={sug.report_format || ['CC', 'A4']} value={f.report_format} onChange={sf('report_format')} /></div>
             </div>
             <div ref={feedbackRef}>

@@ -155,7 +155,7 @@ function DocumentForm({ existing, init, close, onSaved, reopen }) {
         <div className="full"><label className="f-label" htmlFor={`${uid}-7`}>Grading request / comments</label><textarea id={`${uid}-7`} className="f-area" value={s.comments} onChange={inp('comments')} /></div>
       </div>
       <div className="items-head"><h4>Items</h4><span className="f-hint">A certificate is started for every line with a description.</span></div>
-      <div className="item-cols-label lab-line-head"><span>Report</span><span>Description</span><span>Weight</span><span>Ct wt</span><span>Pcs</span><span>Metal</span><span>Style</span><span>Amount (Rs.)</span><span /></div>
+      <div className="item-cols-label lab-line-head"><span>Report</span><span>Description</span><span>Weight</span><span>Ct wt</span><span>Pcs</span><span>Metal</span><span>Style</span><span /></div>
       <div>
         {s.lines.map((l, i) => (
           <div className="item-row lab-line" key={l.key}>
@@ -168,7 +168,6 @@ function DocumentForm({ existing, init, close, onSaved, reopen }) {
             <label className="ll"><span className="ll-t">Pcs</span><input className="f-input" aria-label="Pieces" inputMode="numeric" placeholder="Pcs" value={l.pcs} onChange={(e) => setLine(i, 'pcs', e.target.value)} /></label>
             <Combo values={lk.metal} value={l.metal} onChange={(v) => setLine(i, 'metal', v)} placeholder="Metal" aria-label="Metal" />
             <label className="ll"><span className="ll-t">Style</span><input className="f-input" aria-label="Style number" placeholder="Style" value={l.style} onChange={(e) => setLine(i, 'style', e.target.value)} /></label>
-            <label className="ll"><span className="ll-t">Amount (Rs.)</span><input className="f-input" aria-label="Amount in rupees" inputMode="decimal" placeholder="0.00" value={l.amount} onChange={(e) => setS((p) => ({ ...p, lines: p.lines.map((x, j) => (j === i ? { ...x, amount: e.target.value.replace(/[^0-9.]/g, ''), amountTouched: true } : x)) }))} /></label>
             <button className="del" type="button" aria-label="Remove line" onClick={() => delLine(i)}><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12" /></svg></button>
           </div>
         ))}

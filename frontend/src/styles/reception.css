@@ -35,7 +35,7 @@
 .rc-inactive-count:empty { display: none; }
 
 /* -------- KPIs -------- */
-.rc-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-bottom: 22px; }
+.rc-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-bottom: 22px; }
 .rc-kpi {
   padding: 16px 18px;
   background: var(--surface);

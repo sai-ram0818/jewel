@@ -70,8 +70,7 @@ function printDoc(d) {
   const c = d.customer;
   const rows = d.items.map((it) => `<tr>
     <td>${esc(it.name)}${it.category || it.purity ? `<br><small style="color:#666">${esc([it.category, it.purity].filter(Boolean).join(' · '))}</small>` : ''}</td>
-    <td>${it.weight_g || ''}</td><td>${it.qty}</td>
-    <td class="right">${inr.format(it.amount * it.qty)}</td></tr>`).join('');
+    <td>${it.weight_g || ''}</td><td>${it.qty}</td></tr>`).join('');
   let area = document.getElementById('printArea');
   if (!area) { area = document.createElement('div'); area.id = 'printArea'; document.body.appendChild(area); }
   area.innerHTML = `<h1 style="font-family:Georgia,serif">IGI</h1>
@@ -83,12 +82,11 @@ function printDoc(d) {
     <div style="padding:12px;border:1px solid #ccc;margin-bottom:16px">
       <strong>${esc(c.name)}</strong><br>${esc([fmtPhone(c.phone), c.email].filter(Boolean).join(' · '))}
     </div>
-    <table><thead><tr><th>Item</th><th>Wt (g)</th><th>Qty</th><th class="right">Amount</th></tr></thead>
+    <table><thead><tr><th>Item</th><th>Wt (g)</th><th>Qty</th></tr></thead>
       <tbody>${rows}</tbody>
-      <tfoot><tr><th colspan="3" class="right">Total</th><th class="right">${inr.format(d.total_amount)}</th></tr></tfoot>
     </table>
     ${d.notes ? `<p style="margin-top:16px"><strong>Notes:</strong> ${esc(d.notes)}</p>` : ''}
-    <p style="margin-top:32px;color:#666;font-size:12px">Please retain this receipt until collection. All weights and amounts are indicative at the time of receipt.</p>`;
+    <p style="margin-top:32px;color:#666;font-size:12px">Please retain this receipt until collection. All weights are indicative at the time of receipt.</p>`;
   window.print();
 }
 
@@ -382,22 +380,19 @@ function Detail({ id, close, reload, openEdit }) {
           <div className="detail-section">
             <h4>Items ({d.items.length})</h4>
             <table className="items-table">
-              <thead><tr><th>Item</th><th>Wt</th><th>Qty</th><th>Rate</th><th>Amount</th></tr></thead>
+              <thead><tr><th>Item</th><th>Wt</th><th>Qty</th></tr></thead>
               <tbody>{d.items.map((it) => (
                 <tr key={it.id}>
                   <td className="it-name">{it.name}<small>{[it.category, it.purity, it.hallmark_no && 'HUID ' + it.hallmark_no].filter(Boolean).join(' · ')}</small></td>
                   <td>{it.weight_g ? (Math.round(it.weight_g * 100) / 100) + ' g' : '-'}</td>
                   <td>{numFmt.format(it.qty || 1)}</td>
-                  <td>{inr.format(it.amount || 0)}</td>
-                  <td>{inr.format((it.amount || 0) * (it.qty || 1))}</td>
                 </tr>
               ))}</tbody>
-              <tfoot><tr><td colSpan="2">Total</td><td>{numFmt.format(d.pieces)}</td><td /><td>{inr.format(d.total_amount || 0)}</td></tr></tfoot>
+              <tfoot><tr><td colSpan="2">Total</td><td>{numFmt.format(d.pieces)}</td></tr></tfoot>
             </table>
             <div className="totals">
               <div><span className="muted">Total weight</span><span>{Math.round(d.total_weight_g * 1000) / 1000} g</span></div>
               <div><span className="muted">Pieces</span><span>{numFmt.format(d.pieces)}</span></div>
-              <div className="big"><span>Total amount</span><span>{inr.format(d.total_amount || 0)}</span></div>
             </div>
             {d.notes && <div className="detail-section" style={{ marginTop: 20 }}><h4>Notes</h4><p style={{ margin: 0, color: 'var(--muted)', lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>{d.notes}</p></div>}
           </div>
@@ -545,8 +540,7 @@ export default function Reception() {
           <RcKpi label="Pending today" value={numFmt.format(s.pending)} icon="clock" />
           <RcKpi label="Delivered today" value={numFmt.format(s.deliveredToday)} icon="check" em />
           <RcKpi label="Pieces out today" value={numFmt.format(s.piecesOut)} icon="gemPlain" />
-          <RcKpi label="Value handed over" value={inr.format(s.valueOut || 0)} icon="rupee" em />
-        </> : [0, 1, 2, 3].map((i) => <div key={i} className="rc-kpi sk-card" style={{ height: 76 }} />)}
+        </> : [0, 1, 2].map((i) => <div key={i} className="rc-kpi sk-card" style={{ height: 76 }} />)}
       </div>
 
       <div className="card rc-main">
@@ -583,7 +577,7 @@ export default function Reception() {
                   <tr key={d.id}>
                     <td><span className="doc-no">{d.doc_no}<small>{TYPE_LABEL[d.doc_type] || d.doc_type}</small></span></td>
                     <td><div className="cust-cell"><span className="cust-ava">{initials(d.customer_name)}</span><div className="cust">{d.customer_name}<small>{sub}</small></div></div></td>
-                    <td className="items-cell">{numFmt.format(d.item_count || 0)}<small>{w ? w + ' · ' : ''}{inr.format(d.total_amount || 0)}</small></td>
+                    <td className="items-cell">{numFmt.format(d.item_count || 0)}<small>{w}</small></td>
                     <td><DelivCell d={d} /></td>
                     <td><span className={`badge ${d.status}`}>{d.status}</span><br /><small style={{ color: 'var(--faint)', fontSize: 11, fontWeight: 500 }}>{when}</small></td>
                     <td><div className="row-actions">

@@ -195,8 +195,6 @@ function NewCertificate({ close }) {
         <div className="full"><label className="f-label">Certificate code</label>
           <div className="mono-code" aria-live="polite">{preview || 'Choose a code'}</div></div>
         <div><label className="f-label">Weight (g)</label><input className="f-input" inputMode="decimal" value={weight} onChange={(e) => setWeight(e.target.value)} /></div>
-        <div><label className="f-label">Amount (Rs.)</label><input className="f-input" inputMode="decimal" placeholder="0.00" value={amount} onChange={(e) => { setAmount(e.target.value.replace(/[^0-9.]/g, '')); setTouched(true); }} />
-          <p className="f-hint">Starts at the price list. Type over it to charge something else.</p></div>
         <div className="full"><label className="f-label">Item description <span className="f-hint">(optional)</span></label>
           <input className="f-input" placeholder="e.g. Necklace" value={desc} onChange={(e) => setDesc(e.target.value)} /></div>
       </div>
