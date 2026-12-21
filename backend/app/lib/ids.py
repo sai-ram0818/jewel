@@ -6,13 +6,14 @@ import secrets
 from .dates import to_ist
 
 ALPAX_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+CERT_SEQ_START = 10100
 
 
 def cert_no(created_at=None, seq: int = 1) -> str:
-    """90J + a 5 digit running number + YYMM, e.g. 90J00001 + 2612 = 90J000012612 (December 2026).
+    """09J + a 5 digit running number (from 10100) + YY, e.g. 09J10100 + 26 = 09J1010026 (2026).
     The running number goes up by one for every certificate (the caller supplies the next one)."""
     p = to_ist(created_at)
-    return f"90J{int(seq):05d}{p.year % 100:02d}{p.month:02d}"
+    return f"09J{max(int(seq), CERT_SEQ_START):05d}{p.year % 100:02d}"
 
 
 def long_code(lab_code: str, serial_no: int, suffix: str = "ART", created_at=None, random4: int | None = None) -> str:

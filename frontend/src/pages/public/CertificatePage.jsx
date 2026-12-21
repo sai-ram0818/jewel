@@ -36,14 +36,18 @@ const pdfUrl = (p, kind, preview, extra) => {
 
 /* "PDF Report" (the full certificate) and "PDF Only" (the wallet card). */
 function PdfButtons({ p, kind, setKind, embed, preview }) {
-  const one = (k, label, solid) => (embed
-    ? <button type="button" className={`ps-btn${solid ? '' : ' ps-btn-outline'}`} aria-pressed={kind === k} onClick={() => setKind(k)}>{label}</button>
-    : <a className={`ps-btn${solid ? '' : ' ps-btn-outline'}`} href={pdfUrl(p, k, preview)} target="_blank" rel="noopener noreferrer">{label}</a>);
+  // Selected button is solid; on a phone (links, nothing selected) "PDF Report" is the solid one.
+  const one = (k, label) => {
+    const cls = `ps-btn${(embed ? kind === k : k === 'report') ? '' : ' ps-btn-outline'}`;
+    return embed
+      ? <button type="button" className={cls} aria-pressed={kind === k} onClick={() => setKind(k)}>{label}</button>
+      : <a className={cls} href={pdfUrl(p, k, preview)} target="_blank" rel="noopener noreferrer">{label}</a>;
+  };
   return (
     <div className="ps-actions">
-      {one('report', 'PDF Report', kind === 'report')}
+      {one('report', 'PDF Report')}
       <div className="ps-actions-row">
-        {one('card', 'PDF Only', kind === 'card')}
+        {one('card', 'PDF Only')}
         <span className="ps-help">Print &amp; Download in ••• Menu</span>
       </div>
     </div>
@@ -82,10 +86,10 @@ function ScanLoader({ onDone }) {
     return () => clearTimeout(t);
   }, [onDone]);
   return (
-    <div className="ps-loader" role="status" aria-live="polite" aria-label="Loading">
-      <img src="/img/IGI_logo_transparent-logo.png" alt="" width="72" height="72" />
-      <span className="ps-loader-bar" aria-hidden="true"><i /></span>
-      <p>Loading…</p>
+    <div className="ps-cloudscreen" role="status" aria-live="polite" aria-label="Loading">
+      <svg className="ps-cloud c1" viewBox="0 0 64 40" aria-hidden="true"><path d="M16 38a12 12 0 0 1-1.5-23.9A15 15 0 0 1 43.6 11 13 13 0 0 1 50 38z" /></svg>
+      <svg className="ps-cloud c2" viewBox="0 0 64 40" aria-hidden="true"><path d="M16 38a12 12 0 0 1-1.5-23.9A15 15 0 0 1 43.6 11 13 13 0 0 1 50 38z" /></svg>
+      <svg className="ps-cloud c3" viewBox="0 0 64 40" aria-hidden="true"><path d="M16 38a12 12 0 0 1-1.5-23.9A15 15 0 0 1 43.6 11 13 13 0 0 1 50 38z" /></svg>
     </div>
   );
 }
@@ -163,6 +167,8 @@ export default function CertificatePage() {
             </span>
           )}
         </div>
+
+        <PdfButtons p={p} kind={kind} setKind={setKind} embed={embed} preview={preview} />
 
         {embed
           ? <PdfViewer p={p} kind={kind} preview={preview} />

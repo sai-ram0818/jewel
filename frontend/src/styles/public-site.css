@@ -233,3 +233,12 @@ html body.cert-public { background: #fff; color: #222; }
 .cert-page .ps-nav-piece img{width:56px;height:56px;object-fit:cover;border-radius:8px;flex:none}
 .cert-page .ps-nav-piece b{display:block;font-size:14px}
 .cert-page .ps-nav-piece small{display:block;font-size:12px;color:#5b6168;word-break:break-all}
+
+/* Scan loading screen: just drifting clouds, nothing else. */
+.ps-cloudscreen{position:fixed;inset:0;z-index:1000;overflow:hidden;background:linear-gradient(#e8f1fb,#fff);animation:ps-loader-in .18s ease-out}
+.ps-cloud{position:absolute;left:0;fill:#fff;filter:drop-shadow(0 4px 10px rgba(80,120,170,.25));animation:ps-cloud-drift linear infinite}
+.ps-cloud.c1{top:24%;width:150px;animation-duration:5s}
+.ps-cloud.c2{top:46%;width:230px;animation-duration:7s;animation-delay:-3s}
+.ps-cloud.c3{top:66%;width:110px;animation-duration:4s;animation-delay:-1.5s}
+@keyframes ps-cloud-drift{from{transform:translateX(-260px)}to{transform:translateX(100vw)}}
+@media (prefers-reduced-motion:reduce){.ps-cloud{animation:none;left:40%}}
