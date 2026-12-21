@@ -9,6 +9,7 @@ import { useToast } from '../../components/Toasts.jsx';
 import { useModal } from '../../components/Modal.jsx';
 import { SettingsModal } from './PrintPage.jsx';
 import { useCustomerModals } from './Clients.jsx';
+import { LabClientsPanel, LabIntakePanel, LabInvoicesPanel, LabPhotosPanel, LabToolsPanels } from './DashPanels.jsx';
 import { useLab } from '../../layouts/DashboardLayout.jsx';
 
 export function LabKpi({ label, value, icon, children }) {
@@ -182,6 +183,13 @@ export default function LabOverview() {
           </table></div>
         ) : <Empty title="No certificates yet" note="Create one from Reception or with + New certificate." />}
       </div>
+      <div className="grid-2" style={{ marginTop: 16 }}>
+        <LabClientsPanel />
+        <LabIntakePanel />
+        <LabPhotosPanel />
+        <LabInvoicesPanel />
+      </div>
+      <LabToolsPanels />
     </>
   );
 }

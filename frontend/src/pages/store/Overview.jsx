@@ -3,6 +3,7 @@ import { useDash } from '../../layouts/DashboardLayout.jsx';
 import { ago, fmtCompactINR, fmtDay, fmtPhone, inr, numFmt } from '../../lib/format.js';
 import { EmptyState } from '../../components/Common.jsx';
 import { Kpi } from './shared.jsx';
+import { StoreCustomersPanel, StoreMediaPanels } from './DashPanels.jsx';
 
 const DOC_LABEL = { receipt: 'Receipt', invoice: 'Invoice', estimate: 'Estimate', repair: 'Repair', order: 'Order' };
 const RATES = [['24K', 'Gold 24K', '#E8C46A'], ['22K', 'Gold 22K', '#D4A944'], ['18K', 'Gold 18K', '#B07D1F'], ['Silver', 'Silver', '#A8B0B8']];
@@ -123,6 +124,8 @@ export default function Overview() {
           </table></div>
         ) : <EmptyState title="No documents yet" text="Open the reception desk to take in the first piece." />}
       </div>
+      <StoreMediaPanels />
+      <StoreCustomersPanel />
     </>
   );
 }

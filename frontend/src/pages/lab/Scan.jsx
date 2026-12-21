@@ -16,7 +16,7 @@ function extractCode(raw) {
   } catch (e) { return t; }
 }
 
-export default function Scan() {
+export default function Scan({ embedded }) {
   const [code, setCode] = useState('');
   const ref = useRef(null);
   const nav = useNavigate();
@@ -75,7 +75,7 @@ export default function Scan() {
     <div className="card verify-wrap">
       <div className="card-head"><h3>Scan or type a code</h3></div>
       <form onSubmit={submit} style={{ display: 'flex', gap: 8 }}>
-        <input ref={ref} className="f-input" aria-label="Scanned code" placeholder="Certificate no, long code, alpax or document number" autoFocus value={code} onChange={(e) => setCode(e.target.value)} />
+        <input ref={ref} className="f-input" aria-label="Scanned code" placeholder="Certificate no, long code, alpax or document number" autoFocus={!embedded} value={code} onChange={(e) => setCode(e.target.value)} />
         <button className="btn-mini gold" type="submit">Open</button>
         {canCamera && <button className="btn-mini" type="button" onClick={cam ? stopCamera : startCamera}>{cam ? 'Stop camera' : 'Camera'}</button>}
       </form>

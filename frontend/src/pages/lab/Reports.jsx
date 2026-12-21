@@ -6,7 +6,7 @@ import { TYPE_LABEL } from '../../lib/format.js';
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 /* Certificates made, by year then month; by type; top customers. */
-function Summary() {
+export function Summary() {
   const [d, setD] = useState(null);
   const [err, setErr] = useState(null);
   const [open, setOpen] = useState({});
