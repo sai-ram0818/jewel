@@ -483,7 +483,7 @@ def description_build(b: dict = Depends(body), user: dict = Depends(require_auth
     try:
         out = build_description(inputs, b.get("current") or {})
     except BuildError as e:
-        raise bad_request(str(e))
+        raise bad_request(str(e), {"missing": getattr(e, "missing", [])})
     if b.get("certificate_id"):
         db.execute("UPDATE certificates SET builder_state = %s, updated_at = now() WHERE id = %s AND lab_id = %s",
                    [json.dumps(inputs), int(num_or_null(b.get("certificate_id")) or 0), user["lab_id"]])

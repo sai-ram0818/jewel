@@ -84,15 +84,21 @@ def build_description(inp: dict | None = None, current: dict | None = None) -> d
     colored_count = count_of(_pick(inp, "colored_count", "coloredCount"))
     ct_wt = _s(_pick(inp, "ct_wt", "carat_weight", "ctWt"))
 
-    if not item:
-        raise BuildError("Missing Item")
     w = _num(weight)
+    missing = []
+    if not item:
+        missing.append("Item")
     if not weight or w is None or not w > 0:
-        raise BuildError("Missing Weight")
+        missing.append("Gross weight (g)")
     if pcs <= 0:
-        raise BuildError("Missing Pieces")
+        missing.append("Stone pieces count")
     if not stone:
-        raise BuildError("Missing Stone")
+        missing.append("Stone")
+    if missing:
+        err = BuildError("The magic wand needs these boxes in the Description builder: " + ", ".join(missing)
+                         + ". Fill them in and press the wand again.")
+        err.missing = missing
+        raise err
 
     head = phrase_item(item, metal)
     polish_clause = f", {polish}" if polish else ""

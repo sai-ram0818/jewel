@@ -198,6 +198,7 @@ function FinishForm({ data }) {
   // Values typed when the certificate was created are shown as plain text, not asked for again; "Change" reopens the box.
   const had = useRef({ amount: c.amount != null && c.amount !== '', weight: b0.weight_g != null && b0.weight_g !== '' }).current;
   const [reopen, setReopen] = useState({ amount: false, weight: false });
+  const [wandMissing, setWandMissing] = useState(null);
   const [busy, setBusy] = useState('');
   const [warnings, setWarnings] = useState(null);
   const [finishError, setFinishError] = useState('');
@@ -221,12 +222,16 @@ function FinishForm({ data }) {
 
   async function wand() {
     setBusy('wand');
+    setWandMissing(null);
     try {
       const out = await api('/api/description/build', { certificate_id: c.id, inputs: { ...b, weight_g: wt3(b.weight_g) }, current: { shape_cut: f.shape_cut, comments: f.comments, total_est_weight: f.total_est_weight } });
       setF((s) => ({ ...s, description: out.description, shape_cut: out.shape_cut || s.shape_cut, total_est_weight: out.total_est_weight || s.total_est_weight, comments: out.comments }));
       setB((x) => ({ ...x, weight_g: wt3(x.weight_g) }));
       toast('Description built.', 'success');
-    } catch (e) { toast(e.message, 'error'); }
+    } catch (e) {
+      const miss = e.data && e.data.details && e.data.details.missing;
+      if (miss && miss.length) setWandMissing(miss); else toast(e.message, 'error');
+    }
     setBusy('');
   }
   async function draft() {
@@ -399,6 +404,13 @@ function FinishForm({ data }) {
               <div><label className="f-label">Coloured stones count</label><input className="f-input" inputMode="numeric" value={b.colored_count} onChange={inB('colored_count')} /></div>
               <div><label className="f-label">Carat weight</label><input className="f-input" inputMode="decimal" value={b.ct_wt} onChange={inB('ct_wt')} /></div>
             </div>
+            {wandMissing && (
+              <div className="warn-box" role="alert" style={{ marginTop: 14 }}>
+                <strong>The magic wand cannot build the description yet.</strong> Please fill in:
+                <ul>{wandMissing.map((m) => <li key={m}>{m}</li>)}</ul>
+                Then press the wand again.
+              </div>
+            )}
             <button className="btn-mini wand" style={{ marginTop: 14 }} disabled={busy === 'wand'} onClick={wand}>✦ Magic wand</button>
           </div>
         </div>

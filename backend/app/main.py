@@ -84,8 +84,10 @@ async def unique_violation(_req: Request, err: psycopg.errors.UniqueViolation):
 
 @app.exception_handler(Exception)
 async def server_error(_req: Request, err: Exception):
-    print("api error:", repr(err))
-    return JSONResponse({"error": "Something went wrong on our side"}, status_code=500)
+    import uuid
+    ref = uuid.uuid4().hex[:8].upper()
+    print(f"api error [{ref}] {_req.method} {_req.url.path}:", repr(err))
+    return JSONResponse({"error": "Something went wrong on our side", "ref": ref}, status_code=500)
 
 
 # -------------------------------------------------------------------- routes
