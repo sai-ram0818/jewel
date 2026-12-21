@@ -6,6 +6,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import '../styles/public-site.css';
+import cardStory from '../image/card-story.jpg';
+import cardHA from '../image/card-hearts-arrows.jpg';
+import cardVideo from '../image/card-video.jpg';
+import card4C from '../image/card-4cs.jpg';
+
+const CardPhoto = ({ src }) => <img src={src} alt="" className="ps-slide-img" />;
 
 /* ------------------------------------------------------------------ menu */
 const NAV = [
@@ -409,10 +415,10 @@ function EduCards({ lab, certificate, photoUrl }) {
   const [openKey, setOpenKey] = useState(null);
   const [at, setAt] = useState(0);
   const cards = [
-    { key: 'story', title: 'Story of your diamond', art: slides[0].node },
-    { key: 'ha', title: 'Hearts & Arrows', art: <HAArt /> },
-    { key: 'video', title: 'Learn with Video', art: <span className="ps-play" aria-hidden="true">▶</span> },
-    { key: '4c', title: "The 4C's", art: <FourCArt values={certificate ? fourCValues(certificate) : {}} /> },
+    { key: 'story', title: 'Story of your diamond', art: <CardPhoto src={cardStory} /> },
+    { key: 'ha', title: 'Hearts & Arrows', art: <CardPhoto src={cardHA} /> },
+    { key: 'video', title: 'Learn with Video', art: <><CardPhoto src={cardVideo} /><span className="ps-play" aria-hidden="true">▶</span></> },
+    { key: '4c', title: "The 4C's", art: <CardPhoto src={card4C} /> },
   ];
   const close = () => setOpenKey(null);
   const move = (d) => setAt((i) => (i + d + slides.length) % slides.length);
