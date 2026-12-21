@@ -155,9 +155,7 @@ export default function CertificatePage() {
       <main className="ps-cert">
         {/* Scanning any QR code (card, certificate PDF, full report) lands here. */}
         <div className="ps-status">
-          {p.status === 'finished'
-            ? <span className="cp-genuine">✓ Genuine report{p.issued_on ? ` · issued ${p.issued_on}` : ''}</span>
-            : <span className="cp-genuine draft">Draft preview · not issued yet</span>}
+          {p.status !== 'finished' && <span className="cp-genuine draft">Draft preview · not issued yet</span>}
           {p.lab.member_badge && (
             <span className="cp-member">
               {p.lab.member_badge.url && <img src={apiUrl(p.lab.member_badge.url)} alt="" />}
