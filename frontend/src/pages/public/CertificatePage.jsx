@@ -182,25 +182,6 @@ export default function CertificatePage() {
           </div>
         )}
 
-        {/* The same facts as plain text, for anyone who finds the PDF small on a phone. */}
-        <details className="cp-card cp-details">
-          <summary>Read the details as text</summary>
-          <div className="body">
-            {p.photo_url && <img className="ps-piece ps-piece-lg" src={apiUrl(p.photo_url)} alt="Your piece" />}
-            <h2 className="title">{p.description || '—'}</h2>
-            <dl>
-              <Row label="Report No" value={p.cert_no} />
-              <Row label="Shape and Cut" value={p.shape_cut} />
-              <div className="row weight"><dt>Total Est. Wt.</dt><dd>{p.total_est_weight}</dd></div>
-              <Row label="Color" value={p.color} />
-              <Row label="Clarity" value={p.clarity} />
-              <Row label="Comments" value={p.comments} />
-              <Row label="Issued on" value={p.issued_on} />
-              <Row label="Verification code" value={p.long_code} />
-            </dl>
-          </div>
-        </details>
-
         <SiteSections lab={p.lab} certificate={p} photoUrl={p.photo_url ? apiUrl(p.photo_url) : null} />
       </main>
       <SiteFooter lab={p.lab} certNo={p.cert_no} />
