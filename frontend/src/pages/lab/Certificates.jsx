@@ -13,6 +13,7 @@ const TYPES = ['GS', 'LD', 'JD', 'RD'];
 const COLUMNS = [
   { key: 'serial_no', label: 'Short code', on: true },
   { key: 'cert_no', label: 'Certificate', on: true, always: true },
+  { key: 'item_code', label: 'Code', on: true },
   { key: 'alpax_code', label: 'Alpax code', on: false },
   { key: 'customer', label: 'Customer', on: true },
   { key: 'description', label: 'Description', on: true },
@@ -43,6 +44,7 @@ function cell(c, key) {
   switch (key) {
     case 'serial_no': return <td className="mono">{c.serial_no}</td>;
     case 'cert_no': return <td><a className="row-link" href={'/cert/' + encodeURIComponent(c.cert_no) + '?preview=1'} target="_blank" rel="noopener noreferrer" title="Open the e-copy of this card"><span className="mono-code">{c.cert_no}</span><span className="long-code">{c.long_code}</span></a></td>;
+    case 'item_code': return <td className="mono">{c.item_code || '—'}</td>;
     case 'alpax_code': return <td className="mono">{c.alpax_code}</td>;
     case 'customer': return <td><Link className="row-link" to={'/dashboard/certs?customer=' + c.customer.id}>{c.customer.name}</Link></td>;
     case 'description': return <td><div className="desc-cell">{c.description || '—'}</div></td>;
@@ -65,6 +67,25 @@ function NewCertificate({ close }) {
   const [weight, setWeight] = useState('');
   const [desc, setDesc] = useState('');
   const [busy, setBusy] = useState(false);
+  const [codes, setCodes] = useState(null);
+  const [base, setBase] = useState('');
+  const [colour, setColour] = useState('');
+  const [attrs, setAttrs] = useState([]);
+
+  useEffect(() => { api('/api/certificate-codes').then(setCodes, () => setCodes({ main: [], saved: [], attributes: [] })); }, []);
+  const picks = (k) => (e) => setAttrs((a) => (e.target.checked ? [...a, k] : a.filter((x) => x !== k)));
+  function chooseBase(code) {
+    setBase(code);
+    const m = codes && codes.main.find((x) => x.code === code);
+    if (m) setType(m.report_type);
+  }
+  // Same rule as the server: BASE@COLOUR@attrs, empty parts dropped from the right.
+  const preview = (() => {
+    if (!base || !codes) return '';
+    const ab = codes.attributes.filter((a) => attrs.includes(a.key)).map((a) => a.abbr).join(',');
+    const col = colour.replace(/\s+/g, '');
+    return ab ? `${base}@${col}@${ab}` : col ? `${base}@${col}` : base;
+  })();
 
   useEffect(() => {
     if (!q.trim() || (picked && q === picked.name)) { setHits(null); return undefined; }
@@ -78,7 +99,7 @@ function NewCertificate({ close }) {
     if (!picked) return;
     setBusy(true);
     try {
-      const res = await api('/api/certificates', { customer_id: picked.id, report_type: type, weight_g: weight, description: desc });
+      const res = await api('/api/certificates', { customer_id: picked.id, report_type: type, weight_g: weight, description: desc, base_code: base, colour, attributes: attrs });
       close();
       toast(`Certificate ${res.cert_no} created.`, 'success');
       refreshLabCounts();
@@ -89,7 +110,7 @@ function NewCertificate({ close }) {
   return (
     <ModalFrame title="New certificate" sub="Creates a standalone certificate, with no reception document." onClose={close}
       foot={<><button className="btn-mini" onClick={close}>Cancel</button>
-        <button className="btn-mini gold" disabled={!picked || busy} onClick={save}>Create certificate</button></>}>
+        <button className="btn-mini gold" disabled={!picked || !base || busy} onClick={save}>Create certificate</button></>}>
       <div className="form-grid">
         <div className="full"><label className="f-label">Customer</label>
           <input className="f-input" aria-label="Customer" placeholder="Search name or phone" autoComplete="off" autoFocus value={q} onChange={(e) => setQ(e.target.value)} />
@@ -104,6 +125,27 @@ function NewCertificate({ close }) {
           )}
           <p className="f-hint">{picked ? 'Chosen: ' + picked.name : 'No customer chosen yet.'}</p>
         </div>
+        <div className="full"><label className="f-label">Code</label>
+          <div className="chips" role="group" aria-label="Code">
+            {codes && [...codes.main.map((m) => m.code), ...codes.saved].map((c) => (
+              <button type="button" key={c} className="chip sm" aria-selected={String(base === c)} onClick={() => chooseBase(c)}>{c}</button>
+            ))}
+          </div>
+          {!codes && <p className="f-hint">Loading codes…</p>}
+        </div>
+        <div><label className="f-label">Colour <span className="f-hint">(optional)</span></label>
+          <input className="f-input" placeholder="e.g. E-F" value={colour} onChange={(e) => setColour(e.target.value)} maxLength={20} /></div>
+        <div className="full"><label className="f-label">Attributes</label>
+          <div className="chips" role="group" aria-label="Attributes">
+            {codes && codes.attributes.map((a) => (
+              <label key={a.key} className="f-hint" style={{ display: 'inline-flex', gap: 6, alignItems: 'center', marginRight: 14 }}>
+                <input type="checkbox" checked={attrs.includes(a.key)} onChange={picks(a.key)} />{a.label}
+              </label>
+            ))}
+          </div>
+        </div>
+        <div className="full"><label className="f-label">Certificate code</label>
+          <div className="mono-code" aria-live="polite">{preview || 'Choose a code'}</div></div>
         <div><label className="f-label">Report type</label>
           <select className="f-select" value={type} onChange={(e) => setType(e.target.value)}>
             <option value="JD">Jewellery (JD)</option><option value="GS">Gemstone (GS)</option>

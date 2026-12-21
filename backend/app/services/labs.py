@@ -39,7 +39,23 @@ BADGE_MIME = {"image/png": "png", "image/jpeg": "jpg"}  # formats reportlab can 
 def ensure_lab_columns() -> None:
     db.execute("""ALTER TABLE labs ADD COLUMN IF NOT EXISTS member_badge_key text;
                   ALTER TABLE labs ADD COLUMN IF NOT EXISTS member_badge_text text;
-                  ALTER TABLE certificates ADD COLUMN IF NOT EXISTS qr_url text""")
+                  ALTER TABLE certificates ADD COLUMN IF NOT EXISTS qr_url text;
+                  ALTER TABLE certificates ADD COLUMN IF NOT EXISTS item_code text;
+                  ALTER TABLE certificates ADD COLUMN IF NOT EXISTS code_attributes jsonb NOT NULL DEFAULT '[]'::jsonb;
+                  ALTER TABLE photos ADD COLUMN IF NOT EXISTS folder text NOT NULL DEFAULT '';
+                  ALTER TABLE labs ADD COLUMN IF NOT EXISTS maintenance_due date;
+                  CREATE TABLE IF NOT EXISTS vendor_invoices (
+                    id          serial PRIMARY KEY,
+                    lab_id      integer NOT NULL REFERENCES labs(id) ON DELETE CASCADE,
+                    number      text NOT NULL,
+                    kind        text NOT NULL DEFAULT 'invoice' CHECK (kind IN ('invoice','maintenance')),
+                    issued_on   date NOT NULL DEFAULT CURRENT_DATE,
+                    description text,
+                    amount      numeric(12,2) NOT NULL DEFAULT 0,
+                    pdf_key     text,
+                    created_at  timestamptz NOT NULL DEFAULT now(),
+                    UNIQUE (lab_id, number)
+                  )""")
     invalidate_lab()
 
 

@@ -283,8 +283,144 @@ function DevicesTab() {
   );
 }
 
+function StorageTab() {
+  const toast = useToast();
+  const { data, error, load } = useLoad('/api/admin/storage');
+  const [inbox, setInbox] = useState('none');
+  const [deleted, setDeleted] = useState(true);
+  const [dcerts, setDcerts] = useState(true);
+  const [look, setLook] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [n, setN] = useState('10');
+  const [clook, setClook] = useState(null);
+  const [typed, setTyped] = useState('');
+  const args = { inbox, deleted: deleted ? 1 : 0, deleted_certs: dcerts ? 1 : 0 };
+  const changed = () => { setLook(null); };
+
+  async function doLook() {
+    setBusy(true);
+    try { setLook(await api('/api/admin/cleanup/photos' + new URLSearchParams(args).toString().replace(/^/, '?'))); } catch (e) { toast(e.message, 'error'); }
+    setBusy(false);
+  }
+  async function doDelete() {
+    if (!look || !look.photos) return;
+    if (!window.confirm(`Permanently delete ${look.photos} photo(s), freeing about ${look.mb} MB? This cannot be undone.`)) return;
+    setBusy(true);
+    try {
+      const r = await api('/api/admin/cleanup/photos', args);
+      toast(`Deleted ${r.removed} photo(s), freed ${r.mb} MB.`, 'success');
+      setLook(null); load();
+    } catch (e) { toast(e.message, 'error'); }
+    setBusy(false);
+  }
+  async function lookCerts() {
+    try { setClook(await api('/api/admin/cleanup/certificates?count=' + encodeURIComponent(n))); setTyped(''); } catch (e) { toast(e.message, 'error'); }
+  }
+  async function delCerts() {
+    try {
+      const r = await api('/api/admin/cleanup/certificates', { count: n, confirm: typed }, 'POST');
+      toast(`Deleted ${r.removed} certificate(s).`, 'success');
+      setClook(null); setTyped(''); load();
+    } catch (e) { toast(e.message, 'error'); }
+  }
+  if (error) return <Empty title="Could not load storage" note={error.message} />;
+  if (!data) return <Loading />;
+  const pct = Math.min(100, data.used_pct || 0);
+  return (
+    <>
+      <div className="card"><div className="card-head"><h3>Storage</h3><span className="count">{data.database_mb} MB of {data.limit_mb} MB</span></div>
+        <div style={{ height: 10, borderRadius: 5, background: 'rgba(128,128,128,.25)', overflow: 'hidden' }}>
+          <div style={{ width: pct + '%', height: '100%', background: pct > 85 ? '#c0392b' : 'currentColor' }} /></div>
+        <p className="f-hint">{data.used_pct}% of the allowance used. Certificate photos {data.certificate_photos_mb} MB · store photos {data.store_photos_mb} MB ({data.file_count} files).
+          {' '}{data.photos.live} live photos, {data.photos.inbox} waiting in the inbox, {data.photos.deleted} deleted. {data.certificates} certificates.</p>
+      </div>
+      <div className="card" style={{ marginTop: 16 }}><div className="card-head"><h3>Clean up photos</h3></div>
+        <p className="f-hint">Photos on a live certificate are never removed here. Look first to see what would go.</p>
+        <label className="f-label">Unassigned inbox photos to delete</label>
+        <select className="f-select" value={inbox} onChange={(e) => { setInbox(e.target.value); changed(); }}>
+          <option value="none">None</option><option value="oldest">Oldest month</option>
+          <option value="3">Older than 3 months</option><option value="6">Older than 6 months</option>
+        </select>
+        <label className="f-hint" style={{ display: 'block', marginTop: 10 }}><input type="checkbox" checked={deleted} onChange={(e) => { setDeleted(e.target.checked); changed(); }} /> Photos staff already deleted (their files still use space)</label>
+        <label className="f-hint" style={{ display: 'block' }}><input type="checkbox" checked={dcerts} onChange={(e) => { setDcerts(e.target.checked); changed(); }} /> Photos of deleted certificates</label>
+        <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+          <button className="btn-mini" disabled={busy} onClick={doLook}>Look</button>
+          <button className="btn-mini danger" disabled={busy || !look || !look.photos} onClick={doDelete}>Delete photos</button>
+        </div>
+        {look && <p className="f-hint" style={{ marginTop: 10 }}>{look.photos
+          ? `Would delete ${look.photos} photo(s), freeing about ${look.mb} MB. ` + Object.entries(look.by).map(([k, v]) => `${k.replace(/_/g, ' ')}: ${v.photos}`).join(' · ')
+          : 'Nothing to delete with these choices.'}</p>}
+      </div>
+      <div className="card" style={{ marginTop: 16 }}><div className="card-head"><h3>Delete the oldest certificates</h3></div>
+        <p className="f-hint">Only certificates more than 12 months old, up to 100 at a time. They are hidden like the Delete button does and can be restored from the database.</p>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
+          <div><label className="f-label">How many</label><input className="f-input" inputMode="numeric" value={n} onChange={(e) => { setN(e.target.value); setClook(null); }} /></div>
+          <button className="btn-mini" onClick={lookCerts}>Look</button>
+        </div>
+        {clook && (clook.count ? (
+          <div style={{ marginTop: 12 }}>
+            <p className="f-hint">{clook.count} certificate(s), {clook.first} to {clook.last}.</p>
+            <label className="f-label">Type DELETE to confirm</label>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <input className="f-input" value={typed} onChange={(e) => setTyped(e.target.value)} />
+              <button className="btn-mini danger" disabled={typed.trim().toUpperCase() !== 'DELETE'} onClick={delCerts}>Delete certificates</button>
+            </div>
+          </div>
+        ) : <p className="f-hint" style={{ marginTop: 10 }}>No certificates are old enough.</p>)}
+      </div>
+    </>
+  );
+}
+
+function CodesTab() {
+  const { data, error } = useLoad('/api/certificate-codes');
+  const lk = useLoad('/api/admin/lookups');
+  if (error) return <Empty title="Could not load codes" note={error.message} />;
+  if (!data || !lk.data) return <Loading />;
+  return (
+    <>
+      <div className="card"><div className="card-head"><h3>Main codes</h3></div>
+        <table className="table"><thead><tr><th>Code</th><th>Report type</th></tr></thead>
+          <tbody>{data.main.map((m) => <tr key={m.code}><td className="mono">{m.code}</td><td>{m.report_type}</td></tr>)}</tbody></table>
+        <div className="card-head" style={{ marginTop: 18 }}><h3>Attributes</h3></div>
+        <table className="table"><thead><tr><th>Attribute</th><th>Written as</th></tr></thead>
+          <tbody>{data.attributes.map((a) => <tr key={a.key}><td>{a.label}</td><td className="mono">{a.abbr}</td></tr>)}</tbody></table>
+      </div>
+      <div className="card" style={{ marginTop: 16 }}><div className="card-head"><h3>Saved codes</h3></div>
+        <p className="f-hint">Extra codes staff can pick when creating a certificate. One per line, 1 to 12 letters, digits, - or _.</p>
+        <ListBox kind="saved_code" initial={(lk.data.kinds.saved_code || []).map((r) => r.value).join('\n')} />
+      </div>
+    </>
+  );
+}
+
+function InstanceTab() {
+  const { data, error } = useLoad('/api/admin/instance');
+  if (error) return <Empty title="Could not load instance info" note={error.message} />;
+  if (!data) return <Loading />;
+  const rows = [['Environment', data.environment], ['Public address', data.public_url], ['Time zone', data.timezone], ['Database', data.database],
+    ['Python', data.python], ['Server', data.platform], ['Server time', labDateTime(data.server_time)]];
+  return (
+    <div className="card"><div className="card-head"><h3>Instance info</h3></div>
+      <table className="table"><tbody>{rows.map(([k, v]) => <tr key={k}><td>{k}</td><td className="mono">{v}</td></tr>)}</tbody></table>
+      <div className="card-head" style={{ marginTop: 18 }}><h3>Records</h3></div>
+      <table className="table"><tbody>{Object.entries(data.rows).map(([k, v]) => <tr key={k}><td>{k.replace(/_/g, ' ')}</td><td className="mono">{v}</td></tr>)}</tbody></table>
+    </div>
+  );
+}
+
+function DataTab() {
+  return (
+    <div className="card"><div className="card-head"><h3>My data copy</h3></div>
+      <p className="f-hint">Download your customers, certificates, reception documents and their lines as CSV files in one zip. Photos are not included.
+        The file holds real customer details, so keep it somewhere safe.</p>
+      <a className="btn-mini gold" href={apiUrl('/api/admin/export.zip')}>Download data copy</a>
+    </div>
+  );
+}
+
 const TABS = [['users', 'Users', UsersTab], ['devices', 'Devices', DevicesTab], ['activity', 'Sign-in activity', Activity],
-  ['lab', 'Lab settings', LabTab], ['lists', 'Lists', ListsTab], ['comments', 'Comment templates', CommentsTab], ['qr', 'QR codes', QrTab], ['audit', 'Audit log', AuditTab]];
+  ['lab', 'Lab settings', LabTab], ['lists', 'Lists', ListsTab], ['comments', 'Comment templates', CommentsTab], ['qr', 'QR codes', QrTab], ['codes', 'Codes', CodesTab], ['storage', 'Storage', StorageTab], ['instance', 'Instance info', InstanceTab], ['data', 'My data copy', DataTab], ['audit', 'Audit log', AuditTab]];
 
 export default function Administration() {
   const { me } = useLab();

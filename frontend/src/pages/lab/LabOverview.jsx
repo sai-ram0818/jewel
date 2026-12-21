@@ -39,6 +39,19 @@ function CertBox({ act, placeholder, gold }) {
   );
 }
 
+function MaintenanceNotice() {
+  const { me } = useLab();
+  const [m, setM] = useState(null);
+  useEffect(() => { if (me.role === 'admin') api('/api/maintenance').then(setM, () => {}); }, [me.role]);
+  if (!m || (m.state !== 'soon' && m.state !== 'overdue')) return null;
+  return (
+    <div className="card" role="status" style={{ marginBottom: 16, borderColor: m.state === 'overdue' ? '#c0392b' : undefined }}>
+      <strong>{m.state === 'overdue' ? `Maintenance was due ${-m.days_left} day(s) ago.` : `Maintenance is due in ${m.days_left} day(s).`}</strong>
+      {' '}<Link className="linkish" to="/dashboard/billing">Billing</Link>
+    </div>
+  );
+}
+
 export default function LabOverview() {
   const { lab } = useLab();
   const [d, setD] = useState(null);
@@ -50,6 +63,7 @@ export default function LabOverview() {
   const max = Math.max(...d.last_14_days.map((x) => x.count), 1);
   return (
     <>
+      <MaintenanceNotice />
       <div className="quick-row">
         <Link className="btn-mini gold" to="/dashboard/certs?new=1">New certificate</Link>
         <Link className="btn-mini" to="/dashboard/certs">All certificates</Link>

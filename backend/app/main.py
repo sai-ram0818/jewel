@@ -19,7 +19,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from . import db, filestore
 from .config import ALLOWED_ORIGINS, PUBLIC_BASE_URL
 from .errors import HttpError
-from .routers import (admin, billing, certificates, customers, documents, lab, photos, public, reception,
+from .routers import (admin, billing, certificates, customers, documents, lab, maintenance, photos, public, reception,
                       printing, showcase, store, tools)
 from .services.labs import ensure_lab_columns
 from .services.printing import ensure_tables as ensure_print_tables
@@ -88,7 +88,7 @@ async def server_error(_req: Request, err: Exception):
 
 
 # -------------------------------------------------------------------- routes
-for r in (store, reception, showcase, public, lab, customers, documents, certificates, photos, tools, billing, admin, printing):
+for r in (store, reception, showcase, public, lab, customers, documents, certificates, photos, tools, billing, admin, printing, maintenance):
     app.include_router(r.router)
 
 

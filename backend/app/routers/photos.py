@@ -7,6 +7,7 @@ from fastapi.concurrency import run_in_threadpool
 from .. import db
 from ..deps import audit, body, require_auth
 from ..errors import bad_request, not_found
+from ..lib.folders import clean_folder, clean_prefix, ordered_names
 from ..lib.util import num_or_null, s, truthy
 from ..services import photos
 
@@ -18,7 +19,7 @@ def view(p: dict) -> dict:
         "id": p["id"], "certificate_id": p.get("certificate_id"),
         "url": photos.public_url(p["storage_key"]), "thumb": photos.public_url(p["thumb_key"]),
         "width": p.get("width"), "height": p.get("height"), "bytes": p.get("bytes"),
-        "original_name": p.get("original_name"), "created_at": p.get("created_at"),
+        "original_name": p.get("original_name"), "created_at": p.get("created_at"), "folder": p.get("folder") or "",
     }
 
 
@@ -26,6 +27,7 @@ def view(p: dict) -> dict:
 async def inbox_upload(request: Request, user: dict = Depends(require_auth)):
     form = await request.form()
     files = [f for f in form.getlist("photos") if not isinstance(f, str)][:25]
+    folder = clean_folder(form.get("folder"))
     if not files:
         raise bad_request("No images received")
     payload = []
@@ -41,6 +43,9 @@ async def inbox_upload(request: Request, user: dict = Depends(require_auth)):
         out = []
         for data, name in payload:
             photo = photos.store_image(data, user["lab_id"], user["id"], "inbox", name)
+            if folder:
+                db.execute("UPDATE photos SET folder = %s WHERE id = %s", [folder, photo["id"]])
+                photo = {**photo, "folder": folder}
             match = db.one(
                 """SELECT id FROM certificates
                     WHERE lab_id = %s AND deleted_at IS NULL
@@ -62,12 +67,52 @@ async def inbox_upload(request: Request, user: dict = Depends(require_auth)):
 
 @router.get("/photos/inbox")
 def inbox_list(request: Request, user: dict = Depends(require_auth)):
-    unassigned = s(request.query_params.get("unassigned")) != "0"
-    items = db.all_(
-        f"""SELECT * FROM photos WHERE lab_id = %s AND deleted_at IS NULL
-            {'AND certificate_id IS NULL' if unassigned else ''} ORDER BY id DESC LIMIT 200""", [user["lab_id"]],
-    )
-    return {"items": [view(p) for p in items], "total": len(items)}
+    qp = request.query_params
+    unassigned = s(qp.get("unassigned")) != "0"
+    lab = user["lab_id"]
+    where, params = ["lab_id = %s", "deleted_at IS NULL"], [lab]
+    if unassigned:
+        where.append("certificate_id IS NULL")
+    if qp.get("folder") is not None:  # absent = every folder, "" = Unfiled
+        where.append("folder = %s")
+        params.append(clean_folder(qp.get("folder")))
+    items = db.all_(f"SELECT * FROM photos WHERE {' AND '.join(where)} ORDER BY id DESC LIMIT 200", params)
+    folders = db.all_(
+        """SELECT folder AS name, count(*) AS count FROM photos
+            WHERE lab_id = %s AND deleted_at IS NULL AND certificate_id IS NULL GROUP BY folder ORDER BY folder""", [lab])
+    return {"items": [view(p) for p in items], "total": len(items),
+            "folders": [{"name": f["name"], "count": int(f["count"])} for f in folders]}
+
+
+@router.post("/photos/move")
+def move_photos(b: dict = Depends(body), user: dict = Depends(require_auth)):
+    ids = [int(i) for i in (b.get("ids") if isinstance(b.get("ids"), list) else []) if str(i).isdigit()][:200]
+    if not ids:
+        raise bad_request("Pick at least one photo")
+    folder = clean_folder(b.get("folder"))
+    n = db.execute("UPDATE photos SET folder = %s WHERE lab_id = %s AND id = ANY(%s) AND deleted_at IS NULL AND certificate_id IS NULL",
+                   [folder, user["lab_id"], ids])
+    audit(user, "photo", ",".join(map(str, ids[:20])), "move", {"folder": folder, "count": n})
+    return {"moved": n, "folder": folder}
+
+
+@router.post("/photos/rename-in-order")
+def rename_in_order(b: dict = Depends(body), user: dict = Depends(require_auth)):
+    """Give the waiting photos of one folder names prefix001, prefix002... in the order they were added."""
+    folder = clean_folder(b.get("folder"))
+    prefix = clean_prefix(b.get("prefix"))
+    start = int(num_or_null(b.get("start")) if num_or_null(b.get("start")) is not None else 1)
+    rows = db.all_(
+        """SELECT id, original_name FROM photos WHERE lab_id = %s AND deleted_at IS NULL AND certificate_id IS NULL
+              AND folder = %s ORDER BY created_at, id LIMIT 500""", [user["lab_id"], folder])
+    if not rows:
+        raise bad_request("There are no waiting photos in that folder")
+    names = ordered_names([r["original_name"] or "" for r in rows], prefix, start)
+    with db.tx() as conn:
+        for r, name in zip(rows, names):
+            conn.execute("UPDATE photos SET original_name = %s WHERE id = %s", [name, r["id"]])
+    audit(user, "photo", "folder:" + folder, "rename_in_order", {"count": len(rows), "prefix": prefix, "start": start})
+    return {"renamed": len(rows), "first": names[0], "last": names[-1]}
 
 
 def _adopt(photo: dict, variant: dict) -> dict:

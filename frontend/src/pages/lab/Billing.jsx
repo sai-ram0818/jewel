@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { api, apiUrl } from '../../lib/api.js';
+import { api, apiForm, apiUrl } from '../../lib/api.js';
 import { money, TYPE_LABEL } from '../../lib/format.js';
 import { ModalFrame, useModal } from '../../components/Modal.jsx';
 import { useToast } from '../../components/Toasts.jsx';
@@ -49,7 +49,7 @@ function PriceList({ items, isAdmin, close }) {
   );
 }
 
-export default function Billing() {
+function CustomerInvoices() {
   const modal = useModal();
   const toast = useToast();
   const { me } = useLab();
@@ -93,6 +93,98 @@ export default function Billing() {
             </table></div>
           )}
       </div>
+    </>
+  );
+}
+
+function SoftwareInvoices() {
+  const toast = useToast();
+  const [data, setData] = useState(null);
+  const [error, setError] = useState(null);
+  const [f, setF] = useState({ number: '', kind: 'invoice', issued_on: '', amount: '', description: '' });
+  const load = useCallback(async () => { try { setData(await api('/api/vendor-invoices')); } catch (e) { setError(e); } }, []);
+  useEffect(() => { load(); }, [load]);
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  async function add() {
+    try { await api('/api/vendor-invoices', f); setF({ number: '', kind: 'invoice', issued_on: '', amount: '', description: '' }); toast('Invoice recorded.', 'success'); load(); } catch (e) { toast(e.message, 'error'); }
+  }
+  async function attach(id, file) {
+    if (!file) return;
+    const form = new FormData(); form.append('file', file);
+    try { await apiForm(`/api/vendor-invoices/${id}/pdf`, form); toast('PDF attached.', 'success'); load(); } catch (e) { toast(e.message, 'error'); }
+  }
+  async function remove(i) {
+    if (!window.confirm(`Delete invoice ${i.number}?`)) return;
+    try { await api(`/api/vendor-invoices/${i.id}`, null, 'DELETE'); load(); } catch (e) { toast(e.message, 'error'); }
+  }
+  if (error) return <Empty title="Only admins can see software invoices" note={error.message} />;
+  if (!data) return <Loading />;
+  return (
+    <>
+      <div className="card"><div className="card-head"><h3>Record an invoice</h3></div>
+        <div className="form-grid">
+          <div><label className="f-label">Invoice number</label><input className="f-input" value={f.number} onChange={set('number')} /></div>
+          <div><label className="f-label">Type</label><select className="f-select" value={f.kind} onChange={set('kind')}><option value="invoice">Invoice</option><option value="maintenance">Maintenance</option></select></div>
+          <div><label className="f-label">Date</label><input className="f-input" type="date" value={f.issued_on} onChange={set('issued_on')} /></div>
+          <div><label className="f-label">Amount (Rs.)</label><input className="f-input" inputMode="decimal" value={f.amount} onChange={set('amount')} /></div>
+          <div className="full"><label className="f-label">Description</label><input className="f-input" value={f.description} onChange={set('description')} /></div>
+        </div>
+        <button className="btn-mini gold" style={{ marginTop: 12 }} onClick={add}>Add invoice</button>
+      </div>
+      <div className="card" style={{ marginTop: 16 }}>
+        <div className="card-head"><h3>Software invoices</h3><span className="count">Total Rs. {money(data.total)}</span></div>
+        {!data.items.length ? <Empty title="Nothing recorded" note="Add the invoices your software provider sends you." /> : (
+          <div className="table-scroll"><table className="table">
+            <thead><tr><th>Number</th><th>Date</th><th>Type</th><th>Description</th><th>Amount</th><th className="actions">Actions</th></tr></thead>
+            <tbody>{data.items.map((i) => (
+              <tr key={i.id}>
+                <td className="mono-code">{i.number}</td><td className="mono">{i.date_display}</td><td>{i.kind}</td><td>{i.description || '—'}</td>
+                <td className="mono">Rs. {money(i.amount)}</td>
+                <td className="actions">
+                  {i.has_pdf ? <a className="linkish" href={apiUrl(`/api/vendor-invoices/${i.id}/pdf`)} target="_blank" rel="noopener noreferrer">PDF</a>
+                    : <label className="linkish" style={{ cursor: 'pointer' }}>Attach PDF<input type="file" accept="application/pdf" hidden onChange={(e) => attach(i.id, e.target.files[0])} /></label>}
+                  {' · '}<button className="linkish" onClick={() => remove(i)}>Delete</button>
+                </td>
+              </tr>
+            ))}</tbody>
+          </table></div>
+        )}
+      </div>
+    </>
+  );
+}
+
+function Maintenance() {
+  const toast = useToast();
+  const [m, setM] = useState(null);
+  const [due, setDue] = useState('');
+  const load = useCallback(async () => { try { const r = await api('/api/maintenance'); setM(r); setDue(r.due || ''); } catch (e) { setM({ error: e.message }); } }, []);
+  useEffect(() => { load(); }, [load]);
+  async function save() { try { const r = await api('/api/maintenance', { due }, 'PUT'); setM(r); toast('Maintenance date saved.', 'success'); } catch (e) { toast(e.message, 'error'); } }
+  if (!m) return <Loading />;
+  if (m.error) return <Empty title="Only admins can see maintenance" note={m.error} />;
+  const text = m.state === 'none' ? 'No maintenance date set.' : m.state === 'overdue' ? `Maintenance was due ${-m.days_left} day(s) ago.`
+    : `Maintenance is due in ${m.days_left} day(s).`;
+  return (
+    <div className="card verify-wrap"><div className="card-head"><h3>Maintenance</h3></div>
+      <p className={`pill ${m.state === 'overdue' ? 'pill-gold' : ''}`} style={{ display: 'inline-block' }}>{text}</p>
+      <label className="f-label" style={{ marginTop: 12 }}>Next maintenance due</label>
+      <input className="f-input" type="date" value={due} onChange={(e) => setDue(e.target.value)} />
+      <p className="f-hint">Admins see a reminder on the dashboard when this is within 30 days.</p>
+      <button className="btn-mini gold" style={{ marginTop: 12 }} onClick={save}>Save</button>
+    </div>
+  );
+}
+
+export default function Billing() {
+  const { me } = useLab();
+  const [tab, setTab] = useState('customers');
+  const tabs = [['customers', 'Customer invoices', CustomerInvoices], ...(me.role === 'admin' ? [['software', 'Software invoices', SoftwareInvoices], ['maintenance', 'Maintenance', Maintenance]] : [])];
+  const Body = tabs.find((x) => x[0] === tab)[2];
+  return (
+    <>
+      <div className="tabs">{tabs.map(([k, label]) => <button key={k} aria-selected={String(tab === k)} onClick={() => setTab(k)}>{label}</button>)}</div>
+      <Body />
     </>
   );
 }

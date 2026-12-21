@@ -324,7 +324,11 @@ def init_store(s: "StoreDB") -> None:
     s.exec("""ALTER TABLE store_sessions ADD COLUMN IF NOT EXISTS user_agent TEXT;
               ALTER TABLE store_sessions ADD COLUMN IF NOT EXISTS ip TEXT;
               ALTER TABLE store_sessions ADD COLUMN IF NOT EXISTS last_seen_at TEXT;
-              CREATE INDEX IF NOT EXISTS idx_store_sessions_subject ON store_sessions(subject_id);""")
+              CREATE INDEX IF NOT EXISTS idx_store_sessions_subject ON store_sessions(subject_id);
+              ALTER TABLE admins ADD COLUMN IF NOT EXISTS totp_secret TEXT;
+              ALTER TABLE admins ADD COLUMN IF NOT EXISTS totp_enabled INTEGER NOT NULL DEFAULT 0;
+              ALTER TABLE admins ADD COLUMN IF NOT EXISTS totp_last_step BIGINT;
+              ALTER TABLE admins ADD COLUMN IF NOT EXISTS totp_recovery TEXT;""")
     s.run("DELETE FROM store_sessions WHERE role <> 'admin'")
     s.run("DELETE FROM login_events WHERE role <> 'admin'")
 

@@ -268,7 +268,7 @@ function FinishForm({ data }) {
     <>
       <div className="finish-head">
         <div><h2>{data.heading || 'Finish'}</h2>
-          <p className="codes"><b>{c.cert_no}</b> {c.long_code} · <a href={certHref} target="_blank" rel="noopener noreferrer">view</a> · {c.customer.name}</p></div>
+          <p className="codes"><b>{c.cert_no}</b> {c.long_code}{c.item_code ? <> · <b>{c.item_code}</b></> : null} · <a href={certHref} target="_blank" rel="noopener noreferrer">view</a> · {c.customer.name}</p></div>
         <span style={{ flex: 1 }} />
         <div className="page-actions"><StatusPill status={c.status} /><Link className="btn-mini" to="/dashboard/certs">Back to list</Link></div>
       </div>

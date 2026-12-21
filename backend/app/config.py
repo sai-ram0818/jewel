@@ -32,6 +32,8 @@ SQLITE_PATH = Path(os.getenv("SQLITE_PATH") or DATA_DIR / "sairam.db")
 # longest cookie lifetime browsers accept; only a device left unused that long is signed out.
 SESSION_DAYS = 400
 SESSION_REFRESH_SECONDS = 6 * 3600  # how often a visit renews the cookie / records "last seen"
+# Storage allowance shown in Administration -> Storage (Neon free plan = 512 MB). Display only; nothing enforces it.
+STORAGE_LIMIT_MB = int(os.getenv("STORAGE_LIMIT_MB", "512"))
 PG_POOL_MAX = int(os.getenv("PG_POOL_MAX", "20"))
 # Comma-separated list of browser origins allowed to call the API directly
 # (only needed when the frontend does NOT proxy /api through Vercel rewrites).

@@ -267,3 +267,23 @@ CREATE INDEX IF NOT EXISTS users_email_idx ON users (lower(email));
 -- Membership badge: official logo in stored_files + its wording.
 ALTER TABLE labs ADD COLUMN IF NOT EXISTS member_badge_key text;
 ALTER TABLE labs ADD COLUMN IF NOT EXISTS member_badge_text text;
+
+-- Certificate code builder: base code + colour + attributes -> item_code, e.g. GEM@E-F@ut.
+ALTER TABLE certificates ADD COLUMN IF NOT EXISTS item_code text;
+ALTER TABLE certificates ADD COLUMN IF NOT EXISTS code_attributes jsonb NOT NULL DEFAULT '[]'::jsonb;
+
+-- Photo folders, maintenance due date, and the software vendor's invoices to the lab.
+ALTER TABLE photos ADD COLUMN IF NOT EXISTS folder text NOT NULL DEFAULT '';
+ALTER TABLE labs ADD COLUMN IF NOT EXISTS maintenance_due date;
+CREATE TABLE IF NOT EXISTS vendor_invoices (
+  id          serial PRIMARY KEY,
+  lab_id      integer NOT NULL REFERENCES labs(id) ON DELETE CASCADE,
+  number      text NOT NULL,
+  kind        text NOT NULL DEFAULT 'invoice' CHECK (kind IN ('invoice','maintenance')),
+  issued_on   date NOT NULL DEFAULT CURRENT_DATE,
+  description text,
+  amount      numeric(12,2) NOT NULL DEFAULT 0,
+  pdf_key     text,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (lab_id, number)
+);

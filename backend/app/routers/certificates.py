@@ -23,6 +23,7 @@ from ..deps import audit, body, require_admin, require_auth
 from ..errors import bad_request, conflict, not_found
 from ..lib.dates import format_date_time, ist_to_utc
 from ..lib.description import DEFAULT_COMMENT, BuildError, build_description
+from ..lib.item_codes import ATTRIBUTES, MAIN_CODES, ItemCodeError, build_item_code, clean_colour, normalize_base
 from ..lib.numbers import FilterError, parse_numbers_filter
 from ..lib.util import nil_if_empty, num_or_null, pagination, s, truthy
 from ..pdf.certificate import render_certificate_pdf, render_many
@@ -88,7 +89,7 @@ def list_certificates(request: Request, user: dict = Depends(require_auth)):
     q = s(qp.get("q"))
     if q:
         like = f"%{q}%"
-        cols = ["c.cert_no", "c.long_code", "c.alpax_code", "cu.name", "cu.phone", "c.description", "c.color", "c.comments"]
+        cols = ["c.cert_no", "c.long_code", "c.alpax_code", "c.item_code", "cu.name", "cu.phone", "c.description", "c.color", "c.comments"]
         where.append("(" + " OR ".join(f"{col} ILIKE {add(like)}" for col in cols) + ")")
 
     numbers = s(qp.get("numbers"))
@@ -143,7 +144,7 @@ def list_certificates(request: Request, user: dict = Depends(require_auth)):
     return {
         "items": [{
             "id": r["id"], "serial_no": r["serial_no"], "cert_no": r["cert_no"], "long_code": r["long_code"],
-            "alpax_code": r["alpax_code"],
+            "alpax_code": r["alpax_code"], "item_code": r["item_code"],
             "customer": {"id": r["customer_id"], "name": r["customer_name"], "phone": r["customer_phone"]},
             "description": r["description"], "weight_g": r["weight_g"], "report_type": r["report_type"],
             "report_format": r["report_format"], "color": r["color"], "clarity": r["clarity"], "status": r["status"],
@@ -153,6 +154,29 @@ def list_certificates(request: Request, user: dict = Depends(require_auth)):
         } for r in rows],
         "total": total, "page": page, "page_size": size,
     }
+
+
+# -------------------------------------------------- code builder
+def saved_codes(lab_id: int) -> list[str]:
+    return [r["value"] for r in db.all_(
+        "SELECT value FROM lookup_values WHERE lab_id = %s AND kind = 'saved_code' AND is_active ORDER BY sort_order, value", [lab_id])]
+
+
+@router.get("/certificate-codes")
+def certificate_codes(user: dict = Depends(require_auth)):
+    return {
+        "main": [{"code": c, "report_type": rt} for c, rt in MAIN_CODES.items()],
+        "saved": saved_codes(user["lab_id"]),
+        "attributes": [{"key": k, "label": lbl, "abbr": ab} for k, (lbl, ab) in ATTRIBUTES.items()],
+    }
+
+
+@router.post("/certificate-codes/preview")
+def certificate_code_preview(b: dict = Depends(body), user: dict = Depends(require_auth)):
+    try:
+        return {"item_code": build_item_code(normalize_base(b.get("base_code")), b.get("colour"), b.get("attributes") or [])}
+    except ItemCodeError as e:
+        raise bad_request(str(e))
 
 
 # -------------------------------------------------- standalone creation
@@ -168,6 +192,22 @@ def create_standalone(b: dict = Depends(body), user: dict = Depends(require_auth
     rt = s(b.get("report_type")).upper()
     report_type = rt if rt in REPORT_TYPES else "JD"
     weight = num_or_null(b.get("weight_g"))
+    item_code = code_suffix = None
+    attributes: list = []
+    colour = ""
+    base = normalize_base(b.get("base_code"))
+    if base:
+        if base not in MAIN_CODES and base not in saved_codes(lab["id"]):
+            raise bad_request("That code is not in the list of codes")
+        if base in MAIN_CODES:
+            report_type = MAIN_CODES[base]
+        attributes = [a for a in (b.get("attributes") or []) if isinstance(a, str)]
+        try:
+            colour = clean_colour(b.get("colour"))
+            item_code = build_item_code(base, colour, attributes)
+        except ItemCodeError as e:
+            raise bad_request(str(e))
+        code_suffix = base.upper()
     [serial_no] = next_counter_block(lab["id"], "certificate_serial", 1)
     with db.tx() as conn:
         cert = create_certificate(conn, lab, {
@@ -177,10 +217,12 @@ def create_standalone(b: dict = Depends(body), user: dict = Depends(require_auth
             "builder_state": {"metal": "", "item": s(b.get("description")), "polish": "",
                               "weight_g": weight if weight is not None else "", "pcs": "", "stone": "",
                               "gem_count": "", "colored_count": "", "ct_wt": ""},
-            "created_by": user["id"],
+            "created_by": user["id"], "item_code": item_code, "code_suffix": code_suffix,
+            "code_attributes": attributes, "color": colour or None,
         })
-    audit(user, "certificate", cert["id"], "create", {"cert_no": cert["cert_no"], "standalone": True})
-    return {"id": cert["id"], "cert_no": cert["cert_no"], "long_code": cert["long_code"], "serial_no": cert["serial_no"]}
+    audit(user, "certificate", cert["id"], "create", {"cert_no": cert["cert_no"], "standalone": True, "item_code": item_code})
+    return {"id": cert["id"], "cert_no": cert["cert_no"], "long_code": cert["long_code"], "serial_no": cert["serial_no"],
+            "item_code": item_code}
 
 
 # ------------------------------------------------------ finish page data
@@ -217,7 +259,7 @@ def edit_data(cid: int, user: dict = Depends(require_auth)):
         "certificate": {
             **{k: c[k] for k in ("id", "cert_no", "long_code", "alpax_code", "serial_no", "report_type", "status",
                                  "description", "shape_cut", "total_est_weight", "color", "clarity", "comments",
-                                 "report_format", "weight_g", "finished_at", "qr_url")},
+                                 "report_format", "weight_g", "finished_at", "qr_url", "item_code")},
             "customer": {"id": c["customer_id"], "name": c["customer_name"], "phone": c["customer_phone"], "code": c["customer_code"]},
             "finished_at_display": format_date_time(c["finished_at"]),
             "public_url": cert_url(c["cert_no"]),

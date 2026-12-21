@@ -12,6 +12,8 @@ from ..deps import (STORE_COOKIE, body, client_ip, create_store_session, current
                     require_admin, require_store_admin)
 from ..errors import HttpError, bad_request, not_found
 from ..security import DUMMY_STORE_HASH, SlidingWindow, sha256, verify_store_password
+from ..lib import totp as totp_lib
+from ..services import twofactor
 from ..services.mailer import MailError, send_login_code
 from ..store_db import now_iso, store, today
 
@@ -36,6 +38,22 @@ def store_config():
     return {"defaultCountryCode": DEFAULT_CC, "staffOnly": True}
 
 
+def _second_factor_gate(request: Request, email: str, admin: dict, code) -> dict | None:
+    """None when the admin has no authenticator app or gave a valid code. Otherwise {needTotp} (no code yet)
+    or a 401. Call it only after the first factor (password / email code) has been checked."""
+    full = twofactor.row(admin["id"])
+    if not twofactor.is_enabled(full):
+        return None
+    if not str(code or "").strip():
+        return {"ok": False, "needTotp": True}
+    if not _limiter.allow("totp:" + email, 6, 5 * 60) or not _limiter.allow("totp-ip:" + client_ip(request), 20, 5 * 60):
+        raise HttpError(429, "Too many attempts. Please wait 5 minutes.")
+    if not twofactor.check(full, code):
+        log_event(request, email, False, "wrong authenticator code")
+        raise HttpError(401, "Invalid authenticator code. Try again, or use a recovery code.")
+    return None
+
+
 @router.post("/auth/admin")
 def admin_login(request: Request, response: Response, b: dict = Depends(body)):
     if not _limiter.allow("admin:" + client_ip(request), 6, 5 * 60):
@@ -55,6 +73,9 @@ def admin_login(request: Request, response: Response, b: dict = Depends(body)):
         detail = "not an admin" if not admin else ("password sign-in not enabled" if not admin["password_hash"] else "wrong password")
         log_event(request, email, False, detail)
         raise HttpError(401, "Invalid credentials. Only authorised admin accounts can sign in here.")
+    gate = _second_factor_gate(request, email, admin, b.get("totp"))
+    if gate:
+        return gate
     store.run("UPDATE admins SET last_login_at = ? WHERE id = ?", now_iso(), admin["id"])
     log_event(request, email, True)
     create_store_session(request, response, admin["id"])
@@ -125,10 +146,15 @@ def otp_verify(request: Request, response: Response, b: dict = Depends(body)):
         raise HttpError(401, f"Incorrect code. {left} attempt{'' if left == 1 else 's'} left." if left > 0
                         else "Too many wrong codes. Request a new one.")
 
-    store.run("DELETE FROM login_codes WHERE email = ?", email)
     admin = store.get("SELECT id FROM admins WHERE email = ?", email)
     if not admin:  # account removed after the code was sent
+        store.run("DELETE FROM login_codes WHERE email = ?", email)
         raise HttpError(401, "This account no longer has access.")
+    # With an authenticator app, the email code stays valid until the app code is also right.
+    gate = _second_factor_gate(request, email, admin, b.get("totp"))
+    if gate:
+        return gate
+    store.run("DELETE FROM login_codes WHERE email = ?", email)
     store.run("UPDATE admins SET last_login_at = ? WHERE id = ?", now_iso(), admin["id"])
     log_event(request, email, True, None, "otp")
     create_store_session(request, response, admin["id"])
@@ -255,3 +281,75 @@ def dashboard(admin: dict = Depends(require_store_admin)):
         "activity": store.all("SELECT role, identifier, method, success, detail, created_at FROM login_events ORDER BY id DESC LIMIT 50"),
         "admins": store.all("SELECT email, name, created_at, last_login_at FROM admins ORDER BY id"),
     }
+
+
+# ------------------------------------------------------ authenticator app (2FA)
+@router.get("/2fa")
+def twofa_status(admin: dict = Depends(require_store_admin)):
+    a = twofactor.row(admin["id"])
+    return {"enabled": twofactor.is_enabled(a), "recoveryLeft": len(twofactor.recovery_hashes(a)) if twofactor.is_enabled(a) else 0}
+
+
+@router.post("/2fa/setup")
+def twofa_setup(admin: dict = Depends(require_store_admin)):
+    """Start (or restart) setup. Nothing changes at sign-in until /2fa/enable succeeds."""
+    if twofactor.is_enabled(twofactor.row(admin["id"])):
+        raise bad_request("The authenticator app is already on. Turn it off first to set up a new one.")
+    secret = totp_lib.new_secret()
+    store.run("UPDATE admins SET totp_secret = ?, totp_enabled = 0, totp_last_step = NULL WHERE id = ?", twofactor.seal(secret), admin["id"])
+    return {"secret": secret, "uri": totp_lib.otpauth_uri(secret, admin["email"])}
+
+
+@router.post("/2fa/enable")
+def twofa_enable(request: Request, b: dict = Depends(body), admin: dict = Depends(require_store_admin)):
+    if not _limiter.allow("totp-setup:" + str(admin["id"]), 8, 10 * 60):
+        raise HttpError(429, "Too many attempts. Please wait a few minutes.")
+    a = twofactor.row(admin["id"])
+    secret = twofactor.unseal(a.get("totp_secret")) if a else None
+    if twofactor.is_enabled(a) or not secret:
+        raise bad_request("Start the setup first.")
+    step = totp_lib.verify(secret, b.get("code"))
+    if step is None:
+        raise bad_request("That code is not right. Check the app and try again.")
+    store.run("UPDATE admins SET totp_enabled = 1, totp_last_step = ? WHERE id = ?", step, admin["id"])
+    codes = twofactor.issue_recovery(admin["id"])
+    log_event(request, admin["email"], True, "authenticator app turned on")
+    return {"ok": True, "recoveryCodes": codes}
+
+
+def _need_valid_code(admin: dict, code) -> dict:
+    if not _limiter.allow("totp-manage:" + str(admin["id"]), 8, 10 * 60):
+        raise HttpError(429, "Too many attempts. Please wait a few minutes.")
+    a = twofactor.row(admin["id"])
+    if not twofactor.is_enabled(a):
+        raise bad_request("The authenticator app is not on.")
+    if not twofactor.check(a, code):
+        raise bad_request("That code is not right.")
+    return a
+
+
+@router.post("/2fa/disable")
+def twofa_disable(request: Request, b: dict = Depends(body), admin: dict = Depends(require_store_admin)):
+    _need_valid_code(admin, b.get("code"))
+    store.run("UPDATE admins SET totp_enabled = 0, totp_secret = NULL, totp_last_step = NULL, totp_recovery = NULL WHERE id = ?", admin["id"])
+    log_event(request, admin["email"], True, "authenticator app turned off")
+    return {"ok": True}
+
+
+@router.post("/2fa/recovery")
+def twofa_new_recovery(b: dict = Depends(body), admin: dict = Depends(require_store_admin)):
+    _need_valid_code(admin, b.get("code"))
+    return {"recoveryCodes": twofactor.issue_recovery(admin["id"])}
+
+
+@router.post("/admin/admins/{admin_id}/reset-2fa")
+def twofa_reset(admin_id: int, request: Request, admin: dict = Depends(require_store_admin),
+                _lab_admin: dict = Depends(require_admin)):
+    """For a staff member who lost their phone and recovery codes: an administrator turns it off for them."""
+    target = store.get("SELECT email FROM admins WHERE id = ?", admin_id)
+    if not target:
+        raise not_found("No such staff member.")
+    store.run("UPDATE admins SET totp_enabled = 0, totp_secret = NULL, totp_last_step = NULL, totp_recovery = NULL WHERE id = ?", admin_id)
+    store.run("DELETE FROM store_sessions WHERE subject_id = ?", admin_id)
+    log_event(request, target["email"], True, f"authenticator app reset by {admin['email']}")
+    return {"ok": True}

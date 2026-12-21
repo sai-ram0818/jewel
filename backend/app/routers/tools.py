@@ -11,6 +11,7 @@ from .. import db
 from ..deps import body, require_auth
 from ..errors import bad_request, not_found
 from ..lib.dates import format_date, ist_to_utc
+from ..lib.estimator import estimate_carats
 from ..lib.util import num_or_null, s
 
 router = APIRouter(prefix="/api")
@@ -36,29 +37,13 @@ def scan(code: str, user: dict = Depends(require_auth)):
     raise not_found("Nothing matches that code")
 
 
-# Standard trade formulas: carats = L x W x depth x factor (mm).
-FACTORS = {
-    "round": 0.0061, "oval": 0.0062, "pear": 0.00615, "marquise": 0.00565, "heart": 0.0059,
-    "emerald": 0.0080, "princess": 0.0080, "radiant": 0.0081, "cushion": 0.00815, "asscher": 0.0080,
-    "baguette": 0.00915, "trilliant": 0.0057,
-}
-
-
 @router.post("/tools/diamond-weight")
 def diamond_weight(b: dict = Depends(body), user: dict = Depends(require_auth)):
     shape = s(b.get("shape")).lower() or "round"
-    factor = FACTORS.get(shape)
-    if not factor:
-        raise bad_request(f"Unknown shape. Use one of: {', '.join(FACTORS)}")
-    L = num_or_null(b.get("length_mm")) or 0
-    W = num_or_null(b.get("width_mm")) or L
-    D = num_or_null(b.get("depth_mm")) or 0
-    if not (L > 0) or not (D > 0):
-        raise bad_request("Length and depth in millimetres are required")
-    base = ((L + W) / 2) ** 2 if shape == "round" else L * W
-    carats = base * D * factor
-    return {"shape": shape, "length_mm": L, "width_mm": W, "depth_mm": D, "factor": factor,
-            "carats": round(carats, 3), "carats_display": f"{round(carats, 2):.2f} Carats"}
+    # "diameter_mm" is the round-stone name for length.
+    return estimate_carats(shape, num_or_null(b.get("diameter_mm")) or num_or_null(b.get("length_mm")),
+                           num_or_null(b.get("width_mm")), num_or_null(b.get("depth_mm")),
+                           num_or_null(b.get("girdle_mm")), num_or_null(b.get("correction_pct")))
 
 
 GROUPS = {
@@ -112,4 +97,30 @@ def report(request: Request, user: dict = Depends(require_auth)):
         "items": items,
         "totals": {"certificates": sum(i["certificates"] for i in items),
                    "total_weight_g": round(sum(i["total_weight_g"] for i in items), 3)},
+    }
+
+
+@router.get("/reports/summary")
+def report_summary(user: dict = Depends(require_auth)):
+    """Certificates per year -> month, per type, and the top customers (all time, not deleted)."""
+    lab = user["lab_id"]
+    when = "COALESCE(c.finished_at, c.created_at) AT TIME ZONE 'Asia/Kolkata'"
+    months = db.all_(
+        f"""SELECT extract(year FROM {when})::int AS y, extract(month FROM {when})::int AS m, count(*) AS n
+              FROM certificates c WHERE c.lab_id = %s AND c.deleted_at IS NULL GROUP BY 1, 2 ORDER BY 1 DESC, 2 DESC""", [lab])
+    years: dict[int, dict] = {}
+    for r in months:
+        y = years.setdefault(r["y"], {"year": r["y"], "total": 0, "months": []})
+        y["total"] += int(r["n"])
+        y["months"].append({"month": r["m"], "total": int(r["n"])})
+    types = db.all_(
+        """SELECT report_type, count(*) AS n FROM certificates WHERE lab_id = %s AND deleted_at IS NULL
+            GROUP BY 1 ORDER BY 2 DESC""", [lab])
+    top = db.all_(
+        """SELECT cu.id, cu.name, count(*) AS n FROM certificates c JOIN customers cu ON cu.id = c.customer_id
+            WHERE c.lab_id = %s AND c.deleted_at IS NULL GROUP BY cu.id, cu.name ORDER BY n DESC, cu.name LIMIT 10""", [lab])
+    return {
+        "years": list(years.values()),
+        "types": [{"report_type": r["report_type"], "total": int(r["n"])} for r in types],
+        "top_customers": [{"id": r["id"], "name": r["name"], "total": int(r["n"])} for r in top],
     }

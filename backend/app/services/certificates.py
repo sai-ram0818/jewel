@@ -44,14 +44,14 @@ def create_certificate(conn: Connection, lab: dict, data: dict) -> dict:
     if not serial_no:
         raise RuntimeError("create_certificate needs a reserved serial_no")
     report_type = data.get("report_type") or "JD"
-    suffix = suffix_for(lab, report_type)
+    suffix = data.get("code_suffix") or suffix_for(lab, report_type)
 
     return conn.execute(
         """INSERT INTO certificates
              (lab_id, serial_no, cert_no, long_code, alpax_code, customer_id, document_id,
               document_line_id, report_type, status, description, weight_g, report_format,
-              receipt_notes, builder_state, created_by, created_at, updated_at)
-           VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,'not_finished',%s,%s,%s,%s,%s,%s,%s,%s)
+              receipt_notes, builder_state, created_by, created_at, updated_at, item_code, code_attributes, color)
+           VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,'not_finished',%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
            RETURNING *""",
         [
             lab["id"], serial_no, _unique_cert_no(conn, lab["id"], created_at),
@@ -61,6 +61,7 @@ def create_certificate(conn: Connection, lab: dict, data: dict) -> dict:
             data.get("report_format") or lab.get("default_report_format") or "CC",
             json.dumps(data.get("receipt_notes") or {}), json.dumps(data.get("builder_state") or {}),
             data.get("created_by"), created_at, created_at,
+            data.get("item_code"), json.dumps(data.get("code_attributes") or []), data.get("color"),
         ],
     ).fetchone()
 

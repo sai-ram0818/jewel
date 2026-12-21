@@ -42,6 +42,9 @@ export default function Login() {
   const [cooldown, setCooldown] = useState(0);
   const [info, setInfo] = useState('');
   const codeRefs = useRef([]);
+  const [needTotp, setNeedTotp] = useState(false);   // second step: authenticator app code
+  const [totp, setTotp] = useState('');
+  const [pendingCode, setPendingCode] = useState(''); // the email code, kept while the app code is asked for
   const [verify, setVerify] = useState('idle'); // 'idle' | 'checking' | 'ok' | 'bad'
   const [boot, setBoot] = useState('checking'); // 'checking' | 'waking' | 'ready': is someone already signed in?
 
@@ -122,6 +125,10 @@ export default function Login() {
     let result; let failure;
     try { result = await api('/api/store/auth/otp/verify', { email: email.trim(), code }); } catch (ex) { failure = ex; }
     await wait(Math.max(0, 1100 - (Date.now() - started)));   // let the spinner play
+    if (result && result.needTotp) {
+      setPendingCode(code); setNeedTotp(true); setVerify('idle'); setLoading(false);
+      return;
+    }
     if (result) {
       setVerify('ok');
       await wait(900);
@@ -171,7 +178,8 @@ export default function Login() {
     }
     setLoading(true);
     try {
-      finish(await api('/api/store/auth/admin', { email: em, password }));
+      const r = await api('/api/store/auth/admin', { email: em, password });
+      if (r && r.needTotp) setNeedTotp(true); else finish(r);
     } catch (ex) {
       setError(ex.message);
       setBad({ email: false, password: true });
@@ -181,6 +189,26 @@ export default function Login() {
       setLoading(false);
     }
   }
+
+  async function submitTotp(e) {
+    e.preventDefault();
+    const c = totp.trim();
+    if (!c) return;
+    setLoading(true);
+    setError('');
+    try {
+      const r = mode === 'admin'
+        ? await api('/api/store/auth/admin', { email: email.trim(), password, totp: c })
+        : await api('/api/store/auth/otp/verify', { email: email.trim(), code: pendingCode, totp: c });
+      finish(r);
+    } catch (ex) {
+      setError(ex.message);
+      doShakeForm();
+    } finally {
+      setLoading(false);
+    }
+  }
+  function backFromTotp() { setNeedTotp(false); setTotp(''); setError(''); setPendingCode(''); setStep('phone'); setDigits(['', '', '', '', '', '']); }
 
   const shakeCls = (on) => (on ? ' shake' : '');
 
@@ -223,6 +251,27 @@ export default function Login() {
               </div>
             </header>
 
+            {needTotp ? (
+              <form noValidate onSubmit={submitTotp} className={shakeCls(shakeForm).trim()}>
+                <div className="restricted">
+                  <Icon name="lock" />
+                  <span><strong>One more step.</strong> Enter the 6-digit code from your authenticator app, or one of your recovery codes.</span>
+                </div>
+                <label className="label" htmlFor="totpCode">Authenticator code</label>
+                <div className="field">
+                  <Icon name="lock" className="field-icon" />
+                  <input id="totpCode" autoFocus autoComplete="one-time-code" inputMode="text" spellCheck="false" placeholder="123456"
+                    value={totp} onChange={(e) => { setTotp(e.target.value); setError(''); }} />
+                </div>
+                <p className="error-text" role="alert">{error}</p>
+                <button className={`btn btn-primary btn-block${loading ? ' loading' : ''}`} type="submit" disabled={loading || !totp.trim()} aria-busy={String(loading)}>
+                  <span className="btn-label">Verify and sign in <Icon name="arrow" className="arrow" /></span>
+                  <span className="spinner" aria-hidden="true" />
+                </button>
+                <button className="back-link" type="button" onClick={backFromTotp}><Icon name="chev" />Start again</button>
+              </form>
+            ) : (
+              <>
             <div className="tabs" role="tablist" data-active={mode}>
               <span className="tab-indicator" aria-hidden="true" />
               <button className="tab" type="button" role="tab" aria-selected={mode === 'otp'} onClick={() => switchMode('otp')}>
@@ -324,6 +373,9 @@ export default function Login() {
                 </form>
               </section>
             </div>
+
+              </>
+            )}
 
             <div className={`success${success ? ' show' : ''}`} aria-live="assertive">
               <svg className="success-mark" viewBox="0 0 52 52"><circle cx="26" cy="26" r="24" /><path d="M15 27l7 7 15-16" /></svg>

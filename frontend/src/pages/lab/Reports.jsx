@@ -1,6 +1,59 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, apiUrl, qs } from '../../lib/api.js';
 import { Empty, Loading } from '../../components/Common.jsx';
+import { TYPE_LABEL } from '../../lib/format.js';
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+/* Certificates made, by year then month; by type; top customers. */
+function Summary() {
+  const [d, setD] = useState(null);
+  const [err, setErr] = useState(null);
+  const [open, setOpen] = useState({});
+  useEffect(() => { api('/api/reports/summary').then(setD, setErr); }, []);
+  if (err) return <Empty title="Could not load the summary" note={err.message} />;
+  if (!d) return <Loading />;
+  const years = d.years.map((y) => y.year);
+  const setAll = (on) => setOpen(Object.fromEntries(years.map((y) => [y, on])));
+  const topMax = Math.max(...d.top_customers.map((c) => c.total), 1);
+  return (
+    <div className="grid-2" style={{ marginBottom: 16 }}>
+      <div className="card">
+        <div className="card-head"><h3>Certificates made</h3>
+          <span style={{ display: 'flex', gap: 6 }}>
+            <button className="btn-mini" onClick={() => setAll(true)}>Open all years</button>
+            <button className="btn-mini" onClick={() => setAll(false)}>Close all</button></span></div>
+        {!d.years.length ? <Empty title="No certificates yet" note="They will be counted here." /> : d.years.map((y) => (
+          <div key={y.year}>
+            <button className="linkish" style={{ display: 'flex', width: '100%', justifyContent: 'space-between', padding: '8px 0' }}
+              aria-expanded={!!open[y.year]} onClick={() => setOpen({ ...open, [y.year]: !open[y.year] })}>
+              <strong>{open[y.year] ? '▾' : '▸'} {y.year}</strong><span className="mono">{y.total}</span></button>
+            {open[y.year] && y.months.map((m) => (
+              <div key={m.month} style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0 3px 22px' }}>
+                <span>{MONTHS[m.month - 1]}</span><span className="mono">{m.total}</span></div>
+            ))}
+          </div>
+        ))}
+      </div>
+      <div style={{ display: 'grid', gap: 16, alignContent: 'start' }}>
+        <div className="card"><div className="card-head"><h3>By type</h3></div>
+          {d.types.map((x) => (
+            <div key={x.report_type} style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0' }}>
+              <span>{TYPE_LABEL[x.report_type] || x.report_type}</span><span className="mono">{x.total}</span></div>
+          ))}
+        </div>
+        <div className="card"><div className="card-head"><h3>Top customers</h3></div>
+          {d.top_customers.map((c) => (
+            <div key={c.id} style={{ padding: '4px 0' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>{c.name}</span><span className="mono">{c.total}</span></div>
+              <div style={{ height: 4, borderRadius: 2, background: 'currentColor', opacity: 0.25, width: `${Math.round((c.total / topMax) * 100)}%` }} />
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function Reports() {
   const [v, setV] = useState({ from: '', to: '', group_by: 'day' });
@@ -18,7 +71,10 @@ export default function Reports() {
   const key = data ? Object.keys(data.items[0] || { key: '' })[0] : '';
   const csv = apiUrl('/api/reports/certificates' + qs({ format: 'csv', ...ran }));
   return (
+    <>
+    <Summary />
     <div className="card">
+      <div className="card-head"><h3>Custom report</h3></div>
       <div className="filters" style={{ margin: '0 0 16px' }}>
         <div><label className="f-label">From</label><input className="f-input" type="date" value={v.from} onChange={f('from')} /></div>
         <div><label className="f-label">To</label><input className="f-input" type="date" value={v.to} onChange={f('to')} /></div>
@@ -44,5 +100,6 @@ export default function Reports() {
           </table></div>
         )}
     </div>
+    </>
   );
 }
