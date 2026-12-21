@@ -97,8 +97,9 @@ html body.cert-public { background: #fff; color: #222; }
 .cert-page .cp-details summary { padding: 14px 20px; color: var(--ps-text); }
 
 /* ---- education cards: one column on a phone, two on wider screens */
-.cert-page .ps-cards { display: grid; grid-template-columns: 1fr; gap: 34px; padding: 40px 20px 8px; max-width: 980px; margin: 0 auto; box-sizing: border-box; }
+.cert-page .ps-cards { display: grid; grid-template-columns: 1fr; gap: 34px; padding: 40px 20px 8px; max-width: 1500px; margin: 0 auto; box-sizing: border-box; }
 @media (min-width: 760px) { .cert-page .ps-cards { grid-template-columns: 1fr 1fr; gap: 44px 34px; } }
+@media (min-width: 1100px) { .cert-page .ps-cards { grid-template-columns: repeat(4, 1fr); gap: 34px 40px; } .cert-page .ps-card-img { aspect-ratio: 17 / 10; } .cert-page .ps-card-title { font-size: 22px; } }
 .cert-page .ps-card { display: block; padding: 0; border: 0; background: none; font: inherit; color: var(--ps-text); text-align: center; cursor: pointer; }
 .cert-page .ps-card-img { position: relative; display: grid; place-items: center; aspect-ratio: 16 / 9; overflow: hidden; background: #faf6ee; border-radius: 0; }
 .cert-page .ps-card-img.dark { background: #0d1b2a; }

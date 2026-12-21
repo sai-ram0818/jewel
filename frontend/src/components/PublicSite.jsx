@@ -416,9 +416,9 @@ function EduCards({ lab, certificate, photoUrl }) {
   const [at, setAt] = useState(0);
   const cards = [
     { key: 'story', title: 'Story of your diamond', art: <CardPhoto src={cardStory} /> },
-    { key: 'ha', title: 'Hearts & Arrows', art: <CardPhoto src={cardHA} /> },
-    { key: 'video', title: 'Learn with Video', art: <><CardPhoto src={cardVideo} /><span className="ps-play" aria-hidden="true">▶</span></> },
-    { key: '4c', title: "The 4C's", art: <CardPhoto src={card4C} /> },
+    { key: 'ha', title: 'Hearts & Arrows', art: <CardPhoto src={card4C} /> },
+    { key: 'video', title: 'Learn with Video', art: <CardPhoto src={cardVideo} /> },
+    { key: '4c', title: "The 4C's", art: <CardPhoto src={cardHA} /> },
   ];
   const close = () => setOpenKey(null);
   const move = (d) => setAt((i) => (i + d + slides.length) % slides.length);
