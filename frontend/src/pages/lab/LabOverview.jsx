@@ -6,6 +6,9 @@ import { labDateTime } from '../../lib/format.js';
 import Icon from '../../components/Icon.jsx';
 import { Empty, Loading, StatusPill } from '../../components/Common.jsx';
 import { useToast } from '../../components/Toasts.jsx';
+import { useModal } from '../../components/Modal.jsx';
+import { SettingsModal } from './PrintPage.jsx';
+import { useCustomerModals } from './Clients.jsx';
 import { useLab } from '../../layouts/DashboardLayout.jsx';
 
 export function LabKpi({ label, value, icon, children }) {
@@ -18,23 +21,45 @@ export function LabKpi({ label, value, icon, children }) {
   );
 }
 
-function CertBox({ act, placeholder, gold }) {
+function CertBox({ act, placeholder, gold, label }) {
   const [q, setQ] = useState('');
   const toast = useToast();
   const nav = useNavigate();
+  const modal = useModal();
   async function submit(e) {
     e.preventDefault();
-    if (!q.trim()) return;
+    const v = q.trim();
+    if (!v) return;
     try {
-      const hit = await api('/api/certificates/resolve?q=' + encodeURIComponent(q.trim()));
+      if (act === 'range') {            // e.g. 4073-4080 or 12,20-30 -> the list, filtered by those numbers
+        nav('/dashboard/certs?numbers=' + encodeURIComponent(v));
+        return;
+      }
+      if (act === 'last') {             // the n most recent finished certificates, ready to print
+        const n = Math.floor(Number(v));
+        if (!(n >= 1 && n <= 200)) { toast('Enter a number from 1 to 200.', 'error'); return; }
+        const r = await api('/api/certificates?status=finished&sort=date desc&page=1&page_size=' + n);
+        if (!r.items.length) { toast('There are no finished certificates yet.', 'error'); return; }
+        nav('/dashboard/print/' + r.items.map((c) => c.serial_no).sort((a, b) => a - b).join('-'));
+        return;
+      }
+      const hit = await api('/api/certificates/resolve?q=' + encodeURIComponent(v));
       if (act === 'view') window.open('/view/' + encodeURIComponent(hit.cert_no), '_blank');
-      else nav('/dashboard/certs/finish/' + hit.id);
+      else if (act === 'print') nav('/dashboard/print/' + hit.serial_no);
+      else if (act === 'delete') {
+        const ok = await modal.confirm('Delete certificate?', `Certificate ${hit.cert_no} will be hidden from lists.`, 'Delete', true);
+        if (!ok) return;
+        await api('/api/certificates/' + hit.id, null, 'DELETE');
+        toast(`Certificate ${hit.cert_no} deleted.`, 'success');
+        setQ('');
+      } else nav('/dashboard/certs/finish/' + hit.id);
     } catch (err) { toast(err.message || 'No certificate matches that id', 'error'); }
   }
   return (
     <form onSubmit={submit}>
+      {label && <label className="f-label">{label}</label>}
       <input className="f-input" placeholder={placeholder} required value={q} onChange={(e) => setQ(e.target.value)} />
-      <button className={`btn-mini${gold ? ' gold' : ''}`} type="submit">Submit</button>
+      <button className={`btn-mini${gold ? ' gold' : act === 'delete' ? ' danger' : ''}`} type="submit">Submit</button>
     </form>
   );
 }
@@ -53,7 +78,9 @@ function MaintenanceNotice() {
 }
 
 export default function LabOverview() {
-  const { lab } = useLab();
+  const { lab, me } = useLab();
+  const modal = useModal();
+  const { newCustomer } = useCustomerModals();
   const [d, setD] = useState(null);
   const [err, setErr] = useState(null);
   useEffect(() => { api('/api/dashboard').then(setD, setErr); }, []);
@@ -105,8 +132,24 @@ export default function LabOverview() {
       <div className="grid-2" style={{ marginTop: 16 }}>
         <div className="card"><div className="card-head"><h3>Certificate management</h3></div>
           <div className="cert-box">
-            <CertBox act="view" gold placeholder="View certificate — ID, short code or alpax" />
-            <CertBox act="edit" placeholder="Edit certificate — ID, short code or alpax" />
+            <CertBox act="view" gold label="View" placeholder="Certificate ID, short code or alpax" />
+            <CertBox act="edit" label="Edit" placeholder="Certificate ID, short code or alpax" />
+            <CertBox act="range" label="View range" placeholder="e.g. 4073-4080 or 12,20-30" />
+            {me.role === 'admin' && <CertBox act="delete" label="Delete" placeholder="Certificate ID, short code or alpax" />}
+          </div>
+        </div>
+        <div className="card"><div className="card-head"><h3>Printing</h3></div>
+          <div className="cert-box">
+            <CertBox act="print" gold label="Print certificate" placeholder="Certificate ID, short code or alpax" />
+            <CertBox act="last" label="Print last n" placeholder="How many recent certificates, e.g. 10" />
+            <button className="btn-mini" type="button" onClick={() => modal.open(({ close }) => <SettingsModal close={close} onSaved={() => {}} />, { size: 'wide' })}>Print configuration</button>
+          </div>
+        </div>
+        <div className="card"><div className="card-head"><h3>Customers</h3></div>
+          <div className="cert-box">
+            <button className="btn-mini gold" type="button" onClick={() => newCustomer('', null)}>Add customer</button>
+            <Link className="btn-mini" to="/dashboard/clients">All customers</Link>
+            <Link className="btn-mini" to="/dashboard/account">User profile</Link>
           </div>
         </div>
         <div className="card"><div className="card-head"><h3>Plan</h3></div>

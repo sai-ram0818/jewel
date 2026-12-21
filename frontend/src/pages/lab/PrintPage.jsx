@@ -56,7 +56,7 @@ const toPx = (s) => ({ top: Math.round(s.top_mm * PX), left: Math.round(s.left_m
 const fromPx = (k, v) => (k === 'top' ? { top_mm: r3(v / PX) } : k === 'left' ? { left_mm: r3(v / PX) }
   : k === 'v' ? { gap_y_mm: r3(v / PX - CARD_H) } : { gap_x_mm: r3(v / PX - CARD_W) });
 
-function SettingsModal({ close, onSaved }) {
+export function SettingsModal({ close, onSaved }) {
   const uid = useId();
   const toast = useToast();
   const [st, setSt] = useState(null);
