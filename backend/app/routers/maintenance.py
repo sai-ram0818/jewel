@@ -33,6 +33,42 @@ def _mb(n) -> float:
 
 
 # ------------------------------------------------------------------ storage
+TABLE_LABELS = {
+    "certificates": "Certificates", "customers": "Customers", "documents": "Reception documents", "document_lines": "Document lines",
+    "photos": "Photo records", "stored_files": "Stored files (photos, PDFs)", "invoices": "Invoices", "invoice_payments": "Payments",
+    "vendor_invoices": "Software invoices", "audit_log": "Audit log", "sessions": "Lab sign-ins", "store_sessions": "Store sign-ins",
+    "login_events": "Sign-in activity", "users": "Lab users", "admins": "Store admins", "uploads": "Store photo library",
+    "showcase": "Showcase items", "rc_items": "Store reception items", "rc_documents": "Store reception documents",
+    "rc_customers": "Store customers", "lookup_values": "Reference lists", "counters": "Number counters",
+}
+FILE_KINDS = (("lab/", "Certificate photos"), ("uploads/", "Store photos and badge"), ("vendor/", "Software invoice PDFs"))
+
+
+def _classify(lab: int) -> dict:
+    """What is stored, grouped: files by kind, records by table, and work done per user."""
+    files = {label: {"files": 0, "bytes": 0} for _, label in FILE_KINDS}
+    files["Other"] = {"files": 0, "bytes": 0}
+    for r in db.all_("SELECT split_part(key, '/', 1) || '/' AS p, count(*) AS n, COALESCE(sum(size), 0) AS b FROM stored_files GROUP BY 1"):
+        label = next((lbl for pre, lbl in FILE_KINDS if r["p"] == pre), "Other")
+        files[label]["files"] += int(r["n"])
+        files[label]["bytes"] += int(r["b"])
+    tables = db.all_(
+        """SELECT relname AS name, pg_total_relation_size(relid) AS bytes, n_live_tup AS rows
+             FROM pg_stat_user_tables ORDER BY 2 DESC LIMIT 14""")
+    users = db.all_(
+        """SELECT u.id, u.display_name AS name, u.role,
+                  (SELECT count(*) FROM certificates c WHERE c.created_by = u.id AND c.deleted_at IS NULL) AS certificates,
+                  (SELECT count(*) FROM documents d WHERE d.created_by = u.id AND d.deleted_at IS NULL) AS documents,
+                  (SELECT count(*) FROM photos p WHERE p.created_by = u.id AND p.deleted_at IS NULL) AS photos
+             FROM users u WHERE u.lab_id = %s AND u.is_active ORDER BY u.id""", [lab])
+    return {
+        "files": [{"kind": k, "files": v["files"], "mb": _mb(v["bytes"])} for k, v in files.items() if v["files"]],
+        "tables": [{"table": TABLE_LABELS.get(r["name"], r["name"].replace("_", " ")), "rows": int(r["rows"] or 0), "mb": _mb(r["bytes"])} for r in tables],
+        "users": [{"id": u["id"], "name": u["name"], "role": u["role"], "certificates": int(u["certificates"]),
+                   "documents": int(u["documents"]), "photos": int(u["photos"])} for u in users],
+    }
+
+
 @router.get("/storage")
 def storage(user: dict = Depends(require_admin)):
     lab = user["lab_id"]
@@ -53,6 +89,7 @@ def storage(user: dict = Depends(require_admin)):
         "store_photos_mb": _mb(files["store_bytes"]), "file_count": int(files["n"]), "limit_mb": STORAGE_LIMIT_MB,
         "used_pct": round(int(db_bytes) / limit * 100, 1) if limit else None,
         "photos": {k: int(v) for k, v in photos.items()}, "certificates": int(certs),
+        "breakdown": _classify(lab),
     }
 
 

@@ -217,7 +217,7 @@ def render_job_sheet_pdf(document: dict, lines: list[dict], lab: dict) -> bytes:
     return buf.getvalue()
 
 
-def render_invoice_pdf(invoice: dict, customer: dict, lab: dict) -> bytes:
+def render_invoice_pdf(invoice: dict, customer: dict, lab: dict, payments: list | None = None) -> bytes:
     buf, c, p = _new(str(invoice["number"]))
     y = _header(p, lab, "TAX INVOICE")
 
@@ -243,11 +243,17 @@ def render_invoice_pdf(invoice: dict, customer: dict, lab: dict) -> bytes:
         y = 50
 
     taxes = [("IGST", invoice["igst"])] if float(invoice.get("igst") or 0) > 0 else [("CGST", invoice["cgst"]), ("SGST", invoice["sgst"])]
-    for label, value in [("Subtotal", invoice["subtotal"]), *taxes, ("Total", invoice["total"])]:
-        bold = label == "Total"
+    disc = [("Discount", "-" + str(invoice["discount"]))] if float(invoice.get("discount") or 0) > 0 else []
+    paid = float(invoice.get("paid") or 0)
+    pay_rows = [("Paid", invoice["paid"]), ("Balance due", f"{float(invoice['total']) - paid:.2f}")] if paid > 0 else []
+    for label, value in [("Subtotal", invoice["subtotal"]), *disc, *taxes, ("Total", invoice["total"]), *pay_rows]:
+        bold = label in ("Total", "Balance due")
         font, size, color = (T.sansBold, 11, T.text) if bold else (T.sans, 9.5, T.muted)
         p.text(label, A4W - 260, y, 120, font=font, size=size, color=color, align="right")
         y = p.text(f"Rs. {float(value or 0):.2f}", A4W - 135, y, 95, font=font, size=size, color=color, align="right") + 4
+    for pay in payments or []:
+        y = p.text(f"Received Rs. {float(pay['amount']):.2f} by {pay['mode']} on {format_date(pay['paid_on'])}", 40, y + 2, 400,
+                   font=T.sans, size=8.5, color=T.muted) + 2
 
     c.showPage()
     c.save()

@@ -36,6 +36,16 @@ export function Summary() {
         ))}
       </div>
       <div style={{ display: 'grid', gap: 16, alignContent: 'start' }}>
+        {d.billing && (
+          <div className="card"><div className="card-head"><h3>Billing</h3><span className="count">{d.billing.invoices} invoice{d.billing.invoices === 1 ? '' : 's'}</span></div>
+            <dl className="notes-list">
+              <dt>Billed</dt><dd>Rs. {Number(d.billing.billed).toFixed(2)}</dd>
+              <dt>Collected</dt><dd>Rs. {Number(d.billing.collected).toFixed(2)}</dd>
+              <dt>Outstanding</dt><dd><strong>Rs. {Number(d.billing.outstanding).toFixed(2)}</strong></dd>
+              {d.billing.by_mode.map((m) => (<span key={m.mode} style={{ display: 'contents' }}><dt>· {m.mode}</dt><dd>Rs. {Number(m.total).toFixed(2)}</dd></span>))}
+            </dl>
+          </div>
+        )}
         <div className="card"><div className="card-head"><h3>By type</h3></div>
           {d.types.map((x) => (
             <div key={x.report_type} style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0' }}>

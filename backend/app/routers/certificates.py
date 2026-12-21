@@ -23,6 +23,7 @@ from ..deps import audit, body, require_admin, require_auth
 from ..errors import bad_request, conflict, not_found
 from ..lib.dates import format_date_time, ist_to_utc
 from ..lib.description import DEFAULT_COMMENT, BuildError, build_description
+from ..lib.billing import to_money
 from ..lib.item_codes import ATTRIBUTES, MAIN_CODES, ItemCodeError, build_item_code, clean_colour, normalize_base
 from ..lib.numbers import FilterError, parse_numbers_filter
 from ..lib.util import nil_if_empty, num_or_null, pagination, s, truthy
@@ -129,6 +130,7 @@ def list_certificates(request: Request, user: dict = Depends(require_auth)):
     base = f"""FROM certificates c
                  JOIN customers cu ON cu.id = c.customer_id
                  LEFT JOIN documents d ON d.id = c.document_id
+                 LEFT JOIN users cb ON cb.id = c.created_by
                 WHERE {' AND '.join(where)}"""
     if qp.get("ids_only") == "1":
         # "Select all" across every page: only finished certificates are printable; 200 is the print-job cap.
@@ -138,13 +140,14 @@ def list_certificates(request: Request, user: dict = Depends(require_auth)):
         return {"items": [{"id": r["id"], "serial_no": r["serial_no"]} for r in picked], "total": n}
     total = int(db.one(f"SELECT count(*) AS n {base}", params)["n"])
     rows = db.all_(
-        f"""SELECT c.*, cu.name AS customer_name, cu.phone AS customer_phone, d.number AS document_number
+        f"""SELECT c.*, cu.name AS customer_name, cu.phone AS customer_phone, d.number AS document_number,
+                   cb.display_name AS created_by_name
               {base} ORDER BY {sort} LIMIT %s OFFSET %s""", [*params, limit, offset],
     )
     return {
         "items": [{
             "id": r["id"], "serial_no": r["serial_no"], "cert_no": r["cert_no"], "long_code": r["long_code"],
-            "alpax_code": r["alpax_code"], "item_code": r["item_code"],
+            "alpax_code": r["alpax_code"], "item_code": r["item_code"], "created_by_name": r["created_by_name"],
             "customer": {"id": r["customer_id"], "name": r["customer_name"], "phone": r["customer_phone"]},
             "description": r["description"], "weight_g": r["weight_g"], "report_type": r["report_type"],
             "report_format": r["report_format"], "color": r["color"], "clarity": r["clarity"], "status": r["status"],
@@ -192,6 +195,7 @@ def create_standalone(b: dict = Depends(body), user: dict = Depends(require_auth
     rt = s(b.get("report_type")).upper()
     report_type = rt if rt in REPORT_TYPES else "JD"
     weight = num_or_null(b.get("weight_g"))
+    amount = to_money(b.get("amount"), "Amount", allow_none=True)
     item_code = code_suffix = None
     attributes: list = []
     colour = ""
@@ -218,7 +222,7 @@ def create_standalone(b: dict = Depends(body), user: dict = Depends(require_auth
                               "weight_g": weight if weight is not None else "", "pcs": "", "stone": "",
                               "gem_count": "", "colored_count": "", "ct_wt": ""},
             "created_by": user["id"], "item_code": item_code, "code_suffix": code_suffix,
-            "code_attributes": attributes, "color": colour or None,
+            "code_attributes": attributes, "color": colour or None, "amount": amount,
         })
     audit(user, "certificate", cert["id"], "create", {"cert_no": cert["cert_no"], "standalone": True, "item_code": item_code})
     return {"id": cert["id"], "cert_no": cert["cert_no"], "long_code": cert["long_code"], "serial_no": cert["serial_no"],
@@ -259,7 +263,7 @@ def edit_data(cid: int, user: dict = Depends(require_auth)):
         "certificate": {
             **{k: c[k] for k in ("id", "cert_no", "long_code", "alpax_code", "serial_no", "report_type", "status",
                                  "description", "shape_cut", "total_est_weight", "color", "clarity", "comments",
-                                 "report_format", "weight_g", "finished_at", "qr_url", "item_code")},
+                                 "report_format", "weight_g", "finished_at", "qr_url", "item_code", "amount")},
             "customer": {"id": c["customer_id"], "name": c["customer_name"], "phone": c["customer_phone"], "code": c["customer_code"]},
             "finished_at_display": format_date_time(c["finished_at"]),
             "public_url": cert_url(c["cert_no"]),
@@ -289,6 +293,26 @@ def clean_qr_url(v) -> str | None:
     return v
 
 
+def invoiced(cert_id: int) -> bool:
+    """True when the certificate is on an invoice that has not been cancelled."""
+    return bool(db.one(
+        """SELECT 1 FROM invoices WHERE status <> 'cancelled'
+              AND lines @> jsonb_build_array(jsonb_build_object('certificate_id', %s::int)) LIMIT 1""", [cert_id]))
+
+
+def amount_change(c: dict, b: dict):
+    """(True, new amount) when the request carries an amount that differs from the saved one; refuses once invoiced."""
+    if "amount" not in b:
+        return False, None
+    new = to_money(b.get("amount"), "Amount", allow_none=True)
+    old = to_money(c.get("amount"), "Amount", allow_none=True)
+    if new == old:
+        return False, None
+    if invoiced(c["id"]):
+        raise conflict("This certificate is already on an invoice, so its amount can no longer be changed. Cancel the invoice first.")
+    return True, new
+
+
 @router.patch("/certificates/{cid:int}")
 def save_draft(cid: int, b: dict = Depends(body), user: dict = Depends(require_auth)):
     c = load_cert(user["lab_id"], cid)
@@ -300,6 +324,10 @@ def save_draft(cid: int, b: dict = Depends(body), user: dict = Depends(require_a
     if "builder_state" in b:
         sets.append("builder_state = %s")
         params.append(json.dumps(b.get("builder_state") or {}))
+    changed, new_amount = amount_change(c, b)
+    if changed:
+        sets.append("amount = %s")
+        params.append(new_amount)
     if not sets:
         return {"certificate": c}
     row = db.one(f"UPDATE certificates SET {', '.join(sets)}, updated_at = now(), pdf_cache_key = NULL WHERE id = %s RETURNING *",
@@ -319,6 +347,7 @@ def finish(cid: int, b: dict = Depends(body), user: dict = Depends(require_auth)
     if not report_format:
         raise bad_request("Report format is required")
     qr_url = clean_qr_url(b["qr_url"]) if "qr_url" in b else c.get("qr_url")
+    amt_changed, new_amount = amount_change(c, b)
     shape_cut, total_est = s(b.get("shape_cut")), s(b.get("total_est_weight"))
     color, clarity = s(b.get("color")), s(b.get("clarity"))
     warnings = [msg for val, msg in ((shape_cut, "Shape / Cut is empty"), (total_est, "Total estimated weight is empty"),
@@ -333,11 +362,12 @@ def finish(cid: int, b: dict = Depends(body), user: dict = Depends(require_auth)
                       comments = %s, report_format = %s, qr_url = %s, status = 'finished',
                       finished_at = COALESCE(finished_at, now()), finished_by = %s,
                       builder_state = COALESCE(%s::jsonb, builder_state),
+                      amount = CASE WHEN %s THEN %s ELSE amount END,
                       pdf_cache_key = NULL, updated_at = now()
                 WHERE id = %s RETURNING *""",
             [description, nil_if_empty(shape_cut), nil_if_empty(total_est), nil_if_empty(color), nil_if_empty(clarity),
              nil_if_empty(b.get("comments")), report_format, qr_url, user["id"],
-             json.dumps(b["builder_state"]) if b.get("builder_state") else None, c["id"]],
+             json.dumps(b["builder_state"]) if b.get("builder_state") else None, amt_changed, new_amount, c["id"]],
         ).fetchone()
         conn.execute("UPDATE customers SET last_report_format_used = %s, updated_at = now() WHERE id = %s",
                      [report_format, c["customer_id"]])

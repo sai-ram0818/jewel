@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState, useId } from 'react';
 import { Link } from 'react-router-dom';
 import { api, apiUrl, qs } from '../../lib/api.js';
 import { initials, num, todayIso, wt3 } from '../../lib/format.js';
+import { priceMap } from '../../lib/prices.js';
 import Combo from '../../components/Combo.jsx';
 import { ModalFrame, useModal } from '../../components/Modal.jsx';
 import { useToast } from '../../components/Toasts.jsx';
@@ -42,7 +43,7 @@ const padWt = (v) => {
   return a + '.' + b.padEnd(2, '0');
 };
 
-const blankLine = () => ({ key: Math.random(), report_type: 'JD', description: '', weight_g: '', ct_wt: '', pcs: '', metal: '', style: '' });
+const blankLine = (prices = {}) => ({ key: Math.random(), report_type: 'JD', description: '', weight_g: '', ct_wt: '', pcs: '', metal: '', style: '', amount: prices.JD || '' });
 
 function DocumentForm({ existing, init, close, onSaved, reopen }) {
   const uid = useId();
@@ -63,7 +64,7 @@ function DocumentForm({ existing, init, close, onSaved, reopen }) {
     delivery: doc && doc.delivery_date ? String(doc.delivery_date).slice(0, 10) : todayIso(),
     comments: doc ? doc.comments || '' : '',
     lines: isEdit && existing.lines.length
-      ? existing.lines.map((l) => ({ key: l.id, id: l.id, report_type: l.report_type || 'JD', description: l.description || '', weight_g: wt3(l.weight_g), ct_wt: padWt(num(l.ct_wt)), pcs: l.pcs != null ? String(l.pcs) : '', metal: l.metal || '', style: l.style || '' }))
+      ? existing.lines.map((l) => ({ key: l.id, id: l.id, report_type: l.report_type || 'JD', description: l.description || '', weight_g: wt3(l.weight_g), ct_wt: padWt(num(l.ct_wt)), pcs: l.pcs != null ? String(l.pcs) : '', metal: l.metal || '', style: l.style || '', amount: l.amount != null ? String(Number(l.amount)) : '' }))
       : [blankLine()],
   });
   const [hits, setHits] = useState(null);
@@ -71,7 +72,15 @@ function DocumentForm({ existing, init, close, onSaved, reopen }) {
   const set = (k) => (v) => setS((p) => ({ ...p, [k]: v }));
   const inp = (k) => (e) => set(k)(e.target.value);
 
+  const [prices, setPrices] = useState({});
   useEffect(() => { itemSuggestions().then(setLk); }, []);
+  useEffect(() => {
+    priceMap().then((m) => {
+      setPrices(m);
+      // New, untouched lines start at the price-list amount for their report type.
+      setS((p) => ({ ...p, lines: p.lines.map((l) => (!l.id && l.amount === '' && !l.amountTouched ? { ...l, amount: m[l.report_type] || '' } : l)) }));
+    });
+  }, []);
   useEffect(() => {
     if (isEdit || s.picked || !s.phone.trim()) { setHits(null); return undefined; }
     const t = setTimeout(async () => {
@@ -82,7 +91,7 @@ function DocumentForm({ existing, init, close, onSaved, reopen }) {
 
   const choose = (c) => { setS((p) => ({ ...p, picked: c, phone: c.phone, name: c.name || '', contact: c.contact_person || '' })); setHits(null); };
   const setLine = (i, k, v) => setS((p) => ({ ...p, lines: p.lines.map((l, j) => (j === i ? { ...l, [k]: v } : l)) }));
-  const delLine = (i) => setS((p) => ({ ...p, lines: p.lines.length === 1 ? [blankLine()] : p.lines.filter((_, j) => j !== i) }));
+  const delLine = (i) => setS((p) => ({ ...p, lines: p.lines.length === 1 ? [blankLine(prices)] : p.lines.filter((_, j) => j !== i) }));
 
   function plus() {
     const snapshot = s;
@@ -146,11 +155,11 @@ function DocumentForm({ existing, init, close, onSaved, reopen }) {
         <div className="full"><label className="f-label" htmlFor={`${uid}-7`}>Grading request / comments</label><textarea id={`${uid}-7`} className="f-area" value={s.comments} onChange={inp('comments')} /></div>
       </div>
       <div className="items-head"><h4>Items</h4><span className="f-hint">A certificate is started for every line with a description.</span></div>
-      <div className="item-cols-label lab-line-head"><span>Report</span><span>Description</span><span>Weight</span><span>Ct wt</span><span>Pcs</span><span>Metal</span><span>Style</span><span /></div>
+      <div className="item-cols-label lab-line-head"><span>Report</span><span>Description</span><span>Weight</span><span>Ct wt</span><span>Pcs</span><span>Metal</span><span>Style</span><span>Amount (Rs.)</span><span /></div>
       <div>
         {s.lines.map((l, i) => (
           <div className="item-row lab-line" key={l.key}>
-            <select className="f-input" aria-label="Report type" value={l.report_type} onChange={(e) => setLine(i, 'report_type', e.target.value)}>
+            <select className="f-input" aria-label="Report type" value={l.report_type} onChange={(e) => { const v = e.target.value; setS((p) => ({ ...p, lines: p.lines.map((x, j) => (j === i ? { ...x, report_type: v, ...(x.amountTouched || x.id ? {} : { amount: prices[v] || '' }) } : x)) })); }}>
               {TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
             </select>
             <Combo values={lk.item} value={l.description} onChange={(v) => setLine(i, 'description', v)} placeholder="Description" aria-label="Item description" />
@@ -159,11 +168,12 @@ function DocumentForm({ existing, init, close, onSaved, reopen }) {
             <label className="ll"><span className="ll-t">Pcs</span><input className="f-input" aria-label="Pieces" inputMode="numeric" placeholder="Pcs" value={l.pcs} onChange={(e) => setLine(i, 'pcs', e.target.value)} /></label>
             <Combo values={lk.metal} value={l.metal} onChange={(v) => setLine(i, 'metal', v)} placeholder="Metal" aria-label="Metal" />
             <label className="ll"><span className="ll-t">Style</span><input className="f-input" aria-label="Style number" placeholder="Style" value={l.style} onChange={(e) => setLine(i, 'style', e.target.value)} /></label>
+            <label className="ll"><span className="ll-t">Amount (Rs.)</span><input className="f-input" aria-label="Amount in rupees" inputMode="decimal" placeholder="0.00" value={l.amount} onChange={(e) => setS((p) => ({ ...p, lines: p.lines.map((x, j) => (j === i ? { ...x, amount: e.target.value.replace(/[^0-9.]/g, ''), amountTouched: true } : x)) }))} /></label>
             <button className="del" type="button" aria-label="Remove line" onClick={() => delLine(i)}><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12" /></svg></button>
           </div>
         ))}
       </div>
-      <button className="add-item" type="button" onClick={() => setS((p) => ({ ...p, lines: [...p.lines, blankLine()] }))}>
+      <button className="add-item" type="button" onClick={() => setS((p) => ({ ...p, lines: [...p.lines, blankLine(prices)] }))}>
         <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>Add line</button>
     </ModalFrame>
   );

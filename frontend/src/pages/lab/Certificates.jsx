@@ -7,20 +7,19 @@ import { ModalFrame, useModal } from '../../components/Modal.jsx';
 import { useToast } from '../../components/Toasts.jsx';
 import { Empty, Loading, Pager, StatusPill } from '../../components/Common.jsx';
 import { useDash, useLab } from '../../layouts/DashboardLayout.jsx';
+import { priceMap } from '../../lib/prices.js';
+import CertificateWindow from './CertificateWindow.jsx';
 
 const PAGE_SIZE = 8;
 const TYPES = ['GS', 'LD', 'JD', 'RD'];
 const COLUMNS = [
+  { key: 'cert_no', label: 'Certificate number', on: true, always: true },
   { key: 'serial_no', label: 'Short code', on: true },
-  { key: 'cert_no', label: 'Certificate', on: true, always: true },
-  { key: 'item_code', label: 'Code', on: true },
-  { key: 'alpax_code', label: 'Alpax code', on: false },
   { key: 'customer', label: 'Customer', on: true },
   { key: 'description', label: 'Description', on: true },
   { key: 'weight_g', label: 'Weight', on: true },
-  { key: 'report_format', label: 'Format', on: true },
-  { key: 'status', label: 'Status', on: true },
   { key: 'date', label: 'Date', on: true },
+  { key: 'status', label: 'Status', on: true },
 ];
 const TEXT_KEYS = ['q', 'numbers', 'customer', 'issued_from', 'issued_to', 'report_format', 'color', 'clarity', 'document_number'];
 const MORE = [['issued_from', 'Issued from', 'date'], ['issued_to', 'Issued to', 'date'], ['report_format', 'Report format'], ['color', 'Colour'], ['clarity', 'Clarity'], ['document_number', 'Document number']];
@@ -40,10 +39,10 @@ function filtersFrom(sp) {
   return f;
 }
 
-function cell(c, key) {
+function cell(c, key, open) {
   switch (key) {
     case 'serial_no': return <td className="mono">{c.serial_no}</td>;
-    case 'cert_no': return <td><a className="row-link" href={'/cert/' + encodeURIComponent(c.cert_no) + '?preview=1'} target="_blank" rel="noopener noreferrer" title="Open the e-copy of this card"><span className="mono-code">{c.cert_no}</span><span className="long-code">{c.long_code}</span></a></td>;
+    case 'cert_no': return <td><button type="button" className="row-link" onClick={() => open(c.id)} title="Open this certificate"><span className="mono-code">{c.cert_no}</span></button></td>;
     case 'item_code': return <td className="mono">{c.item_code || '—'}</td>;
     case 'alpax_code': return <td className="mono">{c.alpax_code}</td>;
     case 'customer': return <td><Link className="row-link" to={'/dashboard/certs?customer=' + c.customer.id}>{c.customer.name}</Link></td>;
@@ -68,10 +67,16 @@ function NewCertificate({ close }) {
   const [desc, setDesc] = useState('');
   const [busy, setBusy] = useState(false);
   const [codes, setCodes] = useState(null);
+  const [amount, setAmount] = useState('');
+  const [touched, setTouched] = useState(false);
+  const [prices, setPrices] = useState({});
   const [base, setBase] = useState('');
   const [colour, setColour] = useState('');
   const [attrs, setAttrs] = useState([]);
 
+  useEffect(() => { priceMap().then(setPrices); }, []);
+  // The amount starts at the price-list price for the report type, until it is typed over.
+  useEffect(() => { if (!touched) setAmount(prices[type] || ''); }, [type, prices, touched]);
   useEffect(() => { api('/api/certificate-codes').then(setCodes, () => setCodes({ main: [], saved: [], attributes: [] })); }, []);
   const picks = (k) => (e) => setAttrs((a) => (e.target.checked ? [...a, k] : a.filter((x) => x !== k)));
   function chooseBase(code) {
@@ -99,7 +104,7 @@ function NewCertificate({ close }) {
     if (!picked) return;
     setBusy(true);
     try {
-      const res = await api('/api/certificates', { customer_id: picked.id, report_type: type, weight_g: weight, description: desc, base_code: base, colour, attributes: attrs });
+      const res = await api('/api/certificates', { customer_id: picked.id, report_type: type, weight_g: weight, amount, description: desc, base_code: base, colour, attributes: attrs });
       close();
       toast(`Certificate ${res.cert_no} created.`, 'success');
       refreshLabCounts();
@@ -152,6 +157,8 @@ function NewCertificate({ close }) {
             <option value="LD">Loose Diamond (LD)</option><option value="RD">Rudraksh (RD)</option>
           </select></div>
         <div><label className="f-label">Weight (g)</label><input className="f-input" inputMode="decimal" value={weight} onChange={(e) => setWeight(e.target.value)} /></div>
+        <div><label className="f-label">Amount (Rs.)</label><input className="f-input" inputMode="decimal" placeholder="0.00" value={amount} onChange={(e) => { setAmount(e.target.value.replace(/[^0-9.]/g, '')); setTouched(true); }} />
+          <p className="f-hint">Starts at the price list. Type over it to charge something else.</p></div>
         <div className="full"><label className="f-label">Item description</label>
           <input className="f-input" placeholder="e.g. Necklace" value={desc} onChange={(e) => setDesc(e.target.value)} /></div>
       </div>
@@ -244,6 +251,7 @@ export default function Certificates() {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const openNew = () => modal.open(({ close }) => <NewCertificate close={close} />);
+  const openCert = (id) => modal.open(({ close }) => <CertificateWindow id={id} close={close} onChanged={load} />, { size: 'wide' });
   const openCols = () => modal.open(({ close }) => <ColumnsModal cols={colsRef.current} setCols={setCols} close={close} />);
 
   function clearAll() {
@@ -307,7 +315,6 @@ export default function Certificates() {
       <div className="page-head"><h2>Certificates</h2><span className="count">{data ? data.total + ' found' : error ? '' : '…'}</span>
         <span className="spacer" />
         <div className="page-actions">
-          <button className="btn-mini" onClick={openCols}>Columns</button>
           <button className="btn-mini" onClick={() => setMore((m) => !m)}>More filters</button>
           <button className="btn-mini gold" onClick={openNew}>+ New certificate</button>
         </div>
@@ -367,7 +374,7 @@ export default function Certificates() {
                 <tbody>{data.items.map((c) => (
                   <tr key={c.id}>
                     <td><input type="checkbox" aria-label="Select certificate" checked={selected.has(c.id)} onChange={(e) => pick(c.id, e.target.checked)} /></td>
-                    {visible.map((col) => <FragmentCell key={col.key}>{cell(c, col.key)}</FragmentCell>)}
+                    {visible.map((col) => <FragmentCell key={col.key}>{cell(c, col.key, openCert)}</FragmentCell>)}
                     <td className="actions">
                       {c.status === 'finished' && <><a className="linkish" href={'/view/' + encodeURIComponent(c.cert_no)} target="_blank" rel="noopener noreferrer">View</a> · </>}
                       <Link className="linkish" to={'/dashboard/certs/finish/' + c.id}>Edit</Link>

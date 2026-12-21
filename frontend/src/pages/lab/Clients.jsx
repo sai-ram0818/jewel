@@ -160,7 +160,7 @@ export default function Clients() {
       <div className="page-head"><h2>Customers</h2>
         <span className="count">{data ? `${data.total} customer${data.total === 1 ? '' : 's'}` : '…'}</span>
         <span className="spacer" />
-        <div className="page-actions"><button className="btn-mini gold" onClick={() => newCustomer('', load)}>+ New customer</button></div>
+        <div className="page-actions"><button className="btn-mini gold" onClick={() => newCustomer('', load)}>Add customer</button></div>
       </div>
       <div className="filters">
         <input className="f-input grow" aria-label="Find a customer" placeholder="Find by name, phone or code" value={qInput} onChange={(e) => setQInput(e.target.value)} />
@@ -172,7 +172,7 @@ export default function Clients() {
           : (
             <>
               <div className="table-scroll"><table className="table">
-                <thead><tr><th>Customer ID</th><th>Code</th><th>Phone</th><th>Name</th><th>Branch</th><th>Membership</th><th className="actions">Actions</th></tr></thead>
+                <thead><tr><th>Customer ID</th><th>Code</th><th>Phone</th><th>Name</th><th>Branch</th><th className="actions">Edit</th></tr></thead>
                 <tbody>{data.items.map((c) => (
                   <tr key={c.id}>
                     <td className="mono">{c.id}</td>
@@ -180,8 +180,7 @@ export default function Clients() {
                     <td className="mono">{c.phone}</td>
                     <td><strong>{c.name}</strong>{c.contact_person && <span className="sub">{c.contact_person}</span>}</td>
                     <td className="mono">{c.branch}</td>
-                    <td>{c.is_member ? <span className="pill pill-green">Until {c.membership_until_display}</span> : <span className="pill">Not a member</span>}</td>
-                    <td className="actions"><Link className="linkish" to={'/dashboard/certs?customer=' + c.id}>Certificates</Link> · <button className="linkish" onClick={() => editCustomer(c.id, load)}>Edit</button></td>
+                    <td className="actions"><button className="linkish" onClick={() => editCustomer(c.id, load)}>Edit</button></td>
                   </tr>
                 ))}</tbody>
               </table></div>

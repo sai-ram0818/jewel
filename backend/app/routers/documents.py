@@ -12,6 +12,7 @@ from .. import db
 from ..config import PUBLIC_BASE_URL
 from ..deps import audit, body, require_admin, require_auth
 from ..errors import bad_request, conflict, not_found
+from ..lib.billing import to_money
 from ..lib.dates import format_date, format_date_time, ist_date_key
 from ..lib.util import int_or_null, nil_if_empty, num_or_null, pagination, s
 from ..pdf.certificate import render_many
@@ -45,6 +46,7 @@ def clean_line(raw) -> dict | None:
         "pcs": int_or_null(raw.get("pcs")),
         "metal": nil_if_empty(raw.get("metal")),
         "style": nil_if_empty(raw.get("style")),
+        "amount": to_money(raw.get("amount"), "Amount", allow_none=True),
     }
 
 
@@ -72,9 +74,9 @@ def load_document(lab_id: int, doc_id) -> tuple[dict, list[dict]]:
 
 def _insert_line(conn, doc_id: int, serial: int, l: dict) -> dict:
     row = conn.execute(
-        """INSERT INTO document_lines (document_id, serial, report_type, description, weight_g, ct_wt, pcs, metal, style)
-           VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING *""",
-        [doc_id, serial, l["report_type"], l["description"], l["weight_g"], l["ct_wt"], l["pcs"], l["metal"], l["style"]],
+        """INSERT INTO document_lines (document_id, serial, report_type, description, weight_g, ct_wt, pcs, metal, style, amount)
+           VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING *""",
+        [doc_id, serial, l["report_type"], l["description"], l["weight_g"], l["ct_wt"], l["pcs"], l["metal"], l["style"], l["amount"]],
     ).fetchone()
     return {**row, "weight_text": l["weight_text"], "ct_text": l["ct_text"]}
 
@@ -88,6 +90,7 @@ def _cert_for_line(conn, lab, document, line, customer_id, serial_no, report_for
         "report_type": line["report_type"],
         "description": line["description"],
         "weight_g": line["weight_g"],
+        "amount": line.get("amount"),
         "report_format": report_format,
         "receipt_notes": receipt_notes_for(document, line),
         "builder_state": builder_state_for(line),
@@ -109,15 +112,18 @@ def list_documents(request: Request, user: dict = Depends(require_auth)):
     if status != "all":
         where += " AND d.status = %s"
         params.append(status)
+    if s(qp.get("created_by")).isdigit():
+        where += " AND d.created_by = %s"
+        params.append(int(qp["created_by"]))
     if q:
         where += """ AND (d.number::text ILIKE %s OR d.customer_name_snapshot ILIKE %s
                      OR d.phone_snapshot ILIKE %s OR cu.name ILIKE %s OR cu.phone ILIKE %s)"""
         params += [f"%{q}%"] * 5
     total = db.one(f"SELECT count(*) AS n FROM documents d JOIN customers cu ON cu.id = d.customer_id WHERE {where}", params)["n"]
     items = db.all_(
-        f"""SELECT d.*, cu.name AS customer_name, cu.phone AS customer_phone,
+        f"""SELECT d.*, cu.name AS customer_name, cu.phone AS customer_phone, ub.display_name AS created_by_name,
                    (SELECT count(*) FROM document_lines dl WHERE dl.document_id = d.id) AS items
-              FROM documents d JOIN customers cu ON cu.id = d.customer_id
+              FROM documents d JOIN customers cu ON cu.id = d.customer_id LEFT JOIN users ub ON ub.id = d.created_by
              WHERE {where} ORDER BY d.number DESC LIMIT %s OFFSET %s""", [*params, limit, offset],
     )
     return {"items": [{**doc_shape(d), "items": int(d["items"])} for d in items],
@@ -234,9 +240,9 @@ def update_document(doc_id: int, b: dict = Depends(body), user: dict = Depends(r
                     row = conn.execute(
                         """UPDATE document_lines
                               SET serial = %s, report_type = %s, description = %s, weight_g = %s, ct_wt = %s,
-                                  pcs = %s, metal = %s, style = %s, updated_at = now()
+                                  pcs = %s, metal = %s, style = %s, amount = %s, updated_at = now()
                             WHERE id = %s RETURNING *""",
-                        [serial, l["report_type"], l["description"], l["weight_g"], l["ct_wt"], l["pcs"], l["metal"], l["style"], old["id"]],
+                        [serial, l["report_type"], l["description"], l["weight_g"], l["ct_wt"], l["pcs"], l["metal"], l["style"], l["amount"], old["id"]],
                     ).fetchone()
                     line = {**row, "weight_text": l["weight_text"], "ct_text": l["ct_text"]}
                     if old["certificate_id"]:
@@ -245,9 +251,12 @@ def update_document(doc_id: int, b: dict = Depends(body), user: dict = Depends(r
                                   SET receipt_notes = %s,
                                       weight_g = CASE WHEN status = 'not_finished' THEN %s ELSE weight_g END,
                                       description = CASE WHEN status = 'not_finished' THEN %s ELSE description END,
+                                      amount = CASE WHEN EXISTS (SELECT 1 FROM invoices i WHERE i.status <> 'cancelled'
+                                                      AND i.lines @> jsonb_build_array(jsonb_build_object('certificate_id', certificates.id)))
+                                                    THEN amount ELSE %s END,
                                       updated_at = now()
                                 WHERE id = %s""",
-                            [json.dumps(receipt_notes_for(document, line)), line["weight_g"], line["description"], old["certificate_id"]],
+                            [json.dumps(receipt_notes_for(document, line)), line["weight_g"], line["description"], line["amount"], old["certificate_id"]],
                         )
                     result["updated"] += 1
                 else:

@@ -119,7 +119,15 @@ def report_summary(user: dict = Depends(require_auth)):
     top = db.all_(
         """SELECT cu.id, cu.name, count(*) AS n FROM certificates c JOIN customers cu ON cu.id = c.customer_id
             WHERE c.lab_id = %s AND c.deleted_at IS NULL GROUP BY cu.id, cu.name ORDER BY n DESC, cu.name LIMIT 10""", [lab])
+    bill = db.one(
+        """SELECT COALESCE(sum(total), 0) AS billed, COALESCE(sum(paid), 0) AS collected, count(*) AS n
+             FROM invoices WHERE lab_id = %s AND status <> 'cancelled'""", [lab])
+    by_mode = db.all_(
+        """SELECT mode, COALESCE(sum(amount), 0) AS total FROM invoice_payments WHERE lab_id = %s GROUP BY mode ORDER BY 2 DESC""", [lab])
     return {
+        "billing": {"invoices": int(bill["n"]), "billed": bill["billed"], "collected": bill["collected"],
+                    "outstanding": f"{float(bill['billed']) - float(bill['collected']):.2f}",
+                    "by_mode": [{"mode": r["mode"], "total": r["total"]} for r in by_mode]},
         "years": list(years.values()),
         "types": [{"report_type": r["report_type"], "total": int(r["n"])} for r in types],
         "top_customers": [{"id": r["id"], "name": r["name"], "total": int(r["n"])} for r in top],

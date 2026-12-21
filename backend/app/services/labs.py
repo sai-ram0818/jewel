@@ -44,6 +44,22 @@ def ensure_lab_columns() -> None:
                   ALTER TABLE certificates ADD COLUMN IF NOT EXISTS code_attributes jsonb NOT NULL DEFAULT '[]'::jsonb;
                   ALTER TABLE photos ADD COLUMN IF NOT EXISTS folder text NOT NULL DEFAULT '';
                   ALTER TABLE labs ADD COLUMN IF NOT EXISTS maintenance_due date;
+                  ALTER TABLE certificates ADD COLUMN IF NOT EXISTS amount numeric(12,2);
+                  ALTER TABLE document_lines ADD COLUMN IF NOT EXISTS amount numeric(12,2);
+                  ALTER TABLE invoices ADD COLUMN IF NOT EXISTS discount numeric(12,2) NOT NULL DEFAULT 0;
+                  ALTER TABLE invoices ADD COLUMN IF NOT EXISTS paid numeric(12,2) NOT NULL DEFAULT 0;
+                  CREATE TABLE IF NOT EXISTS invoice_payments (
+                    id         serial PRIMARY KEY,
+                    invoice_id integer NOT NULL REFERENCES invoices(id) ON DELETE CASCADE,
+                    lab_id     integer NOT NULL REFERENCES labs(id) ON DELETE CASCADE,
+                    amount     numeric(12,2) NOT NULL CHECK (amount > 0),
+                    mode       text NOT NULL,
+                    paid_on    date NOT NULL DEFAULT CURRENT_DATE,
+                    note       text,
+                    created_by integer REFERENCES users(id),
+                    created_at timestamptz NOT NULL DEFAULT now()
+                  );
+                  CREATE INDEX IF NOT EXISTS idx_invoice_payments_invoice ON invoice_payments(invoice_id);
                   CREATE TABLE IF NOT EXISTS vendor_invoices (
                     id          serial PRIMARY KEY,
                     lab_id      integer NOT NULL REFERENCES labs(id) ON DELETE CASCADE,
