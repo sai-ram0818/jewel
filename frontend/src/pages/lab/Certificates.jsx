@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api, apiBlob, downloadBlob, qs } from '../../lib/api.js';
-import { initials, num, TYPE_LABEL } from '../../lib/format.js';
+import { num, TYPE_LABEL } from '../../lib/format.js';
 import { ModalFrame, useModal } from '../../components/Modal.jsx';
 import { useToast } from '../../components/Toasts.jsx';
 import { Empty, Loading, Pager, StatusPill } from '../../components/Common.jsx';
@@ -87,7 +87,7 @@ function CustomerPicker({ picked, onPick }) {
             : !items.length ? <div className="empty">No customer found. Add one from Customers first.</div>
             : items.map((c) => (
               <button type="button" role="option" key={c.id} onMouseDown={(e) => { e.preventDefault(); onPick(c); setQ(''); setOpen(false); }}>
-                <span className="ava">{initials(c.name)}</span><span><strong>{c.name}</strong><small style={{ display: 'block' }}>{c.phone}</small></span>
+                <span><strong>{c.name}</strong><small style={{ display: 'block' }}>{c.phone}</small></span>
               </button>
             ))}
         </div>
