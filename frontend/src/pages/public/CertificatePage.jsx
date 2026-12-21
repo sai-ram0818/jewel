@@ -69,32 +69,23 @@ function PdfViewer({ p, kind, preview }) {
   );
 }
 
-/* "Tick to continue" shown once per browser session before a scanned certificate opens. */
-const HUMAN_KEY = 'igi-human-ok';
-const alreadyHuman = () => { try { return sessionStorage.getItem(HUMAN_KEY) === '1'; } catch (e) { return false; } };
+/* A short loading screen the first time a scanned certificate opens in a browser session. */
+const SEEN_KEY = 'igi-human-ok';
+const alreadySeen = () => { try { return sessionStorage.getItem(SEEN_KEY) === '1'; } catch (e) { return false; } };
 
-function HumanGate({ onDone }) {
-  const [state, setState] = useState('idle'); // idle -> checking -> ok
-  const tick = () => {
-    if (state !== 'idle') return;
-    setState('checking');
-    setTimeout(() => {
-      setState('ok');
-      try { sessionStorage.setItem(HUMAN_KEY, '1'); } catch (e) { /* private mode: just ask again next time */ }
-      setTimeout(onDone, 450);
-    }, 900);
-  };
+function ScanLoader({ onDone }) {
+  useEffect(() => {
+    const t = setTimeout(() => {
+      try { sessionStorage.setItem(SEEN_KEY, '1'); } catch (e) { /* private mode: just show it again next time */ }
+      onDone();
+    }, 1100);
+    return () => clearTimeout(t);
+  }, [onDone]);
   return (
-    <div className="cert-page ps-gate-page">
-      <div className="ps-gate" role="group" aria-labelledby="ps-gate-t">
-        <img src="/img/IGI_logo_transparent-logo.png" alt="" width="64" height="64" />
-        <h1 id="ps-gate-t">Verify you are human</h1>
-        <p>Tick the box to open the certificate.</p>
-        <button type="button" className={`ps-gate-box ${state}`} role="checkbox" aria-checked={state === 'ok'} onClick={tick}>
-          <span className="ps-gate-tick" aria-hidden="true">{state === 'ok' ? '✓' : ''}{state === 'checking' && <i className="ps-gate-spin" />}</span>
-          <span>I am not a robot</span>
-        </button>
-      </div>
+    <div className="ps-loader" role="status" aria-live="polite" aria-label="Loading">
+      <img src="/img/IGI_logo_transparent-logo.png" alt="" width="72" height="72" />
+      <span className="ps-loader-bar" aria-hidden="true"><i /></span>
+      <p>Loading…</p>
     </div>
   );
 }
@@ -115,8 +106,8 @@ export default function CertificatePage() {
   const [failed, setFailed] = useState(false);
   const [kind, setKind] = useState('card');
   const [embed] = useState(canEmbedPdf);
-  // Staff opening a draft preview from the dashboard skip the check.
-  const [human, setHuman] = useState(() => sp.get('preview') === '1' || alreadyHuman());
+  // Staff opening a draft preview from the dashboard skip the loading screen.
+  const [ready, setReady] = useState(() => sp.get('preview') === '1' || alreadySeen());
   useLightPage('cert-public', p ? `${p.description || p.cert_no} · ${p.lab.short_name || p.lab.name}` : missing ? 'Certificate not found' : 'Certificate');
 
   useEffect(() => {
@@ -126,7 +117,7 @@ export default function CertificatePage() {
     api('/api/public/certificates/' + encodeURIComponent(certNo) + preview).then(setP, (err) => (err && err.status === 404 ? setMissing(true) : setFailed(true)));
   }, [certNo, sp]);
 
-  if (!human) return <HumanGate onDone={() => setHuman(true)} />;
+  if (!ready) return <ScanLoader onDone={() => setReady(true)} />;
   if (missing) {
     return (
       <div className="cert-page cert-missing">
