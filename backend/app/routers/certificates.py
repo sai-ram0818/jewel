@@ -24,7 +24,7 @@ from ..errors import bad_request, conflict, not_found
 from ..lib.dates import format_date_time, ist_to_utc
 from ..lib.description import DEFAULT_COMMENT, BuildError, build_description
 from ..lib.billing import to_money
-from ..lib.item_codes import ATTRIBUTES, MAIN_CODES, ItemCodeError, build_item_code, clean_colour, default_report_type, long_code_suffix, normalize_base
+from ..lib.item_codes import ATTRIBUTES, DEFAULT_SAVED_CODES, MAIN_CODES, ItemCodeError, build_item_code, clean_colour, default_report_type, long_code_suffix, normalize_base
 from ..lib.numbers import FilterError, parse_numbers_filter
 from ..lib.util import nil_if_empty, num_or_null, pagination, s, truthy
 from ..pdf.certificate import render_certificate_pdf, render_many
@@ -161,8 +161,14 @@ def list_certificates(request: Request, user: dict = Depends(require_auth)):
 
 # -------------------------------------------------- code builder
 def saved_codes(lab_id: int) -> list[str]:
-    return [r["value"] for r in db.all_(
+    found = [r["value"] for r in db.all_(
         "SELECT value FROM lookup_values WHERE lab_id = %s AND kind = 'saved_code' AND is_active ORDER BY sort_order, value", [lab_id])]
+    if found:
+        return found
+    # Nothing saved yet (or the one-time seeding has not run): offer the standard list rather than an empty dropdown,
+    # unless an admin deliberately emptied it after seeding.
+    seeded = db.one("SELECT 1 FROM lookup_values WHERE lab_id = %s AND kind = 'saved_code_seeded'", [lab_id])
+    return [] if seeded else [c for c in DEFAULT_SAVED_CODES if c not in MAIN_CODES]
 
 
 @router.get("/certificate-codes")
@@ -201,7 +207,7 @@ def create_standalone(b: dict = Depends(body), user: dict = Depends(require_auth
     colour = ""
     base = normalize_base(b.get("base_code"))
     if base:
-        if base not in MAIN_CODES and base not in saved_codes(lab["id"]):
+        if base not in MAIN_CODES and base not in DEFAULT_SAVED_CODES and base not in saved_codes(lab["id"]):
             raise bad_request("That code is not in the list of codes")
         if base in MAIN_CODES:
             report_type = MAIN_CODES[base]

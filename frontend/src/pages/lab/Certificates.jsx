@@ -57,6 +57,21 @@ function cell(c, key, open) {
 }
 
 /* Customer dropdown: opens on click with the latest customers, narrows as you type, and shows an arrow. */
+const DIAMOND_COLOURS = [...'DEFGHIJKLMNOPQRSTUVWXYZ'].flatMap((c, i, a) => (i < a.length - 1 && i < 10 ? [c, `${c}-${a[i + 1]}`] : [c]));
+const GEM_COLOURS = ['Colorless', 'White', 'Black', 'Brown', 'Red', 'Pink', 'Orange', 'Yellow', 'Green', 'Blue', 'Purple', 'Violet', 'Grey', 'Multi'];
+
+/* Every certificate code, in the order the lab uses them. Codes an admin adds later are appended from the server. */
+const ALL_CODES = ['ART', 'DIA', 'GEM', 'RDR', 'AMY', 'BlueZap', 'CAT', 'CRISO', 'CHAL', 'CIT', 'Colorless App', 'CZ', 'EME', 'Glass', 'GOMD', 'IOLite', 'Mac', 'Mojo', 'Mono', 'Moon', 'Opal', 'Pearl', 'Periodot', 'QZ',
+  'R1', 'R10', 'R11', 'R12', 'R13', 'R14', 'R15', 'R16', 'R17', 'R18', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9',
+  'Red Coral', 'RG', 'RGG', 'RGS', 'Ruby', 'Ruby Glassfill', 'SAPP', 'Final', 'Topaz', 'Tourmaline', 'Turk', 'White Coral', 'Yellow Sap', 'ZIR'];
+const MAIN_TYPE = { ART: 'JD', DIA: 'LD', GEM: 'GS', RDR: 'RD' };
+const typeFor = (c) => MAIN_TYPE[c] || (/^R\d+$/.test(c) ? 'RD' : 'GS');
+function codeOptions(codes) {
+  const known = new Map(ALL_CODES.map((c) => [c, typeFor(c)]));
+  if (codes) [...codes.main, ...codes.saved].forEach((x) => { if (!known.has(x.code)) known.set(x.code, x.report_type || typeFor(x.code)); });
+  return [...known].map(([code, report_type]) => ({ code, report_type }));
+}
+
 function CustomerPicker({ picked, onPick }) {
   const [q, setQ] = useState('');
   const [items, setItems] = useState(null);
@@ -120,7 +135,7 @@ function NewCertificate({ close }) {
   const picks = (k) => (e) => setAttrs((a) => (e.target.checked ? [...a, k] : a.filter((x) => x !== k)));
   function chooseBase(code) {
     setBase(code);
-    const m = codes && [...codes.main, ...codes.saved].find((x) => x.code === code);
+    const m = codeOptions(codes).find((x) => x.code === code);
     if (m) setType(m.report_type);   // main codes fix the type; the others suggest one you can change
   }
   // Same rule as the server: BASE@COLOUR@attrs, empty parts dropped from the right.
@@ -153,10 +168,9 @@ function NewCertificate({ close }) {
           {!picked && <p className="f-hint">Required. Open the list and choose one.</p>}
         </div>
         <div><label className="f-label" htmlFor="nc-code">Code</label>
-          <select id="nc-code" className="f-select" value={base} onChange={(e) => chooseBase(e.target.value)} disabled={!codes}>
-            <option value="">{codes ? 'Choose a code' : 'Loading codes…'}</option>
-            {codes && <optgroup label="Main codes">{codes.main.map((m) => <option key={m.code} value={m.code}>{m.code}</option>)}</optgroup>}
-            {codes && codes.saved.length > 0 && <optgroup label="Other codes">{codes.saved.map((m) => <option key={m.code} value={m.code}>{m.code}</option>)}</optgroup>}
+          <select id="nc-code" className="f-select" value={base} onChange={(e) => chooseBase(e.target.value)}>
+            <option value="">Choose a code</option>
+            {codeOptions(codes).map((m) => <option key={m.code} value={m.code}>{m.code}</option>)}
           </select></div>
         <div><label className="f-label">Report type</label>
           <select className="f-select" value={type} onChange={(e) => setType(e.target.value)}>
@@ -164,7 +178,11 @@ function NewCertificate({ close }) {
             <option value="LD">Loose Diamond (LD)</option><option value="RD">Rudraksh (RD)</option>
           </select></div>
         <div><label className="f-label">Colour <span className="f-hint">(optional)</span></label>
-          <input className="f-input" placeholder="e.g. E-F" value={colour} onChange={(e) => setColour(e.target.value)} maxLength={20} /></div>
+          <select className="f-select" value={colour} onChange={(e) => setColour(e.target.value)}>
+            <option value="">No colour</option>
+            <optgroup label="Diamond grades">{DIAMOND_COLOURS.map((c) => <option key={c} value={c}>{c}</option>)}</optgroup>
+            <optgroup label="Gem colours">{GEM_COLOURS.map((c) => <option key={c} value={c}>{c}</option>)}</optgroup>
+          </select></div>
         <div className="full"><label className="f-label">Attributes <span className="f-hint">(optional)</span></label>
           <div className="chips" role="group" aria-label="Attributes">
             {codes && codes.attributes.map((a) => (
