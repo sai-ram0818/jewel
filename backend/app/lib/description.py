@@ -103,7 +103,7 @@ def build_description(inp: dict | None = None, current: dict | None = None) -> d
     head = phrase_item(item, metal)
     polish_clause = f", {polish}" if polish else ""
     lst = stone_list(colored_count, gem_count, pcs, stone)
-    description = f"{head}{polish_clause}, weighing in total {weight} g., containing {lst}."
+    description = f"{head}{polish_clause}, weighing in total {w:.2f} g., containing {lst}."
 
     current_shape = _s(current.get("shape_cut"))
     shape_cut = current_shape or (f"({pcs}) Round Brilliant" if re.search("diamond", stone, re.I) else current_shape)

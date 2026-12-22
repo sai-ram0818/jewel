@@ -23,9 +23,22 @@ const SAMPLE = {
 const TITLES = { JD: 'Jewellery Report', GS: 'Gemstone Report', LD: 'Diamond Report', RD: 'Rudraksh Report' };
 const ECOPY_TITLES = { JD: 'JEWELRY REPORT', GS: 'GEMSTONE REPORT', LD: 'DIAMOND REPORT', RD: 'RUDRAKSH REPORT' };
 
+/* Gross weight in the description with 2 decimals only ("39.820 g." -> "39.82 g."). */
+function fixDescription(d) {
+  return String(d == null ? '' : d).replace(/(weighing in total\s+)(\d+(?:\.\d+)?)(\s*g)/i, (m, a, n, g) => a + (+n).toFixed(2) + g);
+}
+
+/* "Round Brilliant" -> "(90) Round Brilliant" from the diamond count in the description, unless it already has one. */
+function shapeWithCount(shape, desc) {
+  const s = String(shape == null ? '' : shape).trim();
+  if (!s || /^\(\s*\d+\s*\)/.test(s)) return s;
+  const m = /\((\d+)\)\s*(?:Natural\s+|Lab[\s-]*Grown\s+)?Diamonds?/i.exec(String(desc || ''));
+  return m ? `(${m[1]}) ${s}` : s;
+}
+
 function caratText(v) {
   const s = String(v == null ? '' : v).trim();
-  return /^\d+(\.\d+)?$/.test(s) ? `${s} Carats` : s;
+  return /^\d+(\.\d+)?$/.test(s) ? `${(+s).toFixed(2)} Carats` : s;
 }
 
 /** Card fields from a certificate: the public payload, or the finish form's live values. */
@@ -34,8 +47,8 @@ export function cardData(c, extra = {}) {
     reportNo: c.cert_no,
     title: TITLES[c.report_type] || TITLES.JD,
     ecopyTitle: ECOPY_TITLES[c.report_type] || ECOPY_TITLES.JD,
-    description: c.description,
-    shapeCut: c.shape_cut,
+    description: fixDescription(c.description),
+    shapeCut: shapeWithCount(c.shape_cut, c.description),
     weight: caratText(c.total_est_weight),
     color: c.color,
     clarity: c.clarity,
@@ -92,7 +105,7 @@ export default function ReportCard({ data, logo = '/img/IGI_logo_transparent.png
       <div className="rc-comments"><Flow label="Comments">{dash(d.comments)}</Flow></div>
 
       <footer className="rc-foot">
-        <p><b>Important notice:</b> This report is subject to {isSample ? "the issuer's" : "IGI's"} Terms and Conditions, which can be found at {terms}.<br />
+        <p className="rc-notice"><b>Important notice:</b> This report is subject to {isSample ? "the issuer's" : "IGI's"} Terms and Conditions, which can be found at {terms}.<br />
           The limitations included in our <b>Terms &amp; Conditions</b> apply to every person relying on or receiving this report.</p>
         <span className="rc-foot-right">
           {d.memberBadge && (
@@ -101,7 +114,6 @@ export default function ReportCard({ data, logo = '/img/IGI_logo_transparent.png
               {d.memberBadge.text && <span>{d.memberBadge.text}</span>}
             </span>
           )}
-          <span>{d.code}</span>
         </span>
       </footer>
     </div>

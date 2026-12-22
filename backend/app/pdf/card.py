@@ -61,9 +61,27 @@ def _dash(v) -> str:
     return s or "—"
 
 
+_G_WEIGHT = re.compile(r"(weighing in total\s+)(\d+(?:\.\d+)?)(\s*g)", re.I)
+_DIAMOND_COUNT = re.compile(r"\((\d+)\)\s*(?:Natural\s+|Lab[\s-]*Grown\s+)?Diamonds?", re.I)
+
+
+def fix_description(v) -> str:
+    """Gross weight in the description with 2 decimals only: 'weighing in total 39.820 g.' -> '39.82 g.'"""
+    return _G_WEIGHT.sub(lambda m: m.group(1) + two_dp(m.group(2)) + m.group(3), str(v if v is not None else ""))
+
+
+def shape_with_count(shape, description) -> str:
+    """'Round Brilliant' -> '(90) Round Brilliant' using the diamond count in the description, unless it already has one."""
+    s = str(shape if shape is not None else "").strip()
+    if not s or re.match(r"^\(\s*\d+\s*\)", s):
+        return s
+    m = _DIAMOND_COUNT.search(str(description or ""))
+    return f"({m.group(1)}) {s}" if m else s
+
+
 def _no_dashes(v) -> str:
     """Description text with no dashes: hyphens and dashes become a space."""
-    s = re.sub(r"\s*[-\u2010-\u2015\u2212]+\s*", " ", str(v if v is not None else ""))
+    s = re.sub(r"\s*[-\u2010-\u2015\u2212]+\s*", " ", fix_description(v))
     return _dash(re.sub(r"\s+", " ", s))
 
 
@@ -266,7 +284,7 @@ def draw_card_front(c: Canvas, x: float, y: float, cert: dict, lab: dict, photo:
                          g.get("desc_right", 218.0), max_lines=3, photo=(px, py, pw, ph))
     sy = last + g["after_desc"]
     carat = carat_text(cert.get("total_est_weight"), short=not ecopy)
-    specs = [("Shape and Cut", cert.get("shape_cut"), False), ("Tot. Est. Weight", carat, True),
+    specs = [("Shape and Cut", shape_with_count(cert.get("shape_cut"), cert.get("description")), False), ("Tot. Est. Weight", carat, True),
              ("Color", cert.get("color"), True), ("Clarity", cert.get("clarity"), True)]
     for n, (label, val, is_bold) in enumerate(specs):
         if n:
