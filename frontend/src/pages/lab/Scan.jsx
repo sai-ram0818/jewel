@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { api } from '../../lib/api.js';
 import { useToast } from '../../components/Toasts.jsx';
 
-/* A QR scan types the card's web address (https://site/cert/09J...). Reduce it to the certificate number;
+/* A QR scan types the card's web address (https://site/cert/10K...). Reduce it to the certificate number;
    plain codes (certificate no, long code, alpax, short code, document number) pass through unchanged. */
 export function extractCode(raw) {
   const t = String(raw || '').trim();
@@ -62,9 +62,11 @@ export default function Scan({ embedded }) {
   async function lookup(raw) {
     const c = extractCode(raw);
     if (!c) return;
+    // A scanned QR is the card's public address: open that certificate straight away, no sign-in lookup needed.
+    if (c !== String(raw || '').trim() && /^[A-Za-z0-9-]+$/.test(c)) { nav('/cert/' + encodeURIComponent(c)); return; }
     try {
       const hit = await api('/api/scan/' + encodeURIComponent(c));
-      if (hit.kind === 'certificate') nav('/dashboard/certs/finish/' + hit.id);
+      if (hit.kind === 'certificate') nav('/cert/' + encodeURIComponent(hit.cert_no) + '?preview=1');
       else { nav('/dashboard/intake'); toast(`Document #${hit.number} found — open it from the list.`, 'info'); }
     } catch (err) {
       toast(err.message || 'Nothing matches that code', 'error');

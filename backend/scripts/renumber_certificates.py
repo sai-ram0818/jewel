@@ -1,4 +1,4 @@
-"""One-time: give every certificate that is not yet in the new format (09J + 5 digit number from 10100 + YY)
+"""One-time: give every certificate that is not yet in the new format (10K + 5 digit number from 00110 + YY)
 a new report number, oldest first, so they continue the same running sequence.
 
 Run from backend/ (uses the database in .env):
@@ -24,7 +24,7 @@ sys.path.insert(0, str(BACKEND))
 from app import db  # noqa: E402
 from app.lib.ids import CERT_SEQ_START, cert_no  # noqa: E402
 
-NEW = re.compile(r"^09J(\d{5})(\d{2})$")
+NEW = re.compile(r"^10K(\d{5})(\d{2})$")
 
 
 def main() -> None:

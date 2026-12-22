@@ -20,12 +20,12 @@ def _unique_alpax(conn: Connection, lab_id: int) -> str:
 
 def _unique_cert_no(conn: Connection, lab_id: int, created_at=None) -> str:
     # Global (every lab): public lookup resolves cert_no without a lab. The 5 digit middle part counts up by one
-    # across all new-format numbers 09J + 5 digits + YY (10 chars; older longer numbers are left alone), starting at
-    # 10100; the lock stops two creations taking the same one.
+    # across all new-format numbers 10K + 5 digits + YY (10 chars; older numbers are left alone), starting at
+    # 110; the lock stops two creations taking the same one.
     conn.execute("SELECT pg_advisory_xact_lock(90100)")
     row = conn.execute(
-        r"""SELECT COALESCE(MAX(substring(cert_no FROM 4 FOR 5)::int), 10099) + 1 AS n
-              FROM certificates WHERE cert_no ~ '^09J[0-9]{5}[0-9]{2}$'""").fetchone()
+        r"""SELECT COALESCE(MAX(substring(cert_no FROM 4 FOR 5)::int), 109) + 1 AS n
+              FROM certificates WHERE cert_no ~ '^10K[0-9]{5}[0-9]{2}$'""").fetchone()
     n = row["n"] if isinstance(row, dict) else row[0]
     return cert_no(created_at, n)
 
