@@ -37,6 +37,12 @@ DEFAULT_BACK_TEXT = (
 )
 
 
+def two_dp(s: str) -> str:
+    """A plain number with exactly 2 decimals: 19.5 -> 19.50, 15.45 -> 15.45, 3 -> 3.00 (half-up)."""
+    from decimal import ROUND_HALF_UP, Decimal
+    return str(Decimal(s).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+
+
 def carat_text(v, short: bool = False) -> str:
     """'1.19 Carat' on the e-copy; the printed card says Carat / Carats; text that already has a unit is kept."""
     s = str(v or "").strip()
@@ -44,6 +50,7 @@ def carat_text(v, short: bool = False) -> str:
         return "—"
     if not re.fullmatch(r"\d+(\.\d+)?", s):
         return s
+    s = two_dp(s)
     if short:  # printed card: "Carat" up to 1, "Carats" above, like the reference cards
         return f"{s} {'Carat' if float(s) <= 1 else 'Carats'}"
     return f"{s} Carat"

@@ -10,6 +10,7 @@ from reportlab.pdfgen.canvas import Canvas
 
 from . import theme as T
 from .canvas import BADGE_W, Page, brand_caps, draw_corner_gems, draw_gem, draw_member_badge, draw_seal
+from .card import _no_dashes, two_dp
 from ..lib.dates import format_date
 from ..services.photos import read_photo
 
@@ -24,7 +25,7 @@ def display_weight(v) -> str:
     s = str(v or "").strip()
     if not s:
         return "—"
-    return f"{s} Carats" if re.fullmatch(r"\d+(\.\d+)?", s) else s
+    return f"{two_dp(s)} Carats" if re.fullmatch(r"\d+(\.\d+)?", s) else s
 
 
 TITLES = {
@@ -120,7 +121,7 @@ def draw_certificate(c: Canvas, cert: dict, lab: dict, photo: dict | None = None
 
     rows = [
         ("Report No", cert.get("cert_no"), False),
-        ("Description", cert.get("description") or "—", False),
+        ("Description", _no_dashes(cert.get("description")), False),
         ("Shape and Cut", cert.get("shape_cut") or "—", False),
         ("Total Est. Weight", display_weight(cert.get("total_est_weight")), True),
         ("Color", cert.get("color") or "—", False),

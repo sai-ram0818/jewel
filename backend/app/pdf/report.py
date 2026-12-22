@@ -19,6 +19,7 @@ from reportlab.pdfgen.canvas import Canvas
 
 from . import theme as T
 from .canvas import BADGE_W, Page, brand_caps, draw_corner_gems, draw_logo, draw_member_badge, draw_seal
+from .card import _no_dashes
 from .certificate import TITLES, display_weight
 from ..lib.dates import format_date, format_date_time
 from ..services.photos import read_photo
@@ -110,7 +111,7 @@ def render_full_report_pdf(cert: dict, lab: dict, photo: dict | None, customer: 
     photo_w = 168
     left_w = W - 2 * M - photo_w - 18
     rows = [
-        ("Description", cert.get("description") or "—", False),
+        ("Description", _no_dashes(cert.get("description")), False),
         ("Shape and cut", cert.get("shape_cut") or "—", False),
         ("Total est. weight", display_weight(cert.get("total_est_weight")), True),
         ("Colour", cert.get("color") or "—", True),
