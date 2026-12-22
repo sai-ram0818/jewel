@@ -53,7 +53,11 @@ def pool() -> ConnectionPool:
                     DATABASE_URL,
                     min_size=1,
                     max_size=PG_POOL_MAX,
-                    kwargs={"row_factory": js_row, "autocommit": True},
+                    kwargs={"row_factory": js_row, "autocommit": True,
+                            "keepalives": 1, "keepalives_idle": 30, "keepalives_interval": 10, "keepalives_count": 3},
+                    # Neon drops idle connections (and suspends the database): test each connection as it is handed
+                    # out and replace a dead one, instead of failing the request with "SSL connection has been closed".
+                    check=ConnectionPool.check_connection,
                     timeout=30,
                     max_idle=30,
                     open=True,

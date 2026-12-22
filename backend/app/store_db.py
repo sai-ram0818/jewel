@@ -341,6 +341,8 @@ def init_store(s: "StoreDB") -> None:
                   "ON CONFLICT (email) DO NOTHING", a["email"], a["name"], pw_hash, now_iso())
         elif not a["password"]:
             s.run("UPDATE admins SET password_hash = '' WHERE email = ?", a["email"])
+        else:  # a password newly added in config.json for an admin that has none yet
+            s.run("UPDATE admins SET password_hash = ? WHERE email = ? AND COALESCE(password_hash, '') = ''", pw_hash, a["email"])
 
     with s.transaction():
         s.run("SELECT pg_advisory_xact_lock(7002)")  # two workers starting at once seed only once
