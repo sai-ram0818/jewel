@@ -26,6 +26,7 @@ import VerifyReport from './pages/public/VerifyReport.jsx';
 import ReportCard from './components/ReportCard.jsx';
 import CardPage from './pages/public/CardPage.jsx';
 import ViewCertificate from './pages/public/ViewCertificate.jsx';
+import NotFound from './pages/public/NotFound.jsx';
 
 /* Old server paths (bookmarks, printed QR codes) keep working. */
 function Legacy({ to }) {
@@ -43,6 +44,12 @@ function LegacyPrint() {
   return <Navigate replace to={`/dashboard/print/${list}`} />;
 }
 
+/* "/" is the staff sign-in. The app never adds a query to it, so "/?id=..." is a link from the
+   previous website. */
+function Home() {
+  return useLocation().search ? <NotFound /> : <Login />;
+}
+
 const LEGACY = {
   '/lab': 'lab', '/all': 'certs', '/receipts': 'intake', '/dumpusers': 'clients',
   '/scan': 'scan', '/tools': 'estimator', '/reports': 'reports', '/billing': 'billing',
@@ -52,7 +59,7 @@ const LEGACY = {
 export default function App() {
   return (
     <Routes>
-      <Route path="/" element={<Login />} />
+      <Route path="/" element={<Home />} />
       <Route path="/cert/:certNo" element={<CertificatePage />} />
       <Route path="/card/:certNo" element={<CardPage />} />
       <Route path="/view/:certNo" element={<ViewCertificate />} />
@@ -65,7 +72,6 @@ export default function App() {
       <Route path="/lab/login" element={<Navigate replace to="/" />} />
       <Route path="/finish/:id" element={<LegacyFinish />} />
       <Route path="/print/:list" element={<LegacyPrint />} />
-      <Route path="/certificates/:id" element={<LegacyFinish />} />
 
       <Route path="/dashboard" element={<DashboardLayout />}>
         <Route index element={<Overview />} />
@@ -91,7 +97,7 @@ export default function App() {
         <Route path="account" element={<Account />} />
         <Route path="*" element={<Navigate replace to="/dashboard" />} />
       </Route>
-      <Route path="*" element={<Navigate replace to="/" />} />
+      <Route path="*" element={<NotFound />} />
     </Routes>
   );
 }

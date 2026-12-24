@@ -73,6 +73,8 @@ def fix_description(v) -> str:
 def shape_with_count(shape, description) -> str:
     """'Round Brilliant' -> '(90) Round Brilliant' using the diamond count in the description, unless it already has one."""
     s = str(shape if shape is not None else "").strip()
+    if s.startswith("(") and ")" not in s:  # a half-typed bracket: "(Round Brilliant"
+        s = s[1:].strip()
     if not s or re.match(r"^\(\s*\d+\s*\)", s):
         return s
     m = _DIAMOND_COUNT.search(str(description or ""))
@@ -138,9 +140,10 @@ _GEO = {
         # bold values 6.7 pt, wider description, larger photo box, a bit more air after the description and
         # before the comments. Vertical values are the photo's divided by 1.085 (the photo is stretched by
         # the camera angle: the pre-printed header-to-footer distance is 8.5% longer in it than on the stock).
+        # "Report No." and the photo then sit 2.5 pt lower, to clear the pre-printed seal if the paper feeds high.
         lx=10.4, vx=63.0, cx=10.4, right=237.0, desc_right=239.0, lsize=6.14, vsize=6.14, bsize=6.7, lead=6.9,
-        rn=48.8, d1=7.0, after_desc=11.0, spec_gap=(8.9, 9.2, 8.9), comments_gap=13.0,
-        photo=(193.0, 65.2, 44.5, 41.6), shape_size=6.14, shape_lift=0.0),
+        rn=51.3, d1=7.0, after_desc=10.5, spec_gap=(8.9, 9.2, 8.9), comments_gap=11.5,
+        photo=(193.0, 67.7, 44.5, 41.6), shape_size=6.14, shape_lift=0.0),
 }
 _INK = "#1A1A1A"
 
