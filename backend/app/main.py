@@ -6,6 +6,7 @@ All data, uploaded photos included, lives in Neon Postgres: nothing is kept on l
 from __future__ import annotations
 
 import asyncio
+import os
 import time
 from contextlib import asynccontextmanager
 
@@ -19,6 +20,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from . import db, filestore
 from .config import ALLOWED_ORIGINS, PUBLIC_BASE_URL
 from .errors import HttpError
+from .lib.keepalive import keep_awake
 from .routers import (admin, billing, certificates, customers, documents, lab, maintenance, photos, public, reception,
                       printing, showcase, store, tools)
 from .services.labs import ensure_lab_columns, seed_saved_codes
@@ -44,9 +46,11 @@ async def lifespan(_app: FastAPI):
     await asyncio.to_thread(seed_saved_codes)
     await asyncio.to_thread(ensure_reception_cert_columns)
     await asyncio.to_thread(ensure_print_tables)
-    task = asyncio.create_task(_cleanup_sessions())
+    tasks = [asyncio.create_task(_cleanup_sessions()),
+             asyncio.create_task(keep_awake(os.getenv("RENDER_EXTERNAL_URL", "")))]
     yield
-    task.cancel()
+    for task in tasks:
+        task.cancel()
     db.close_pool()
 
 

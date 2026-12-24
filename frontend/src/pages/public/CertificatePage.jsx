@@ -84,7 +84,7 @@ function ScanLoader({ onDone }) {
     const t = setTimeout(() => {
       try { sessionStorage.setItem(SEEN_KEY, '1'); } catch (e) { /* private mode: just show it again next time */ }
       onDone();
-    }, 1100);
+    }, 1000);
     return () => clearTimeout(t);
   }, [onDone]);
   return (
