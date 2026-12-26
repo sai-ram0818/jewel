@@ -23,9 +23,12 @@ const SAMPLE = {
 const TITLES = { JD: 'Jewellery Report', GS: 'Gemstone Report', LD: 'Diamond Report', RD: 'Rudraksh Report' };
 const ECOPY_TITLES = { JD: 'JEWELRY REPORT', GS: 'GEMSTONE REPORT', LD: 'DIAMOND REPORT', RD: 'RUDRAKSH REPORT' };
 
-/* Gross weight in the description with 2 decimals only ("39.820 g." -> "39.82 g."). */
+/* Gross weight in the description with exactly 2 decimals ("110.000 g." -> "110.00 g.") and spaces around counts ("Fifty Five(155)" -> "Fifty Five (155)"). */
 function fixDescription(d) {
-  return String(d == null ? '' : d).replace(/(weighing in total\s+)(\d+(?:\.\d+)?)(\s*g)/i, (m, a, n, g) => a + (+n).toFixed(2) + g);
+  return String(d == null ? '' : d)
+    .replace(/(weighing in total\s+)(\d+(?:\.\d+)?)(\s*g)/i, (m, a, n, g) => a + (+n).toFixed(2) + g)
+    .replace(/([A-Za-z0-9])\((\d+)\)/g, '$1 ($2)')
+    .replace(/\((\d+)\)(?=[A-Za-z])/g, '($1) ');
 }
 
 /* "Round Brilliant" -> "(90) Round Brilliant" from the diamond count in the description, unless it already has one. */

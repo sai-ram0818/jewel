@@ -27,11 +27,25 @@ export const initials = (name) => String(name || '?').trim().split(/\s+/).map((w
 /* ---- lab (IST) helpers ---- */
 export const money = (n) => Number(n || 0).toFixed(2);
 
-/** Postgres numeric "50.420" -> "50.42" (shown as typed). */
+/** Postgres numeric "50.420" -> "50.42", "110." -> "110" (shown as typed). */
 export function num(v) {
   if (v === null || v === undefined || v === '') return '';
-  const s = String(v);
-  return /^-?\d+\.\d+$/.test(s) ? s.replace(/0+$/, '').replace(/\.$/, '') : s;
+  const s = String(v).trim();
+  if (/^-?\d+\.\d*$/.test(s)) return s.replace(/0+$/, '').replace(/\.$/, '') || '0';
+  return s;
+}
+
+/** Gross weight: always exactly 2 decimals ("110" -> "110.00", "110.000" -> "110.00", "19.5" -> "19.50"); '' when empty. */
+export function wt2(v) {
+  if (v === null || v === undefined) return '';
+  let t = String(v).replace(/[^\d.]/g, '');
+  const i = t.indexOf('.');
+  if (i >= 0) t = t.slice(0, i + 1) + t.slice(i + 1).replace(/\./g, '');
+  if (t === '' || t === '.') return '';
+  if (t.startsWith('.')) t = '0' + t;
+  const n = Number(t);
+  if (!Number.isFinite(n)) return '';
+  return (Math.round((n + Number.EPSILON) * 100) / 100).toFixed(2);
 }
 
 /** Gross weight: always exactly 3 decimals ("99.99" -> "99.990", "5" -> "5.000"); '' when empty or not a number. */

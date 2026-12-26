@@ -48,15 +48,21 @@ def phrase_item(item: str, metal: str) -> str:
     return f"One {m}{SINGULAR.get(item, item)}".strip()
 
 
+def two_dp(v) -> str:
+    """A plain number with exactly 2 decimals: 110 -> 110.00, 110.000 -> 110.00, 19.5 -> 19.50 (half-up)."""
+    from decimal import ROUND_HALF_UP, Decimal
+    return str(Decimal(str(v).strip()).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+
+
 def stone_list(colored_count: int, gem_count: int, pcs: int, stone: str) -> str:
     """Fixed order, skip empty counts, " & " before the last part."""
     parts = []
     if colored_count > 0:
-        parts.append(f"{number_to_words(colored_count)}({colored_count}) Colored Stones")
+        parts.append(f"{number_to_words(colored_count)} ({colored_count}) Colored Stones")
     if gem_count > 0:
-        parts.append(f"{number_to_words(gem_count)}({gem_count}) Gemstones")
+        parts.append(f"{number_to_words(gem_count)} ({gem_count}) Gemstones")
     if pcs > 0:
-        parts.append(f"{number_to_words(pcs)}({pcs}) {stone}")
+        parts.append(f"{number_to_words(pcs)} ({pcs}) {stone}")
     if not parts:
         return ""
     if len(parts) == 1:
@@ -103,7 +109,7 @@ def build_description(inp: dict | None = None, current: dict | None = None) -> d
     head = phrase_item(item, metal)
     polish_clause = f", {polish}" if polish else ""
     lst = stone_list(colored_count, gem_count, pcs, stone)
-    description = f"{head}{polish_clause}, weighing in total {w:.2f} g., containing {lst}."
+    description = f"{head}{polish_clause}, weighing in total {two_dp(weight)} g., containing {lst}."
 
     current_shape = _s(current.get("shape_cut"))
     shape_cut = current_shape or (f"({pcs}) Round Brilliant" if re.search("diamond", stone, re.I) else current_shape)

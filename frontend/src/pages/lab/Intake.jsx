@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState, useId } from 'react';
 import { Link } from 'react-router-dom';
 import { api, apiUrl, qs } from '../../lib/api.js';
-import { initials, num, todayIso, wt3 } from '../../lib/format.js';
+import { initials, num, todayIso, wt2 } from '../../lib/format.js';
 import { priceMap } from '../../lib/prices.js';
 import Combo from '../../components/Combo.jsx';
 import { ModalFrame, useModal } from '../../components/Modal.jsx';
@@ -64,7 +64,7 @@ function DocumentForm({ existing, init, close, onSaved, reopen }) {
     delivery: doc && doc.delivery_date ? String(doc.delivery_date).slice(0, 10) : todayIso(),
     comments: doc ? doc.comments || '' : '',
     lines: isEdit && existing.lines.length
-      ? existing.lines.map((l) => ({ key: l.id, id: l.id, report_type: l.report_type || 'JD', description: l.description || '', weight_g: wt3(l.weight_g), ct_wt: padWt(num(l.ct_wt)), pcs: l.pcs != null ? String(l.pcs) : '', metal: l.metal || '', style: l.style || '', amount: l.amount != null ? String(Number(l.amount)) : '' }))
+      ? existing.lines.map((l) => ({ key: l.id, id: l.id, report_type: l.report_type || 'JD', description: l.description || '', weight_g: wt2(l.weight_g), ct_wt: padWt(num(l.ct_wt)), pcs: l.pcs != null ? String(l.pcs) : '', metal: l.metal || '', style: l.style || '', amount: l.amount != null ? String(Number(l.amount)) : '' }))
       : [blankLine()],
   });
   const [hits, setHits] = useState(null);
@@ -101,7 +101,7 @@ function DocumentForm({ existing, init, close, onSaved, reopen }) {
 
   async function save() {
     if (!s.picked && !isEdit) { toast('Choose a customer first.', 'error'); return; }
-    const lines = s.lines.map(({ key, ...l }) => Object.fromEntries(Object.entries({ ...l, weight_g: wt3(l.weight_g), ct_wt: padWt(l.ct_wt) }).map(([k, v]) => [k, typeof v === 'string' ? v.trim() : v])))
+    const lines = s.lines.map(({ key, ...l }) => Object.fromEntries(Object.entries({ ...l, weight_g: wt2(l.weight_g), ct_wt: padWt(l.ct_wt) }).map(([k, v]) => [k, typeof v === 'string' ? v.trim() : v])))
       .filter((l) => l.description);
     if (!lines.length) { toast('Add at least one line with a description.', 'error'); return; }
     const payload = {
@@ -163,7 +163,7 @@ function DocumentForm({ existing, init, close, onSaved, reopen }) {
               {TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
             </select>
             <Combo values={lk.item} value={l.description} onChange={(v) => setLine(i, 'description', v)} placeholder="Description" aria-label="Item description" />
-            <label className="ll"><span className="ll-t">Weight (g)</span><input className="f-input" aria-label="Weight in grams" inputMode="decimal" placeholder="000.000" value={l.weight_g} onChange={(e) => setLine(i, 'weight_g', cleanWt(e.target.value))} onBlur={() => setLine(i, 'weight_g', wt3(l.weight_g))} /></label>
+            <label className="ll"><span className="ll-t">Weight (g)</span><input className="f-input" aria-label="Weight in grams" inputMode="decimal" placeholder="0.00" value={l.weight_g} onChange={(e) => setLine(i, 'weight_g', cleanWt(e.target.value))} onBlur={() => setLine(i, 'weight_g', wt2(l.weight_g))} /></label>
             <label className="ll"><span className="ll-t">Ct wt</span><input className="f-input" aria-label="Carat weight" inputMode="decimal" placeholder="000.000" value={l.ct_wt} onChange={(e) => setLine(i, 'ct_wt', cleanWt(e.target.value))} onBlur={() => setLine(i, 'ct_wt', padWt(l.ct_wt))} /></label>
             <label className="ll"><span className="ll-t">Pcs</span><input className="f-input" aria-label="Pieces" inputMode="numeric" placeholder="Pcs" value={l.pcs} onChange={(e) => setLine(i, 'pcs', e.target.value)} /></label>
             <Combo values={lk.metal} value={l.metal} onChange={(v) => setLine(i, 'metal', v)} placeholder="Metal" aria-label="Metal" />
@@ -205,7 +205,7 @@ function ViewDocument({ id, close, onEdit, onChanged }) {
                 <td className="it-name">{l.description}<small>{[l.metal, l.style ? 'Style ' + l.style : ''].filter(Boolean).join(' · ')}</small></td>
                 <td>{l.cert_no ? <><Link className="linkish" to={'/dashboard/certs/finish/' + l.cert_id} onClick={close}>{l.cert_no}</Link>
                   <span className="long-code"><StatusPill status={l.certificate_status} /></span></> : '—'}</td>
-                <td>{l.weight_g != null ? wt3(l.weight_g) + ' g' : '—'}</td>
+                <td>{l.weight_g != null ? wt2(l.weight_g) + ' g' : '—'}</td>
                 <td>{l.ct_wt != null ? num(l.ct_wt) : '—'}</td>
                 <td>{l.pcs != null ? String(l.pcs) : '—'}</td>
               </tr>

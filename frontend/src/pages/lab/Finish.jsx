@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, apiForm, apiUrl } from '../../lib/api.js';
-import { num, wt3 } from '../../lib/format.js';
+import { num, wt2 } from '../../lib/format.js';
 import Combo from '../../components/Combo.jsx';
 import ReportCard, { cardData } from '../../components/ReportCard.jsx';
 import { ModalFrame, useModal } from '../../components/Modal.jsx';
@@ -192,7 +192,7 @@ function FinishForm({ data }) {
     amount: c.amount != null ? String(Number(c.amount)) : '',
   });
   const [b, setB] = useState({
-    metal: b0.metal || '', item: b0.item || '', polish: b0.polish || '', weight_g: wt3(b0.weight_g), pcs: b0.pcs != null ? String(b0.pcs) : '',
+    metal: b0.metal || '', item: b0.item || '', polish: b0.polish || '', weight_g: wt2(b0.weight_g), pcs: b0.pcs != null ? String(b0.pcs) : '',
     stone: b0.stone || '', gem_count: b0.gem_count != null ? String(b0.gem_count) : '', colored_count: b0.colored_count != null ? String(b0.colored_count) : '', ct_wt: num(b0.ct_wt),
   });
   // Values typed when the certificate was created are shown as plain text, not asked for again; "Change" reopens the box.
@@ -209,7 +209,7 @@ function FinishForm({ data }) {
   const sf = (k) => (v) => setF((s) => ({ ...s, [k]: v }));
   const inF = (k) => (e) => sf(k)(e.target.value);
   const inB = (k) => (e) => setB((s) => ({ ...s, [k]: e.target.value }));
-  const fields = () => ({ ...f, builder_state: { ...b, weight_g: wt3(b.weight_g) } });
+  const fields = () => ({ ...f, builder_state: { ...b, weight_g: wt2(b.weight_g) } });
 
   const noteRows = [['Report type', notes.report_type], ['Report number', notes.report_number], ['Report serial', notes.report_serial], ['Pcs', notes.pcs],
     ['Ct wt', notes.ctwt], ['Metal', notes.metal], ['Weight', notes.weight], ['Description', notes.description], ['Style', notes.style]]
@@ -224,9 +224,9 @@ function FinishForm({ data }) {
     setBusy('wand');
     setWandMissing(null);
     try {
-      const out = await api('/api/description/build', { certificate_id: c.id, inputs: { ...b, weight_g: wt3(b.weight_g) }, current: { shape_cut: f.shape_cut, comments: f.comments, total_est_weight: f.total_est_weight } });
+      const out = await api('/api/description/build', { certificate_id: c.id, inputs: { ...b, weight_g: wt2(b.weight_g) }, current: { shape_cut: f.shape_cut, comments: f.comments, total_est_weight: f.total_est_weight } });
       setF((s) => ({ ...s, description: out.description, shape_cut: out.shape_cut || s.shape_cut, total_est_weight: out.total_est_weight || s.total_est_weight, comments: out.comments }));
-      setB((x) => ({ ...x, weight_g: wt3(x.weight_g) }));
+      setB((x) => ({ ...x, weight_g: wt2(x.weight_g) }));
       toast('Description built.', 'success');
     } catch (e) {
       const miss = e.data && e.data.details && e.data.details.missing;
@@ -393,7 +393,7 @@ function FinishForm({ data }) {
               <div><label className="f-label">Gross weight (g)</label>
                 {had.weight && !reopen.weight
                   ? <p className="entered">{b.weight_g} g <button type="button" className="linkish" onClick={() => setReopen((r) => ({ ...r, weight: true }))}>Change</button></p>
-                  : <input className="f-input" inputMode="decimal" value={b.weight_g} onChange={inB('weight_g')} onBlur={() => setB((s) => ({ ...s, weight_g: wt3(s.weight_g) }))} />}</div>
+                  : <input className="f-input" inputMode="decimal" value={b.weight_g} onChange={inB('weight_g')} onBlur={() => setB((s) => ({ ...s, weight_g: wt2(s.weight_g) }))} />}</div>
               <div><label className="f-label">Stone pieces count</label><input className="f-input" inputMode="numeric" value={b.pcs} onChange={inB('pcs')} /></div>
               <div><label className="f-label">Stone *</label><select className="f-select" value={b.stone} onChange={inB('stone')}><Opts values={['', ...STONES]} /></select></div>
               <div><label className="f-label">Gemstones count</label><input className="f-input" inputMode="numeric" value={b.gem_count} onChange={inB('gem_count')} /></div>

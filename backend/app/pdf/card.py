@@ -62,12 +62,16 @@ def _dash(v) -> str:
 
 
 _G_WEIGHT = re.compile(r"(weighing in total\s+)(\d+(?:\.\d+)?)(\s*g)", re.I)
+_COUNT_BEFORE = re.compile(r"([A-Za-z0-9])\((\d+)\)")
+_COUNT_AFTER = re.compile(r"\((\d+)\)(?=[A-Za-z])")
 _DIAMOND_COUNT = re.compile(r"\((\d+)\)\s*(?:Natural\s+|Lab[\s-]*Grown\s+)?Diamonds?", re.I)
 
 
 def fix_description(v) -> str:
-    """Gross weight in the description with 2 decimals only: 'weighing in total 39.820 g.' -> '39.82 g.'"""
-    return _G_WEIGHT.sub(lambda m: m.group(1) + two_dp(m.group(2)) + m.group(3), str(v if v is not None else ""))
+    """Gross weight in the description with exactly 2 decimals ('110.000 g.' -> '110.00 g.') and spaces around counts ('Fifty Five(155)' -> 'Fifty Five (155)')."""
+    s = _G_WEIGHT.sub(lambda m: m.group(1) + two_dp(m.group(2)) + m.group(3), str(v if v is not None else ""))
+    s = _COUNT_BEFORE.sub(r"\1 (\2)", s)
+    return _COUNT_AFTER.sub(r"(\1) ", s)
 
 
 def shape_with_count(shape, description) -> str:
@@ -142,8 +146,8 @@ _GEO = {
         # the camera angle: the pre-printed header-to-footer distance is 8.5% longer in it than on the stock).
         # "Report No." and the photo then sit 2.5 pt lower, to clear the pre-printed seal if the paper feeds high.
         lx=10.4, vx=63.0, cx=10.4, right=237.0, desc_right=239.0, lsize=6.14, vsize=6.14, bsize=6.7, lead=6.9,
-        rn=51.3, d1=7.0, after_desc=10.5, spec_gap=(8.9, 9.2, 8.9), comments_gap=11.5,
-        photo=(193.0, 67.7, 44.5, 41.6), shape_size=6.14, shape_lift=0.0),
+        rn=51.3 + MM, d1=7.0, after_desc=10.5, spec_gap=(8.9, 9.2, 8.9), comments_gap=11.5,
+        photo=(193.0, 67.7 + MM, 44.5, 41.6), shape_size=6.14, shape_lift=0.0),
 }
 _INK = "#1A1A1A"
 
@@ -265,8 +269,8 @@ def draw_card_front(c: Canvas, x: float, y: float, cert: dict, lab: dict, photo:
         c.drawText(t)
         c.restoreState()
     else:
-        qr, qy = 28.3, 1.8  # 8 pt (about one mouse-pointer height) higher than before
-        qx = (CW - qr) / 2 - 2.0  # centred on the card, nudged 2 pt left; the title is pre-printed / not shown
+        qr, qy = 28.3, 1.8 + 2.0 * MM  # 2 mm lower than before
+        qx = (CW - qr) / 2 - 2.0 + 2.0 * MM  # 2 mm right of previous position
         if url:
             try:
                 p.qr(url, qx, qy, qr, dark="#333333", light="#FFFFFF")
