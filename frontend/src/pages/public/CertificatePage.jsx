@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, apiUrl } from '../../lib/api.js';
 import { useModal } from '../../components/Modal.jsx';
 import { useToast } from '../../components/Toasts.jsx';
-import { SiteHeader, SiteFooter } from '../../components/PublicSite.jsx';
+import SiteSections, { SiteHeader, SiteFooter } from '../../components/PublicSite.jsx';
 
 /** The old page was always light; force it while mounted. */
 export function useLightPage(bodyClass, title) {
@@ -192,6 +192,7 @@ export default function CertificatePage() {
         )}
 
       </main>
+      <SiteSections lab={p.lab} certificate={p} photoUrl={p.photo_url ? apiUrl(p.photo_url) : null} />
       <SiteFooter lab={p.lab} certNo={p.cert_no} />
     </div>
   );
