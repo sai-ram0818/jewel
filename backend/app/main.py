@@ -20,7 +20,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from . import db, filestore
 from .config import ALLOWED_ORIGINS, PUBLIC_BASE_URL
 from .errors import HttpError
-from .lib.keepalive import keep_awake
+from .lib.keepalive import DB_DEFAULT_END_HOUR, DB_DEFAULT_START_HOUR, keep_awake, keep_db_awake
 from .routers import (admin, billing, certificates, customers, documents, lab, maintenance, photos, public, reception,
                       printing, showcase, store, tools)
 from .services.labs import ensure_lab_columns, seed_saved_codes
@@ -46,8 +46,15 @@ async def lifespan(_app: FastAPI):
     await asyncio.to_thread(seed_saved_codes)
     await asyncio.to_thread(ensure_reception_cert_columns)
     await asyncio.to_thread(ensure_print_tables)
+    render_url = os.getenv("RENDER_EXTERNAL_URL", "").strip()
+    db_keepalive_on = os.getenv("DB_KEEPALIVE_ENABLED", "1").strip().lower() not in ("0", "false", "no", "off")
+    db_start = int(os.getenv("DB_KEEPALIVE_START_HOUR", str(DB_DEFAULT_START_HOUR)))
+    db_end = int(os.getenv("DB_KEEPALIVE_END_HOUR", str(DB_DEFAULT_END_HOUR)))
     tasks = [asyncio.create_task(_cleanup_sessions()),
-             asyncio.create_task(keep_awake(os.getenv("RENDER_EXTERNAL_URL", "")))]
+             asyncio.create_task(keep_awake(render_url))]
+    if render_url and db_keepalive_on:
+        tasks.append(asyncio.create_task(keep_db_awake(lambda: db.one("SELECT 1"),
+                                                       start_hour=db_start, end_hour=db_end)))
     yield
     for task in tasks:
         task.cancel()
@@ -102,6 +109,16 @@ for r in (store, reception, showcase, public, lab, customers, documents, certifi
 @app.get("/health")
 def health():
     return {"ok": True}
+
+
+@app.get("/health/db")
+async def health_db():
+    try:
+        await asyncio.to_thread(db.one, "SELECT 1 AS ok")
+        return {"ok": True, "db": True}
+    except Exception as err:  # noqa: BLE001
+        print("health/db check failed:", repr(err))
+        return JSONResponse({"ok": False, "db": False}, status_code=503)
 
 
 @app.get("/")
