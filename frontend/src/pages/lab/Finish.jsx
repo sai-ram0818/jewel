@@ -284,7 +284,7 @@ function FinishForm({ data }) {
 
   const isFinished = !!result || c.status === 'finished';
   const certHref = '/view/' + encodeURIComponent(c.cert_no) + (isFinished ? '' : '?preview=1');
-  const cardHref = '/card/' + encodeURIComponent(c.cert_no) + '?print=1' + (isFinished ? '' : '&preview=1');
+  const cardHref = isFinished ? '/dashboard/print/' + c.serial_no : '/card/' + encodeURIComponent(c.cert_no) + '?print=1&preview=1';
   const reportPdf = apiUrl(`/api/certificates/${c.id}/report.pdf`);
   // The card as it will print, straight from what is typed above (unsaved edits included).
   const live = cardData({ ...c, ...f, photo_url: photo && photo.url + (photoV ? '?v=' + photoV : ''), lab: { member_badge: data.member_badge } });

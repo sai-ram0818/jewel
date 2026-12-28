@@ -3,11 +3,12 @@ from __future__ import annotations
 
 import io
 import json
+import math
 
 from reportlab.pdfgen.canvas import Canvas
 
 from .. import db
-from ..pdf.card import CH, CW, MM, draw_card_back, draw_card_front
+from ..pdf.card import ADJUST_LIMITS, CH, CW, MM, draw_card_back, draw_card_front
 
 A4_W, A4_H = 210 * MM, 297 * MM
 
@@ -23,7 +24,10 @@ DEFAULTS = {
     "preprinted_stock": True,
     "flip": "long",                            # long | short edge
     "back_text": "",
+    "adjust": {},                              # {part: [right_mm, down_mm]}, see ADJUST_LIMITS in pdf/card.py
+    "cards": {},                               # {short code: {"offset": [right, down], "adjust": {...}}}: one card, on top of the above
 }
+CARD_OFFSET_MAX = 10.0  # mm, one certificate on its own
 LIMITS = {"cols": (1, 2), "rows": (1, 5)}
 
 
@@ -55,13 +59,66 @@ def get_settings(lab_id: int) -> dict:
     return {**DEFAULTS, **{k: v for k, v in data.items() if k in DEFAULTS}}
 
 
+def clean_adjust(raw: dict, own: bool = False) -> dict:
+    """Known parts only, each move within its limits; parts that are not moved are left out. `own`: one card's
+    moves, which may first have to undo the move for all cards, so they get the full width of the limits."""
+    if not isinstance(raw, dict):
+        raise ValueError("adjust")
+    out: dict = {}
+    for part, limits in ADJUST_LIMITS.items():
+        if part not in raw:
+            continue
+        move = [float(v) for v in raw[part]]
+        if len(move) != 2 or not all(map(math.isfinite, move)):
+            raise ValueError(part)
+        if own:
+            limits = [(lo - hi, hi - lo) for lo, hi in limits]
+        move = [round(max(lo, min(hi, v)), 2) for v, (lo, hi) in zip(move, limits)]
+        if any(move):
+            out[part] = move
+    return out
+
+
+def _own_offset(v) -> list:
+    move = [float(x) for x in (v or (0, 0))]
+    if len(move) != 2 or not all(map(math.isfinite, move)):
+        raise ValueError("offset")
+    return [round(max(-CARD_OFFSET_MAX, min(CARD_OFFSET_MAX, x)), 2) for x in move]
+
+
+def clean_cards(raw: dict) -> dict:
+    """Moves of single certificates by short code; a certificate with no moves left is dropped."""
+    if not isinstance(raw, dict):
+        raise ValueError("cards")
+    out: dict = {}
+    for code, own in raw.items():
+        if not isinstance(own, dict):
+            raise ValueError("cards")
+        offset, adjust = _own_offset(own.get("offset")), clean_adjust(own.get("adjust") or {}, own=True)
+        if any(offset) or adjust:
+            out[str(int(code))] = {"offset": offset, "adjust": adjust}
+    return out
+
+
+def for_card(st: dict, code) -> tuple[list, dict]:
+    """What applies to one certificate: its own offset, and the lab's part moves plus its own."""
+    own = st["cards"].get(str(code)) or {}
+    parts, mine = st["adjust"], own.get("adjust") or {}
+    total = {p: [a + b for a, b in zip(parts.get(p, (0, 0)), mine.get(p, (0, 0)))] for p in {*parts, *mine}}
+    return own.get("offset") or [0.0, 0.0], clean_adjust(total)
+
+
 def clean_settings(raw: dict) -> dict:
     out: dict = {}
     for k, default in DEFAULTS.items():
         if k not in raw:
             continue
         v = raw[k]
-        if isinstance(default, bool):
+        if k == "adjust":
+            out[k] = clean_adjust(v)
+        elif k == "cards":
+            out[k] = clean_cards(v)
+        elif isinstance(default, bool):
             out[k] = bool(v)
         elif k == "flip":
             out[k] = "short" if v == "short" else "long"
@@ -71,6 +128,8 @@ def clean_settings(raw: dict) -> dict:
             lo, hi = LIMITS[k]
             out[k] = max(lo, min(hi, int(float(v))))
         else:
+            if not math.isfinite(float(v)):
+                raise ValueError(k)
             out[k] = max(-50.0, min(300.0, float(v)))  # mm
     return out
 
@@ -107,9 +166,28 @@ def _slot_xy(st: dict, col: int, row: int, back: bool) -> tuple[float, float]:
     return x, y
 
 
-def render_sheets(slots: list, st: dict, side: str, lab: dict, url_for, test: bool = False) -> bytes:
+def _draw_guide(c: Canvas, home: tuple, at: tuple, st: dict, boxes: dict, guide: dict, cert: dict) -> None:
+    c.saveState()
+    c.setLineWidth(0.4)
+    c.setStrokeColorRGB(0.6, 0.6, 0.6)
+    c.setDash(3, 2)
+    c.rect(home[0] - st["offset_x_mm"] * MM, A4_H - home[1] + st["offset_y_mm"] * MM - CH, CW, CH)
+    box = {**boxes, "card": (0, 0, CW, CH)}.get(guide.get("part") or "")
+    if box and guide.get("code") in (None, cert.get("serial_no")):
+        bx, by, bw, bh = box
+        c.setDash()
+        c.setLineWidth(0.8)
+        c.setStrokeColorRGB(0.12, 0.44, 0.92)
+        c.rect(at[0] + bx - 1, A4_H - at[1] - by - bh - 1, bw + 2, bh + 2)
+    c.restoreState()
+
+
+def render_sheets(slots: list, st: dict, side: str, lab: dict, url_for, test: bool = False,
+                  guide: dict | None = None) -> bytes:
     """slots: list of (cert, photo, back_flag) or None for an empty position.
-    side: "front" | "back". One A4 page per `cols*rows` positions."""
+    side: "front" | "back". One A4 page per `cols*rows` positions.
+    guide: only for the preview on screen: dashes each card's place on the sheet and outlines what is being
+    moved, {"code": short code or None for all cards, "part": a part or "card"}."""
     buf = io.BytesIO()
     c = Canvas(buf, pagesize=(A4_W, A4_H))
     c.setTitle("Certificate cards")
@@ -135,10 +213,16 @@ def render_sheets(slots: list, st: dict, side: str, lab: dict, url_for, test: bo
             if not slot:
                 continue
             cert, photo, only_back = slot
+            home = (x, y)
             if back:
                 draw_card_back(c, x, y, st.get("back_text") or None, page_h=A4_H)
             elif not only_back:
-                draw_card_front(c, x, y, cert, lab, photo, url_for(cert), "print", st["preprinted_stock"], page_h=A4_H)
+                # one card's own move is for its front; its back stays in place on the stock
+                (ox, oy), adjust = for_card(st, cert.get("serial_no"))
+                x, y = x + ox * MM, y + oy * MM
+                boxes = draw_card_front(c, x, y, cert, lab, photo, url_for(cert), "print", st["preprinted_stock"], page_h=A4_H, adjust=adjust)
+                if guide is not None:
+                    _draw_guide(c, home, (x, y), st, boxes, guide, cert)
         c.showPage()
     c.save()
     return buf.getvalue()

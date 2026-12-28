@@ -151,6 +151,23 @@ _GEO = {
 }
 _INK = "#1A1A1A"
 
+# Parts of the printed card an admin can move, and how far (mm): ((left, right), (up, down)). The limits
+# keep each part on the card; long text that would run off the top or bottom is held back when it is drawn.
+ADJUST_LIMITS = {
+    "qr": ((-39.0, 36.0), (-2.5, 41.0)),
+    "report_no": ((-3.5, 35.0), (-16.5, 34.0)),
+    "description": ((-3.5, 20.0), (-19.0, 26.0)),
+    "details": ((-3.5, 20.0), (-23.0, 13.0)),
+    "photo": ((-68.0, 1.5), (-24.5, 14.0)),
+    "comments": ((-3.5, 20.0), (-39.0, 11.0)),
+}
+PARTS = tuple(ADJUST_LIMITS)
+
+
+def _hold(top: float, bottom: float, d: float) -> float:
+    """`d` cut back so a block spanning top..bottom stays on the card. Never moves an unadjusted block."""
+    return max(min(d, max(0.0, CH - 1 - bottom)), min(0.0, 1 - top))
+
 
 def _wrap_hanging(text: str, font: str, size: float, first_w: float, rest_w: float, max_lines: int) -> list[str]:
     """Greedy word wrap: the first line is `first_w` wide (it starts after the label), the rest `rest_w`."""
@@ -172,13 +189,21 @@ def _wrap_hanging(text: str, font: str, size: float, first_w: float, rest_w: flo
 
 def _draw_flow(c: Canvas, H: float, label: str, text: str, y: float, g: dict, font: str, bold_font: str,
                size: float, right: float, bold: bool = False, max_lines: int = 3, min_size: float = 4.4,
-               label_x: float | None = None, photo: tuple | None = None) -> tuple[float, float]:
+               label_x: float | None = None, photo: tuple | None = None,
+               shift: tuple[float, float] = (0.0, 0.0)) -> tuple[float, tuple, bool]:
     """`label` + ': text' wrapping back to the label's left edge ("hanging"). `y` is the first baseline from
-    the top. Shrinks the type until it fits `max_lines` and never runs under the photo. Returns
-    (baseline of the last line, size used)."""
+    the top. Shrinks the type until it fits `max_lines` and never runs under the photo. `shift` moves the
+    block (right, down) in points. Returns (baseline of the last line as if not moved down, the box drawn
+    in as x, y, w, h, whether every line stops before the photo)."""
     from reportlab.pdfbase.pdfmetrics import stringWidth
-    lx = g["lx"] if label_x is None else label_x
-    vx = g["vx"]
+    dx, dy = shift
+    lx = (g["lx"] if label_x is None else label_x) + dx
+    vx = g["vx"] + dx
+    if dx:
+        right = min(right + dx, max(right, CW - 3.6))
+    if photo and photo[0] < vx + 40:  # the photo was moved over the text's own column: nothing left to wrap in
+        photo = None
+    y0, y = y, y + dy
     body = ": " + text
     f = bold_font if bold else font
     sz = size
@@ -204,12 +229,16 @@ def _draw_flow(c: Canvas, H: float, label: str, text: str, y: float, g: dict, fo
         if cur:
             lines.append(cur)
         if len(lines) <= max_lines or sz <= min_size:
-            break
+            held = _hold(y0 - 6, y0 + (min(len(lines), max_lines) - 1) * lead + 2, y - y0)
+            if abs(held - (y - y0)) < 0.01:
+                break
+            y = y0 + held  # too long to sit this far up or down: hold it on the card and wrap again
+            continue
         sz = round(sz - 0.1, 2)
     if len(lines) > max_lines:  # still too long at the smallest size: cut with an ellipsis
         lines = lines[:max_lines]
         last = lines[-1]
-        while last and (lx + stringWidth(last + "…", f, sz) > right):
+        while last and (lx + stringWidth(last + "…", f, sz) > (bound(max_lines - 1) if dx or dy else right)):
             last = last.rsplit(" ", 1)[0] if " " in last else last[:-1]
         lines[-1] = last + "…"
     lead = g["lead"] * sz / size
@@ -219,7 +248,10 @@ def _draw_flow(c: Canvas, H: float, label: str, text: str, y: float, g: dict, fo
     c.setFont(f, sz)
     for n, ln in enumerate(lines):
         c.drawString(vx if n == 0 else lx, H - (y + n * lead), ln)
-    return y + (len(lines) - 1) * lead, sz
+    ends = [(vx if n == 0 else lx) + stringWidth(ln, f, sz) for n, ln in enumerate(lines)]
+    clear = all(e <= bound(n) + 0.01 for n, e in enumerate(ends))
+    return (y0 + (len(lines) - 1) * lead,
+            (lx, y - 6, max(ends, default=vx) - lx, (len(lines) - 1) * lead + 8), clear)
 
 
 def _draw_watermark(p: Page) -> None:
@@ -229,15 +261,24 @@ def _draw_watermark(p: Page) -> None:
 
 
 def draw_card_front(c: Canvas, x: float, y: float, cert: dict, lab: dict, photo: dict | None, url: str,
-                    variant: str = "print", preprinted: bool = True, page_h: float | None = None) -> None:
+                    variant: str = "print", preprinted: bool = True, page_h: float | None = None,
+                    adjust: dict | None = None) -> dict:
     """Draw the front with its top-left at (x, y) points from the top of a page `page_h` tall.
 
     ecopy: logo, red E-COPY, "JEWELRY REPORT" top right, rows, photo, footer notice, watermark (no QR).
-    print: QR centre-top with "Jewellery Report" beside it, rows, photo; logo only when the stock isn't pre-printed."""
+    print: QR centre-top with "Jewellery Report" beside it, rows, photo; logo only when the stock isn't pre-printed.
+    `adjust` ({part: [right_mm, down_mm]}) moves parts of the printed card; the e-copy ignores it. Each part
+    moves on its own: the others keep their places. Returns {part: (x, y, w, h)} in points from the card's top left."""
     from reportlab.pdfbase.pdfmetrics import stringWidth
 
     page_h = page_h if page_h is not None else CH
     ecopy = variant == "ecopy"
+    moves = {} if ecopy else (adjust or {})
+    boxes: dict = {}
+
+    def shift(part: str) -> tuple[float, float]:
+        mx, my = moves.get(part) or (0.0, 0.0)
+        return mx * MM, my * MM
     g = _GEO["ecopy" if ecopy else "print"]
     font, bold = _gothic_fonts()  # Century Gothic on both; Helvetica if the font files are not installed
     c.saveState()
@@ -271,53 +312,70 @@ def draw_card_front(c: Canvas, x: float, y: float, cert: dict, lab: dict, photo:
     else:
         qr, qy = 28.3, 1.8 + 2.0 * MM  # 2 mm lower than before
         qx = (CW - qr) / 2 - 2.0 + 2.0 * MM  # 2 mm right of previous position
+        dx, dy = shift("qr")
+        qx, qy = qx + dx, qy + dy
+        boxes["qr"] = (qx, qy, qr, qr)
         if url:
             try:
                 p.qr(url, qx, qy, qr, dark="#333333", light="#FFFFFF")
             except Exception:  # noqa: BLE001 - a missing QR must never break the card
                 pass
 
-    px, py, pw, ph = g["photo"]
+    _, base_py, pw, ph = g["photo"]
+    dx, dy = shift("photo")
+    px, py = g["photo"][0] + dx, base_py + dy
+    boxes["photo"] = (px, py, pw, ph)
     # ---- report number
     rn = g["rn"]
     c.setFillColor(HexColor(_INK))
     c.setFont(font, g["lsize"])
-    c.drawString(g["lx"], CH - rn, "Report No.")
+    dx, dy = shift("report_no")
+    c.drawString(g["lx"] + dx, CH - rn - dy, "Report No.")
     c.setFont(bold, g["bsize"])
-    c.drawString(g["vx"], CH - rn, ": " + _dash(cert.get("cert_no")))
+    number = ": " + _dash(cert.get("cert_no"))
+    c.drawString(g["vx"] + dx, CH - rn - dy, number)
+    boxes["report_no"] = (g["lx"] + dx, rn + dy - 6, g["vx"] - g["lx"] + stringWidth(number, bold, g["bsize"]), 8)
 
     # ---- description (hanging wrap, up to 3 lines), then the spec rows
-    last, _ = _draw_flow(c, CH, "Description", _no_dashes(cert.get("description")), rn + g["d1"], g, font, bold, g["vsize"],
-                         g.get("desc_right", 218.0), max_lines=3, photo=(px, py, pw, ph))
+    last, boxes["description"], clear = _draw_flow(c, CH, "Description", _no_dashes(cert.get("description")), rn + g["d1"], g, font, bold, g["vsize"],
+                         g.get("desc_right", 218.0), max_lines=3, photo=(px, py, pw, ph), shift=shift("description"))
     sy = last + g["after_desc"]
     carat = carat_text(cert.get("total_est_weight"), short=not ecopy)
     specs = [("Shape and Cut", shape_with_count(cert.get("shape_cut"), cert.get("description")), False), ("Tot. Est. Weight", carat, True),
              ("Color", cert.get("color"), True), ("Clarity", cert.get("clarity"), True)]
+    dx, dy = shift("details")
+    dy = _hold(sy - 6, sy + sum(g["spec_gap"]) + 2, dy)
+    lx, vx, top, end = g["lx"] + dx, g["vx"] + dx, sy + dy - 6, g["vx"] + dx
+    # values stop before the photo, unless the photo was moved over their own column
+    limit = px - 4 if px > vx + 40 else CW - 4
     for n, (label, val, is_bold) in enumerate(specs):
         if n:
             sy += g["spec_gap"][n - 1]
         c.setFillColor(HexColor(_INK))
         c.setFont(font, g["lsize"])
-        c.drawString(g["lx"], CH - sy, label)
+        c.drawString(lx, CH - sy - dy, label)
         vs, lift = (g["shape_size"], g["shape_lift"]) if n == 0 else (g["bsize"] if is_bold else g["vsize"], 0.0)
         vfont = bold if is_bold else font
         text = ": " + _dash(val)
-        while vs > 4.2 and g["vx"] + stringWidth(text, vfont, vs) > px - 4:
+        while vs > 4.2 and vx + stringWidth(text, vfont, vs) > limit:
             vs = round(vs - 0.1, 2)
         c.setFont(vfont, vs)
-        c.drawString(g["vx"], CH - (sy - lift), text)
+        c.drawString(vx, CH - (sy + dy - lift), text)
+        end = max(end, vx + stringWidth(text, vfont, vs))
+    boxes["details"] = (lx, top, end - lx, sy + dy + 2 - top)
 
     # ---- photo (black or white, as supplied: no frame)
-    data = read_photo(photo["storage_key"]) if photo else None
+    data = (photo.get("data") or read_photo(photo["storage_key"])) if photo else None
     if not (data and p.image_cover(data, px, py, pw, ph)):
         p.rect(px, py, pw, ph, fill="#FFFFFF", stroke=T.borderStrong, line_width=0.4)
         p.text("No photo", px, py + ph / 2 - 3, pw, font=T.gothic, size=4.6, color=T.faint, align="center")
 
     # ---- comments
     # ... always below the photo, even when a short description pulls the spec rows up
-    cy = max(sy + g["comments_gap"], py + ph + 6.0)
-    _draw_flow(c, CH, "Comments", _dash(cert.get("comments")), cy, g, font, bold, g["vsize"],
-               g["right"], max_lines=3, label_x=g["cx"], photo=(px, py, pw, ph))
+    cy = max(sy + g["comments_gap"], base_py + ph + 6.0)
+    _, boxes["comments"], clear2 = _draw_flow(c, CH, "Comments", _dash(cert.get("comments")), cy, g, font, bold, g["vsize"],
+               g["right"], max_lines=3, label_x=g["cx"], photo=(px, py, pw, ph), shift=shift("comments"))
+    boxes["lines_clear"] = clear and clear2
 
     # ---- footer notice (e-copy only)
     if ecopy:
@@ -341,6 +399,7 @@ def draw_card_front(c: Canvas, x: float, y: float, cert: dict, lab: dict, photo:
         c.setFont(bold, fs); c.drawString(xx, yb2, l2b); xx += stringWidth(l2b, bold, fs) + sp
         c.setFont(font, fs); c.drawString(xx, yb2, l2c.strip())
     c.restoreState()
+    return boxes
 
 
 def draw_card_back(c: Canvas, x: float, y: float, text: str | None = None, page_h: float | None = None) -> None:
@@ -363,11 +422,12 @@ def _photo(cert: dict, lab_id: int):
     return photos.get_photo(lab_id, cert["primary_photo_id"]) if cert.get("primary_photo_id") else None
 
 
-def render_card_pdf(cert: dict, lab: dict, photo, url: str, variant: str = "ecopy", preprinted: bool = True) -> bytes:
+def render_card_pdf(cert: dict, lab: dict, photo, url: str, variant: str = "ecopy", preprinted: bool = True,
+                    adjust: dict | None = None) -> bytes:
     buf = io.BytesIO()
     c = Canvas(buf, pagesize=(CW, CH))
     c.setTitle(str(cert.get("cert_no") or ""))
-    draw_card_front(c, 0, 0, cert, lab, photo, url, variant, preprinted)
+    draw_card_front(c, 0, 0, cert, lab, photo, url, variant, preprinted, adjust=adjust)
     c.showPage()
     c.save()
     return buf.getvalue()
@@ -376,10 +436,11 @@ def render_card_pdf(cert: dict, lab: dict, photo, url: str, variant: str = "ecop
 JPEG_SIZE = (1011, 638)  # 85.6 x 54 mm at 300 dpi
 
 
-def render_card_jpeg(cert: dict, lab: dict, photo, url: str, variant: str = "print", preprinted: bool = True) -> bytes:
+def render_card_jpeg(cert: dict, lab: dict, photo, url: str, variant: str = "print", preprinted: bool = True,
+                     adjust: dict | None = None) -> bytes:
     import pypdfium2 as pdfium
 
-    pdf = pdfium.PdfDocument(render_card_pdf(cert, lab, photo, url, variant, preprinted))
+    pdf = pdfium.PdfDocument(render_card_pdf(cert, lab, photo, url, variant, preprinted, adjust))
     img = pdf[0].render(scale=300 / 72).to_pil().convert("RGB")
     if img.size != JPEG_SIZE:
         from PIL import Image

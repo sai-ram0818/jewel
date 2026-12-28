@@ -6,6 +6,7 @@ import base64
 import io
 import os
 import zipfile
+from functools import lru_cache
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.concurrency import run_in_threadpool
@@ -13,11 +14,11 @@ from fastapi.responses import Response
 
 from .. import db
 from ..config import PUBLIC_BASE_URL
-from ..deps import audit, body, require_auth
+from ..deps import audit, body, require_admin, require_auth
 from ..errors import bad_request, not_found
 from ..lib.print_list import PrintListError, format_print_list, parse_print_list, sheet_counts
 from ..lib.util import s
-from ..pdf.card import render_card_jpeg, render_card_pdf
+from ..pdf.card import ADJUST_LIMITS, render_card_jpeg, render_card_pdf
 from ..services import photos, printing
 from ..services.labs import get_lab
 
@@ -49,7 +50,7 @@ def _attach(name: str, data: bytes, mime: str, inline: bool = False) -> Response
 async def card_jpg(cid: int, user: dict = Depends(require_auth)):
     c = _load(user["lab_id"], cid)
     st, lab = printing.get_settings(user["lab_id"]), get_lab(user["lab_id"])
-    data = await run_in_threadpool(render_card_jpeg, c, lab, _photo(c), _url(c), "print", st["preprinted_stock"])
+    data = await run_in_threadpool(render_card_jpeg, c, lab, _photo(c), _url(c), "print", st["preprinted_stock"], printing.for_card(st, c["serial_no"])[1])
     return _attach(f'{c["cert_no"]}.jpg', data, "image/jpeg")
 
 
@@ -77,7 +78,7 @@ async def jpegs_zip(b: dict = Depends(body), user: dict = Depends(require_auth))
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as z:
             for c in rows:
-                z.writestr(f'{c["cert_no"]}.jpg', render_card_jpeg(c, lab, _photo(c), _url(c), "print", st["preprinted_stock"]))
+                z.writestr(f'{c["cert_no"]}.jpg', render_card_jpeg(c, lab, _photo(c), _url(c), "print", st["preprinted_stock"], printing.for_card(st, c["serial_no"])[1]))
         return buf.getvalue()
 
     return _attach("certificate-cards.zip", await run_in_threadpool(build), "application/zip")
@@ -131,15 +132,90 @@ async def sheet_pdf(request: Request, user: dict = Depends(require_auth)):
 
 
 # --------------------------------------------------------------- settings
+ADJUST_KEYS = ("offset_x_mm", "offset_y_mm", "adjust", "cards")  # where cards print, and their parts: admins only
+
+
+def _adjustments(st: dict, raw) -> dict:
+    """The adjustment keys sent by the print page. Only the certificates it names change; the others keep theirs."""
+    try:
+        if not isinstance(raw, dict):
+            raise ValueError("draft")
+        new = {k: raw[k] for k in ADJUST_KEYS if k in raw}
+        if "cards" in new:
+            new["cards"] = {**st["cards"], **new["cards"]}
+        return printing.clean_settings(new)
+    except (TypeError, ValueError):
+        raise bad_request("The adjustments contain an invalid number")
+
+
+def with_draft(st: dict, draft, user: dict) -> dict:
+    """The settings with an admin's unsaved adjustments on top, for the preview."""
+    return {**st, **_adjustments(st, draft)} if user["role"] == "admin" else st
+
+
+@lru_cache(maxsize=24)
+def _photo_bytes(key: str) -> bytes:
+    """Kept in memory so each arrow click does not fetch every photo again. A stored photo never changes."""
+    data = photos.read_photo(key)
+    if not data:
+        raise LookupError(key)  # not remembered: it may be there next time
+    return data
+
+
+def _photos_for_preview(lab_id: int, certs: list[dict]) -> dict:
+    ids = sorted({c["primary_photo_id"] for c in certs if c.get("primary_photo_id")})
+    out = {}
+    for p in db.all_("SELECT * FROM photos WHERE lab_id = %s AND id = ANY(%s) AND deleted_at IS NULL", [lab_id, ids]) if ids else []:
+        try:
+            out[p["id"]] = {**p, "data": _photo_bytes(p["storage_key"])}
+        except LookupError:
+            out[p["id"]] = p
+    return out
+
+
+@router.post("/print/sheet-preview")
+def sheet_preview(b: dict = Depends(body), user: dict = Depends(require_auth)):
+    """One front sheet as a picture, exactly as it will print, with unsaved adjustments (admins) on top."""
+    import pypdfium2 as pdfium
+
+    st, lab = printing.get_settings(user["lab_id"]), get_lab(user["lab_id"])
+    if b.get("draft"):
+        st = with_draft(st, b["draft"], user)
+    kept, rows, _ = _resolve(user["lab_id"], s(b.get("list")))
+    try:
+        sheet, code = max(1, int(b.get("sheet") or 1)), int(b["code"]) if b.get("code") else None
+    except (TypeError, ValueError):
+        raise bad_request("Unknown sheet")
+    n = printing.per_sheet(st)
+    on_sheet = kept[(sheet - 1) * n:sheet * n]
+    pics = _photos_for_preview(user["lab_id"], [rows[c] for c, _ in on_sheet if c is not None])
+    slots = [None if c is None else (rows[c], pics.get(rows[c]["primary_photo_id"]), back) for c, back in on_sheet]
+    pdf = printing.render_sheets(slots, st, "front", lab, _url, guide={"code": code, "part": s(b.get("part"))})
+    out = io.BytesIO()
+    pdfium.PdfDocument(pdf)[0].render(scale=2.5).to_pil().convert("RGB").save(out, "PNG", compress_level=1)
+    return Response(out.getvalue(), media_type="image/png")
+
+
+@router.put("/print/adjustments")
+def put_adjustments(b: dict = Depends(body), user: dict = Depends(require_admin)):
+    changes = _adjustments(printing.get_settings(user["lab_id"]), b)
+    out = printing.save_settings(user["lab_id"], changes)
+    audit(user, "print_settings", user["lab_id"], "adjust", b)
+    return out
+
+
 @router.get("/print/settings")
 def get_settings(user: dict = Depends(require_auth)):
-    return printing.get_settings(user["lab_id"])
+    return {**printing.get_settings(user["lab_id"]), "adjust_limits": ADJUST_LIMITS}
 
 
 @router.put("/print/settings")
 def put_settings(b: dict = Depends(body), user: dict = Depends(require_auth)):
+    # The form sends every setting back. Card and part adjustments are only saved by /print/adjustments, and the
+    # X/Y offsets of a user who is not an admin are left as they are.
+    locked = ("adjust", "cards") if user["role"] == "admin" else ADJUST_KEYS
     try:
-        out = printing.save_settings(user["lab_id"], b)
+        out = printing.save_settings(user["lab_id"], {k: v for k, v in b.items() if k not in locked})
     except (TypeError, ValueError):
         raise bad_request("Settings contain an invalid number")
     audit(user, "print_settings", user["lab_id"], "update")

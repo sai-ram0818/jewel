@@ -1,12 +1,13 @@
 /* Print page: /dashboard/print/<list>  e.g. 4073-4074, 4073*2, 0, 4073b, 4073..4080.
-   Preview = the very PDF the server prints (same layout code). Normal print opens the PDF in a
-   viewer; QuickPrint sends it straight to the printer through QZ Tray. */
+   Preview = the very PDF the server prints (same layout code). "Print front sheets" opens the full-screen
+   print page (SheetPage.jsx), where admins can adjust positions first; backs open the PDF in a viewer; QuickPrint sends it straight to the printer through QZ Tray. */
 import { useCallback, useEffect, useMemo, useState, useId } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, apiUrl, qs } from '../../lib/api.js';
 import { ModalFrame, useModal } from '../../components/Modal.jsx';
 import { useToast } from '../../components/Toasts.jsx';
 import { Loading } from '../../components/Common.jsx';
+import { useLab } from '../../layouts/DashboardLayout.jsx';
 
 const PRINTER_KEY = 'print.printer';
 const loadPrinter = () => { try { return { printer: '', paper: 'A4', borderless: true, paperType: '', color: true, copies: 1, ...JSON.parse(localStorage.getItem(PRINTER_KEY) || '{}') }; } catch (e) { return { printer: '', paper: 'A4', borderless: true, paperType: '', color: true, copies: 1 }; } };
@@ -45,6 +46,7 @@ const NUM = [
   ['cols', 'Columns', 1], ['rows', 'Rows', 1], ['offset_x_mm', 'X offset (mm)', 0.1], ['offset_y_mm', 'Y offset (mm)', 0.1],
   ['back_offset_x_mm', 'Back X offset (mm)', 0.1], ['back_offset_y_mm', 'Back Y offset (mm)', 0.1],
 ];
+const ADMIN_ONLY = ['offset_x_mm', 'offset_y_mm'];
 
 /* "Print configuration (credit card sized)": the familiar four numbers, in screen pixels (96 per inch,
    so the 54 mm card height is 204). Stored as millimetres: margins as-is, and the two spaces are the
@@ -59,6 +61,7 @@ const fromPx = (k, v) => (k === 'top' ? { top_mm: r3(v / PX) } : k === 'left' ? 
 export function SettingsModal({ close, onSaved }) {
   const uid = useId();
   const toast = useToast();
+  const isAdmin = useLab().me?.role === 'admin';
   const [st, setSt] = useState(null);
   const [box, setBox] = useState(null);
   const [pr, setPr] = useState(loadPrinter);
@@ -99,10 +102,10 @@ export function SettingsModal({ close, onSaved }) {
             <option value="bond">Bond Paper (QR and details, logo area left blank)</option><option value="logo">Blank card (print the logo too)</option></select></div>
         <div className="full"><button className="btn-mini gold" type="button" onClick={save}>Save</button></div>
       </div>
-      <div className="items-head" style={{ marginTop: 18 }}><h4>Sheet layout</h4><span className="f-hint">Saved for everyone. Use the test sheet to tune the offsets.</span></div>
+      <div className="items-head" style={{ marginTop: 18 }}><h4>Sheet layout</h4><span className="f-hint">Saved for everyone. {isAdmin ? 'Use the test sheet to tune the offsets.' : 'Only an admin can change the X and Y offsets.'}</span></div>
       <div className="form-grid">
         {NUM.map(([k, label, step]) => (
-          <div key={k}><label className="f-label" htmlFor={`${uid}-${k}`}>{label}</label><input id={`${uid}-${k}`} className="f-input" type="number" step={step} value={st[k]} onChange={n(k)} /></div>
+          <div key={k}><label className="f-label" htmlFor={`${uid}-${k}`}>{label}</label><input id={`${uid}-${k}`} className="f-input" type="number" step={step} value={st[k]} disabled={!isAdmin && ADMIN_ONLY.includes(k)} onChange={n(k)} /></div>
         ))}
         <div><label className="f-label" htmlFor={`${uid}-2`}>Back flip edge</label>
           <select id={`${uid}-2`} className="f-input" value={st.flip} onChange={n('flip')}><option value="long">Long edge</option><option value="short">Short edge</option></select></div>
@@ -169,7 +172,7 @@ export default function PrintPage() {
   }
   function normal(sd) {
     log(sd, 'pdf');
-    modal.open(({ close }) => <PdfViewer url={sheetUrl(list, sd)} title={sd === 'front' ? 'Front sheets' : 'Back sheets'} close={close} />, { size: 'wide' });
+    modal.open(({ close }) => <PdfViewer url={sheetUrl(list, sd)} title="Back sheets" close={close} />, { size: 'wide' });
   }
   async function quick(sd) {
     const pr = loadPrinter();
@@ -228,7 +231,7 @@ export default function PrintPage() {
           <div style={{ display: 'flex', gap: 8, margin: '8px 0' }}><button className="btn-mini gold" onClick={() => update(text)}>Update</button></div>
           <p className="f-hint">Join items with “-”: <b>4073-4074</b> is two certificates, <b>4073*2</b> prints 4073 twice, <b>0</b> leaves a position empty (<b>0-0-4073</b> prints in the third spot), <b>4073b</b> is the back of 4073, <b>4073..4080</b> is a range. Up to 200 cards per job.</p>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 14 }}>
-            <button className="btn-mini gold" disabled={!info} onClick={() => normal('front')}>Print front sheets</button>
+            <button className="btn-mini gold" disabled={!info} onClick={() => nav('/print-sheets/' + list)}>Print front sheets</button>
             <button className="btn-mini" disabled={!info} onClick={() => normal('back')}>Print back sheets</button>
             <button className="btn-mini" disabled={!info || busy} onClick={() => quick('front')}>{busy === 'front' ? 'Sending…' : 'QuickPrint'}</button>
             <button className="btn-mini" disabled={!info || busy} onClick={() => quick('back')}>{busy === 'back' ? 'Sending…' : 'QuickPrint backs'}</button>

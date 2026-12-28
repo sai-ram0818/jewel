@@ -10,6 +10,7 @@ import Customers from './pages/store/Customers.jsx';
 import LabOverview from './pages/lab/LabOverview.jsx';
 import Certificates from './pages/lab/Certificates.jsx';
 import PrintPage from './pages/lab/PrintPage.jsx';
+import SheetPage from './pages/lab/SheetPage.jsx';
 import Finish from './pages/lab/Finish.jsx';
 import Intake from './pages/lab/Intake.jsx';
 import Clients from './pages/lab/Clients.jsx';
@@ -72,6 +73,7 @@ export default function App() {
       <Route path="/lab/login" element={<Navigate replace to="/" />} />
       <Route path="/finish/:id" element={<LegacyFinish />} />
       <Route path="/print/:list" element={<LegacyPrint />} />
+      <Route path="/print-sheets/:list" element={<SheetPage />} />
 
       <Route path="/dashboard" element={<DashboardLayout />}>
         <Route index element={<Overview />} />
