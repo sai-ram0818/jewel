@@ -1,16 +1,16 @@
-/* Lab dashboard: counters, 14-day chart, latest certificates, cert-ID boxes. */
+/* Lab dashboard: counters, 14-day chart, certificate / printing / customer boxes, latest certificates. */
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { api, apiUrl } from '../../lib/api.js';
+import { api, apiUrl, qs } from '../../lib/api.js';
 import { labDateTime } from '../../lib/format.js';
 import Icon from '../../components/Icon.jsx';
 import { Empty, Loading, StatusPill } from '../../components/Common.jsx';
 import { useToast } from '../../components/Toasts.jsx';
 import { useModal } from '../../components/Modal.jsx';
-import { SettingsModal } from './PrintPage.jsx';
+import { PrintConfig } from './PrintPage.jsx';
 import { useCustomerModals } from './Clients.jsx';
 import { LabClientsPanel, LabIntakePanel, LabInvoicesPanel, LabPhotosPanel, LabToolsPanels } from './DashPanels.jsx';
-import { useLab } from '../../layouts/DashboardLayout.jsx';
+import { useDash, useLab } from '../../layouts/DashboardLayout.jsx';
 
 export function LabKpi({ label, value, icon, children }) {
   return (
@@ -22,46 +22,127 @@ export function LabKpi({ label, value, icon, children }) {
   );
 }
 
-function CertBox({ act, placeholder, gold, label }) {
-  const [q, setQ] = useState('');
+/* One box of the dashboard: a title, its inputs and Submit in a line. `fields` are [key, placeholder, required]. */
+function ToolBox({ title, fields, onSubmit, danger, hint }) {
   const toast = useToast();
-  const nav = useNavigate();
-  const modal = useModal();
+  const [v, setV] = useState({});
+  const [busy, setBusy] = useState(false);
   async function submit(e) {
     e.preventDefault();
-    const v = q.trim();
-    if (!v) return;
+    setBusy(true);
     try {
-      if (act === 'range') {            // e.g. 4073-4080 or 12,20-30 -> the list, filtered by those numbers
-        nav('/dashboard/certs?numbers=' + encodeURIComponent(v));
-        return;
-      }
-      if (act === 'last') {             // the n most recent finished certificates, ready to print
-        const n = Math.floor(Number(v));
-        if (!(n >= 1 && n <= 200)) { toast('Enter a number from 1 to 200.', 'error'); return; }
-        const r = await api('/api/certificates?status=finished&sort=date desc&page=1&page_size=' + n);
-        if (!r.items.length) { toast('There are no finished certificates yet.', 'error'); return; }
-        nav('/dashboard/print/' + r.items.map((c) => c.serial_no).sort((a, b) => a - b).join('-'));
-        return;
-      }
-      const hit = await api('/api/certificates/resolve?q=' + encodeURIComponent(v));
-      if (act === 'view') window.open('/view/' + encodeURIComponent(hit.cert_no), '_blank');
-      else if (act === 'print') nav('/dashboard/print/' + hit.serial_no);
-      else if (act === 'delete') {
-        const ok = await modal.confirm('Delete certificate?', `Certificate ${hit.cert_no} will be hidden from lists.`, 'Delete', true);
-        if (!ok) return;
-        await api('/api/certificates/' + hit.id, null, 'DELETE');
-        toast(`Certificate ${hit.cert_no} deleted.`, 'success');
-        setQ('');
-      } else nav('/dashboard/certs/finish/' + hit.id);
-    } catch (err) { toast(err.message || 'No certificate matches that id', 'error'); }
+      const clean = Object.fromEntries(fields.map(([k]) => [k, (v[k] || '').trim()]));
+      if (await onSubmit(clean) === 'clear') setV({});
+    } catch (err) { toast(err.message || 'That did not work. Please try again.', 'error'); }
+    setBusy(false);
   }
   return (
-    <form onSubmit={submit}>
-      {label && <label className="f-label">{label}</label>}
-      <input className="f-input" placeholder={placeholder} required value={q} onChange={(e) => setQ(e.target.value)} />
-      <button className={`btn-mini${gold ? ' gold' : act === 'delete' ? ' danger' : ''}`} type="submit">Submit</button>
+    <form className="card tool-box" onSubmit={submit}>
+      <h4>{title}</h4>
+      <div className="tool-line">
+        {fields.map(([k, placeholder, required]) => (
+          <input key={k} className="f-input" name={k} aria-label={`${title}: ${placeholder}`} title={placeholder} placeholder={placeholder} required={!!required}
+            value={v[k] || ''} onChange={(e) => setV({ ...v, [k]: e.target.value })} />
+        ))}
+        <button className={`btn-mini ${danger ? 'danger' : 'gold'}`} type="submit" disabled={busy}>Submit</button>
+      </div>
+      {hint && <p className="f-hint">{hint}</p>}
     </form>
+  );
+}
+
+const CERT_ID = [['id', 'Cert ID', true]];
+const PATTERN = ['pattern', 'Pattern (keep empty)'];
+const PATTERN_HINT = 'Pattern: 1 prints a card, 0 leaves that place empty. 0011 starts at the third place on the sheet.';
+const findCert = (id) => api('/api/certificates/resolve?q=' + encodeURIComponent(id));
+
+/** The print list for these short codes, with the places marked 0 in the pattern left empty. */
+function withPattern(codes, pattern) {
+  const marks = pattern.replace(/[\s,-]/g, '');
+  if (!/^[01]*$/.test(marks)) throw new Error('The pattern can only have 1 (print a card) and 0 (leave empty), e.g. 0011.');
+  const left = [...codes], out = [];
+  for (const m of marks) { if (!left.length) break; out.push(m === '1' ? left.shift() : 0); }
+  return [...out, ...left].join('-');
+}
+
+function shortcodes({ start, end }) {
+  if (![start, end].every((x) => /^\d+$/.test(x))) throw new Error('Start and end must be shortcodes, e.g. 4073 and 4080.');
+  if (Number(end) < Number(start)) throw new Error('The end shortcode is before the start.');
+  return `${start}-${end}`;
+}
+
+function CertTools() {
+  const { me } = useLab();
+  const nav = useNavigate();
+  const toast = useToast();
+  const modal = useModal();
+  const { refreshLabCounts } = useDash();
+  const { editCustomer } = useCustomerModals();
+
+  async function printRange({ start, end, pattern }) {
+    if (!end) { nav('/dashboard/print/' + withPattern([(await findCert(start)).serial_no], pattern)); return; }
+    const range = shortcodes({ start, end });
+    if (Number(end) - Number(start) >= 200) throw new Error('One print job can hold at most 200 cards.');
+    const r = await api('/api/certificates' + qs({ status: 'finished', numbers: range, page: 1, page_size: 200 }));
+    if (!r.items.length) throw new Error('There are no finished certificates in that range.');
+    const skipped = Number(end) - Number(start) + 1 - r.items.length;
+    if (skipped) toast(`${skipped} shortcode${skipped === 1 ? '' : 's'} in the range skipped: not finished or not found.`, 'info');
+    nav('/dashboard/print/' + withPattern(r.items.map((c) => c.serial_no).sort((a, b) => a - b), pattern));
+  }
+  async function printLast({ n: raw, pattern }) {
+    const n = Number(raw);
+    if (!Number.isInteger(n) || n < 1 || n > 200) throw new Error('Enter a number from 1 to 200.');
+    const r = await api('/api/certificates' + qs({ status: 'finished', sort: 'date desc', page: 1, page_size: n }));
+    if (!r.items.length) throw new Error('There are no finished certificates yet.');
+    nav('/dashboard/print/' + withPattern(r.items.map((c) => c.serial_no).sort((a, b) => a - b), pattern));
+  }
+  async function remove({ id }) {
+    const hit = await findCert(id);
+    if (!await modal.confirm('Delete certificate?', `Certificate ${hit.cert_no} will be hidden from lists.`, 'Delete', true)) return undefined;
+    await api('/api/certificates/' + hit.id, null, 'DELETE');
+    toast(`Certificate ${hit.cert_no} deleted.`, 'success');
+    refreshLabCounts();
+    return 'clear';
+  }
+  async function addCustomer({ phone, name }) {
+    try { await api('/api/customers', { phone, name }); } catch (e) {
+      const owner = e.status === 409 && e.data && e.data.details && e.data.details.customer;
+      throw owner ? new Error(`That phone already belongs to ${owner.name}.`) : e;
+    }
+    toast('Customer created.', 'success');
+    refreshLabCounts();
+    return 'clear';
+  }
+  async function profile({ who }) {
+    const { items } = await api('/api/customers/lookup?q=' + encodeURIComponent(who));
+    const same = (x) => String(x || '').toLowerCase() === who.toLowerCase();
+    const hit = items.find((c) => same(c.code) || same(c.phone)) || (items.length === 1 ? items[0] : null);
+    if (!hit) throw new Error(items.length ? 'More than one customer matches. Enter the full ID or phone number.' : 'No customer matches that ID or phone number.');
+    editCustomer(hit.id, null);
+  }
+
+  return (
+    <div className="tools">
+      <h3>Certificate management</h3>
+      <div className="tool-grid">
+        <ToolBox title="View Certificate" fields={CERT_ID} onSubmit={async ({ id }) => { window.open('/view/' + encodeURIComponent((await findCert(id)).cert_no), '_blank'); }} />
+        <ToolBox title="Edit Certificate" fields={CERT_ID} onSubmit={async ({ id }) => { nav('/dashboard/certs/finish/' + (await findCert(id)).id); }} />
+        <ToolBox title="View Range of Certificates" fields={[['start', 'Start Shortcode', true], ['end', 'End Shortcode', true]]}
+          onSubmit={async (v) => { nav('/dashboard/certs?numbers=' + encodeURIComponent(shortcodes(v))); }} />
+        {me.role === 'admin' && <ToolBox title="Delete Certificate" fields={CERT_ID} danger onSubmit={remove} />}
+      </div>
+      <h3>Printing</h3>
+      <div className="tool-grid">
+        <ToolBox title="Print Certificate" fields={[['start', 'Start Shortcode', true], ['end', 'End Shortcode'], PATTERN]} hint={PATTERN_HINT} onSubmit={printRange} />
+        <ToolBox title="Print Last/Most Recent 'n' Certificates" fields={[['n', 'n', true], PATTERN]} onSubmit={printLast} />
+        <PrintConfig />
+      </div>
+      <h3>Customers</h3>
+      <div className="tool-grid">
+        <ToolBox title="Add Customer" fields={[['phone', 'Phone number', true], ['name', 'Name', true]]} onSubmit={addCustomer} />
+        <ToolBox title="User Profile" fields={[['who', 'User ID or Phone', true]]} onSubmit={profile} />
+      </div>
+    </div>
   );
 }
 
@@ -79,9 +160,7 @@ function MaintenanceNotice() {
 }
 
 export default function LabOverview() {
-  const { lab, me } = useLab();
-  const modal = useModal();
-  const { newCustomer } = useCustomerModals();
+  const { lab } = useLab();
   const [d, setD] = useState(null);
   const [err, setErr] = useState(null);
   useEffect(() => { api('/api/dashboard').then(setD, setErr); }, []);
@@ -130,41 +209,14 @@ export default function LabOverview() {
           })}
         </div>
       </div>
-      <div className="grid-2" style={{ marginTop: 16 }}>
-        <div className="card"><div className="card-head"><h3>Certificate management</h3></div>
-          <div className="cert-box">
-            <CertBox act="view" gold label="View" placeholder="Certificate ID, short code or alpax" />
-            <CertBox act="edit" label="Edit" placeholder="Certificate ID, short code or alpax" />
-            <CertBox act="range" label="View range" placeholder="e.g. 4073-4080 or 12,20-30" />
-            {me.role === 'admin' && <CertBox act="delete" label="Delete" placeholder="Certificate ID, short code or alpax" />}
-          </div>
-        </div>
-        <div className="card"><div className="card-head"><h3>Printing</h3></div>
-          <div className="cert-box">
-            <CertBox act="print" gold label="Print certificate" placeholder="Certificate ID, short code or alpax" />
-            <CertBox act="last" label="Print last n" placeholder="How many recent certificates, e.g. 10" />
-            <div className="btn-row">
-              <button className="btn-mini" type="button" onClick={() => modal.open(({ close }) => <SettingsModal close={close} onSaved={() => {}} />, { size: 'wide' })}>Print configuration</button>
-            </div>
-          </div>
-        </div>
-        <div className="card"><div className="card-head"><h3>Customers</h3></div>
-          <div className="cert-box">
-            <div className="btn-row">
-              <button className="btn-mini gold" type="button" onClick={() => newCustomer('', null)}>Add customer</button>
-              <Link className="btn-mini" to="/dashboard/clients">All customers</Link>
-              <Link className="btn-mini" to="/dashboard/account">User profile</Link>
-            </div>
-          </div>
-        </div>
-        <div className="card"><div className="card-head"><h3>Plan</h3></div>
-          <dl className="notes-list">
-            <dt>Lab</dt><dd>{lab.name}</dd>
-            <dt>Lab code</dt><dd>{lab.lab_code}</dd>
-            <dt>Certificate prefix</dt><dd>{lab.cert_prefix}</dd>
-            <dt>Plan</dt><dd>{(d.plan && d.plan.name) || '—'}</dd>
-          </dl>
-        </div>
+      <CertTools />
+      <div className="card" style={{ marginTop: 16 }}><div className="card-head"><h3>Plan</h3></div>
+        <dl className="notes-list">
+          <dt>Lab</dt><dd>{lab.name}</dd>
+          <dt>Lab code</dt><dd>{lab.lab_code}</dd>
+          <dt>Certificate prefix</dt><dd>{lab.cert_prefix}</dd>
+          <dt>Plan</dt><dd>{(d.plan && d.plan.name) || '—'}</dd>
+        </dl>
       </div>
       <div className="card" style={{ marginTop: 16 }}>
         <div className="card-head"><h3>Latest certificates</h3><Link className="linkish" to="/dashboard/certs">View all</Link></div>

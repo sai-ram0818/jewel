@@ -92,11 +92,6 @@ a.btn-mini, a.side-link, .lab .brand { text-decoration: none; }
 .spark .bar strong { font-size: 11px; font-weight: 700; color: var(--muted); }
 
 .quick-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 22px; }
-.cert-box { display: grid; gap: 14px; }
-.cert-box form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 8px; align-items: center; }
-.cert-box form .f-label { grid-column: 1 / -1; margin: 0; }
-.cert-box .f-input { width: 100%; min-width: 0; }
-.cert-box .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* ---------- certificate / customer detail cards ---------- */
 .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
@@ -217,3 +212,17 @@ body.lab-auth { min-height: 100dvh; display: grid; place-items: center; padding:
 .nudge-row { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
 .nudge-now { text-align: center; font-weight: 600; margin: 12px 0; }
 @media (max-width: 900px) { .sheet-body { grid-template-columns: 1fr; } .sheet-panel { position: static; } }
+
+/* Certificate lab dashboard: one box per task, title above, inputs and Submit in a line */
+.tools h3 { margin: 24px 0 10px; font-size: 14px; font-weight: 600; color: var(--muted); }
+.tool-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.tool-box { margin: 0; padding: 16px; }
+.tool-box h4 { margin: 0 0 10px; font-size: 14px; }
+.tool-box .f-hint { margin: 8px 0 0; }
+.tool-line { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.tool-line .f-input { flex: 1 1 130px; width: auto; min-width: 0; }
+.tool-line .f-hint { margin: 0; }
+form.tool-box:has(.tool-config) { grid-column: 1 / -1; }
+.tool-config { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 16px; margin-bottom: 14px; }
+.tool-config .full { grid-column: 1 / -1; }
+@media (max-width: 900px) { .tool-grid { grid-template-columns: 1fr; } .tool-config { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

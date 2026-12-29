@@ -58,16 +58,71 @@ const toPx = (s) => ({ top: Math.round(s.top_mm * PX), left: Math.round(s.left_m
 const fromPx = (k, v) => (k === 'top' ? { top_mm: r3(v / PX) } : k === 'left' ? { left_mm: r3(v / PX) }
   : k === 'v' ? { gap_y_mm: r3(v / PX - CARD_H) } : { gap_x_mm: r3(v / PX - CARD_W) });
 
+/* Margin Top / Left, Space Vertical / Horizontal and CC Print Method. `onChange` gets the changed settings. */
+function ConfigFields({ st, onChange }) {
+  const uid = useId();
+  const [box, setBox] = useState(() => toPx(st));
+  const field = (k, label) => (
+    <div><label className="f-label" htmlFor={`${uid}-${k}`}>{label}</label>
+      <input id={`${uid}-${k}`} className="f-input" type="number" step="1" value={box[k]} onChange={(e) => {
+        const raw = e.target.value;
+        setBox({ ...box, [k]: raw });
+        if (raw !== '' && Number.isFinite(Number(raw))) onChange(fromPx(k, Number(raw)));
+      }} /></div>
+  );
+  return (
+    <>
+      {field('top', 'Margin Top')}{field('left', 'Margin Left')}{field('v', 'Space Vertical')}{field('h', 'Space Horizontal')}
+      <div className="full"><label className="f-label" htmlFor={`${uid}-m`}>CC Print Method</label>
+        <select id={`${uid}-m`} className="f-input" value={st.preprinted_stock ? 'bond' : 'logo'} onChange={(e) => onChange({ preprinted_stock: e.target.value === 'bond' })}>
+          <option value="bond">Bond Paper (QR and details, logo area left blank)</option><option value="logo">Blank card (print the logo too)</option></select></div>
+    </>
+  );
+}
+
+/** "Print configuration" on the Certificate lab dashboard. Saves only what was changed here. */
+export function PrintConfig() {
+  const toast = useToast();
+  const modal = useModal();
+  const [st, setSt] = useState(null);
+  const [changes, setChanges] = useState({});
+  const [error, setError] = useState('');
+  const [rev, setRev] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const show = (s) => { setSt(s); setChanges({}); setRev((r) => r + 1); };
+  useEffect(() => { api('/api/print/settings').then(show, (e) => setError(e.message)); }, []);
+  async function save(e) {
+    e.preventDefault();
+    setBusy(true);
+    try { show(await api('/api/print/settings', changes, 'PUT')); toast('Print configuration saved.', 'success'); } catch (err) { toast(err.message, 'error'); }
+    setBusy(false);
+  }
+  return (
+    <form className="card tool-box" onSubmit={save}>
+      <h4>Print configuration (credit card sized)</h4>
+      {error ? <p className="f-hint">{error}</p> : !st ? <Loading /> : (
+        <>
+          <div className="tool-config"><ConfigFields key={rev} st={{ ...st, ...changes }} onChange={(c) => setChanges((x) => ({ ...x, ...c }))} /></div>
+          <div className="tool-line">
+            <button className="btn-mini gold" type="submit" disabled={busy || !Object.keys(changes).length}>{busy ? 'Saving…' : 'Save'}</button>
+            <button className="btn-mini" type="button" onClick={() => modal.open(({ close }) => <SettingsModal close={close} onSaved={show} />, { size: 'wide' })}>More printer settings</button>
+            <span className="f-hint">Pixels, 96 per inch: the card is 324 × 204.</span>
+          </div>
+        </>
+      )}
+    </form>
+  );
+}
+
 export function SettingsModal({ close, onSaved }) {
   const uid = useId();
   const toast = useToast();
   const isAdmin = useLab().me?.role === 'admin';
   const [st, setSt] = useState(null);
-  const [box, setBox] = useState(null);
   const [pr, setPr] = useState(loadPrinter);
   const [printers, setPrinters] = useState(null);
   const [qzErr, setQzErr] = useState('');
-  useEffect(() => { api('/api/print/settings').then((s) => { setSt(s); setBox(toPx(s)); }); }, []);
+  useEffect(() => { api('/api/print/settings').then(setSt); }, []);
   async function findPrinters() {
     setQzErr('');
     try { const qz = await qzConnect(); setPrinters(await qz.printers.find()); } catch (e) { setQzErr(qzMessage); }
@@ -79,27 +134,15 @@ export function SettingsModal({ close, onSaved }) {
       toast('Print settings saved.', 'success'); onSaved(out); close();
     } catch (e) { toast(e.message, 'error'); }
   }
-  if (!st || !box) return <ModalFrame title="Printer settings" onClose={close}><Loading /></ModalFrame>;
+  if (!st) return <ModalFrame title="Printer settings" onClose={close}><Loading /></ModalFrame>;
   const n = (k) => (e) => setSt({ ...st, [k]: e.target.value });
-  const b = (k) => (e) => {
-    const raw = e.target.value;
-    setBox({ ...box, [k]: raw });
-    const v = Number(raw);
-    if (raw !== '' && Number.isFinite(v)) setSt((cur) => ({ ...cur, ...fromPx(k, v) }));
-  };
   const p = (k, v) => setPr({ ...pr, [k]: v });
   return (
     <ModalFrame title="Printer settings" onClose={close} size="wide"
       foot={<><button className="btn-mini" onClick={close}>Cancel</button><button className="btn-mini gold" onClick={save}>Save</button></>}>
       <div className="items-head"><h4>Print configuration (credit card sized)</h4><span className="f-hint">Pixels, 96 per inch: the card is 324 × 204.</span></div>
       <div className="form-grid">
-        <div><label className="f-label" htmlFor={`${uid}-pc-top`}>Margin Top</label><input id={`${uid}-pc-top`} className="f-input" type="number" step="1" value={box.top} onChange={b('top')} /></div>
-        <div><label className="f-label" htmlFor={`${uid}-pc-left`}>Margin Left</label><input id={`${uid}-pc-left`} className="f-input" type="number" step="1" value={box.left} onChange={b('left')} /></div>
-        <div><label className="f-label" htmlFor={`${uid}-pc-v`}>Space Vertical</label><input id={`${uid}-pc-v`} className="f-input" type="number" step="1" value={box.v} onChange={b('v')} /></div>
-        <div><label className="f-label" htmlFor={`${uid}-pc-h`}>Space Horizontal</label><input id={`${uid}-pc-h`} className="f-input" type="number" step="1" value={box.h} onChange={b('h')} /></div>
-        <div className="full"><label className="f-label" htmlFor={`${uid}-pc-m`}>CC Print Method</label>
-          <select id={`${uid}-pc-m`} className="f-input" value={st.preprinted_stock ? 'bond' : 'logo'} onChange={(e) => setSt({ ...st, preprinted_stock: e.target.value === 'bond' })}>
-            <option value="bond">Bond Paper (QR and details, logo area left blank)</option><option value="logo">Blank card (print the logo too)</option></select></div>
+        <ConfigFields st={st} onChange={(c) => setSt((cur) => ({ ...cur, ...c }))} />
         <div className="full"><button className="btn-mini gold" type="button" onClick={save}>Save</button></div>
       </div>
       <div className="items-head" style={{ marginTop: 18 }}><h4>Sheet layout</h4><span className="f-hint">Saved for everyone. {isAdmin ? 'Use the test sheet to tune the offsets.' : 'Only an admin can change the X and Y offsets.'}</span></div>
